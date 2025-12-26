@@ -7,7 +7,7 @@
 		<string>com.twilight.backgroundprocessing</string>
 	</array>
 	<key>CFBundleIconName</key>
-	<string>AppIcon</string>
+	<string>logo</string>
 	<key>Supported</key>
 	<false/>
 	<key>UIBackgroundModes</key>

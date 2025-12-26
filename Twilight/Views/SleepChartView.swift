@@ -72,9 +72,23 @@ struct SleepChartView: View {
         }
         .frame(height: 300)
         .padding()
-        .background(Color(UIColor.secondarySystemGroupedBackground))
+        .background(.thinMaterial)
         .cornerRadius(20)
-        .shadow(radius: 5)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(
+                    LinearGradient(
+                        colors: [
+                            .white.opacity(0.4),
+                            .white.opacity(0.1)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+        )
+        .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: 5)
         .padding(.horizontal)
     }
 
