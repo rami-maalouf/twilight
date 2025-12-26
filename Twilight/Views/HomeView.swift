@@ -9,6 +9,9 @@ struct HomeView: View {
 
   @ObservedObject var sleepSettings = SleepSettings.shared
 
+  @State private var showErrorAlert = false
+  @State private var currentErrorMessage: String?
+
   var body: some View {
       Group {
           if !sleepSettings.isOnboarded {
@@ -25,8 +28,20 @@ struct HomeView: View {
       // but for "Simple Sleep Tracker" we simplify drastically.
       // We do need to handle the StrategyManager error alerts though.
       .onReceive(strategyManager.$errorMessage) { errorMessage in
-        // In a real app we'd show alert here
-          print("Error: \(errorMessage ?? "")")
+          if let message = errorMessage {
+              print("Error: \(message)")
+              currentErrorMessage = message
+              showErrorAlert = true
+              // Clear the error message after capturing it
+              strategyManager.errorMessage = nil
+          }
+      }
+      .alert("Notice", isPresented: $showErrorAlert) {
+          Button("OK", role: .cancel) {
+              currentErrorMessage = nil
+          }
+      } message: {
+          Text(currentErrorMessage ?? "An error occurred")
       }
   }
 }

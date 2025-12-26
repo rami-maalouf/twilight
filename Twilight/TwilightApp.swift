@@ -93,6 +93,7 @@ struct TwilightApp: App {
         guard let currentSleepProfileId = sleepSettings.sleepProfileId,
               profileId == currentSleepProfileId.uuidString else {
             print("NFC tag profile ID (\(profileId)) does not match current sleep profile ID (\(sleepSettings.sleepProfileId?.uuidString ?? "nil")). Ignoring.")
+            startegyManager.errorMessage = "This NFC tag is outdated. Please update it by rewriting the tag in the app settings."
             navigationManager.profileId = nil
             return
         }
