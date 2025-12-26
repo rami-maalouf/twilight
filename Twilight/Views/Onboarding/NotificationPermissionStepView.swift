@@ -1,0 +1,196 @@
+import SwiftUI
+
+// MARK: - Step 3: Notification Permission
+struct NotificationPermissionStepView: View {
+    var isAuthorized: Bool
+    var onRequestPermission: () -> Void
+    var theme: AppTheme
+    @Environment(\.colorScheme) var colorScheme
+
+    var body: some View {
+        ZStack {
+            theme.backgroundGradient
+                .ignoresSafeArea()
+
+            VStack(spacing: 24) {
+                Spacer().frame(height: 20)
+
+                // Notification Preview Card
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Image(systemName: "moon.fill")
+                            .foregroundColor(.white)
+                            .padding(6)
+                            .background(theme.actionPrimary)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+
+                        Text("SLEEP TRACKER")
+                            .font(.caption)
+                            .fontWeight(.medium)
+                            .foregroundColor(theme.textSecondary)
+
+                        Spacer()
+
+                        Text("Now")
+                            .font(.caption)
+                            .foregroundColor(theme.textSecondary)
+                    }
+
+                    Text("Time to wind down 🌙")
+                        .font(.headline)
+                        .foregroundColor(theme.textPrimary)
+
+                    Text(
+                        "Your 8-hour sleep goal is within reach. Start your routine now to wake up refreshed."
+                    )
+                    .font(.subheadline)
+                    .foregroundColor(theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding()
+                .background(theme.cardBackground)
+                .cornerRadius(20)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20)
+                        .stroke(Color.white.opacity(0.1), lineWidth: 1)
+                )
+                .padding(.horizontal)
+
+                VStack(spacing: 8) {
+                    Text("Don't miss your sleep window")
+                        .font(.title2)
+                        .bold()
+                        .foregroundColor(theme.textPrimary)
+                        .multilineTextAlignment(.center)
+
+                    Text(
+                        "Consistency is key to better rest. Enable notifications so we can gently remind you when it's time to rest."
+                    )
+                    .font(.body)
+                    .foregroundColor(theme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+                }
+                .padding(.top, 10)
+
+                // Feature List
+                VStack(spacing: 12) {
+                    featureRow(
+                        icon: "bell.fill",
+                        color: theme.actionPrimary,
+                        title: "Bedtime nudges",
+                        subtitle: "Gentle reminders to start your routine."
+                    )
+                    featureRow(
+                        icon: "chart.bar.fill",
+                        color: theme.actionPrimary,
+                        title: "Weekly insights",
+                        subtitle: "Summaries of your sleep quality."
+                    )
+                }
+                .padding(.horizontal)
+
+                Spacer()
+
+                // Actions
+                VStack(spacing: 16) {
+                    if isAuthorized {
+                        NavigationLink(value: OnboardingStep.nfcSetup) {
+                            HStack {
+                                Image(systemName: "checkmark.circle.fill")
+                                Text("Notifications Enabled")
+                            }
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(theme.success)
+                            .foregroundColor(.white)
+                            .cornerRadius(30)
+                        }
+                    } else {
+                        Button(action: onRequestPermission) {
+                            Text("Turn on Notifications")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(theme.actionPrimary)
+                                .foregroundColor(.white)
+                                .cornerRadius(30)
+                        }
+
+                        NavigationLink(value: OnboardingStep.nfcSetup) {
+                            Text("Maybe later")
+                                .foregroundColor(theme.textSecondary)
+                        }
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 30)
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(theme.backgroundGradient, for: .navigationBar)
+        .toolbarColorScheme(colorScheme, for: .navigationBar)
+    }
+
+    private func featureRow(
+        icon: String,
+        color: Color,
+        title: String,
+        subtitle: String
+    ) -> some View {
+        HStack(spacing: 16) {
+            ZStack {
+                Circle()
+                    .fill(theme.cardBackground)
+                    .frame(width: 44, height: 44)
+
+                Image(systemName: icon)
+                    .foregroundColor(color)
+                    .font(.system(size: 20))
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundColor(theme.textPrimary)
+
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundColor(theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer()
+        }
+        .padding()
+        .background(theme.cardBackground.opacity(0.5))
+        .cornerRadius(16)
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(Color.white.opacity(0.1), lineWidth: 1)
+        )
+    }
+}
+
+#Preview("Not Authorized") {
+    NavigationStack {
+        NotificationPermissionStepView(
+            isAuthorized: false,
+            onRequestPermission: {},
+            theme: ThemeManager.shared.currentTheme(for: .dark)
+        )
+    }
+    .preferredColorScheme(ThemeManager.shared.colorScheme)
+}
+
+#Preview("Authorized") {
+    NavigationStack {
+        NotificationPermissionStepView(
+            isAuthorized: true,
+            onRequestPermission: {},
+            theme: ThemeManager.shared.currentTheme(for: .dark)
+        )
+    }
+    .preferredColorScheme(ThemeManager.shared.colorScheme)
+}
