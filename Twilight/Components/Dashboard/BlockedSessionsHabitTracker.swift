@@ -281,7 +281,7 @@ struct BlockedSessionsHabitTracker: View {
       ZStack {
         if showHabitTracker {
           RoundedRectangle(cornerRadius: 24)
-            .fill(Color(.systemBackground))
+            .fill(.thinMaterial)
 
           VStack(alignment: .leading, spacing: 12) {
             legendView()
@@ -302,7 +302,17 @@ struct BlockedSessionsHabitTracker: View {
       }
       .overlay(
         RoundedRectangle(cornerRadius: 24)
-          .stroke(Color.gray.opacity(0.3), lineWidth: 1)
+            .stroke(
+                LinearGradient(
+                    colors: [
+                        .white.opacity(0.4),
+                        .white.opacity(0.1)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                lineWidth: 1
+            )
       )
       .animation(.easeInOut(duration: 0.3), value: showHabitTracker)
       .frame(height: showHabitTracker ? nil : 0, alignment: .top)

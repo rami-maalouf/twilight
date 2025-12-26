@@ -184,6 +184,7 @@ struct BlockedProfileView: View {
   var body: some View {
     NavigationStack {
       Form {
+        Group {
         // Show lock status when profile is active
         if isBlocking {
           Section {
@@ -477,6 +478,8 @@ struct BlockedProfileView: View {
              }
              .foregroundColor(.red)
         }
+        }
+        .listRowBackground(Rectangle().fill(.thinMaterial))
       }
       .scrollContentBackground(.hidden)
       .background(theme.backgroundGradient)
