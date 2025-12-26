@@ -12,8 +12,7 @@ struct SleepOnboardingView: View {
 
     @State private var step = 1
     @State private var selection = FamilyActivitySelection()
-    @State private var scannedSleepTag: String? = nil
-    @State private var scannedWakeTag: String? = nil
+    @State private var scannedTag: String? = nil
 
     // Pre-generate UUID for the profile so we can write it to tags
     @State private var profileId = UUID()
@@ -90,22 +89,12 @@ struct SleepOnboardingView: View {
                         .transition(currentTransition)
                     } else if step == 5 {
                         NFCSetupStep(
-                            scannedSleepTag: scannedSleepTag,
-                            scannedWakeTag: scannedWakeTag,
-                            onWriteSleep: {
-                                let url = "https://twilight.orbitlabs.studio/profile/\(profileId.uuidString)"
-                                nfcWriter.writeURL(url) { _ in
-                                    withAnimation { scannedSleepTag = "Configured" }
-                                }
-                            },
-                            onWriteWake: {
+                            scannedTag: scannedTag,
+                            onWrite: {
                                 let url = "https://twilight.orbitlabs.studio/profile/\(profileId.uuidString)"
                                 nfcWriter.writeURL(url) { tagId in
-                                    withAnimation { scannedWakeTag = tagId }
+                                    withAnimation { scannedTag = tagId }
                                 }
-                            },
-                            onUseSameTag: {
-                                scannedWakeTag = scannedSleepTag
                             },
                             onFinish: { finishOnboarding(useNFC: true) },
                             onSkip: { finishOnboarding(useNFC: false) },
@@ -184,7 +173,7 @@ struct SleepOnboardingView: View {
                 name: "Sleep",
                 selection: selection,
                 blockingStrategyId: strategyId,
-                physicalUnblockNFCTagId: useNFC ? scannedWakeTag : nil
+                physicalUnblockNFCTagId: useNFC ? scannedTag : nil
             )
 
             // Save settings
@@ -544,82 +533,47 @@ struct NotificationPermissionStep: View {
 
 // MARK: - Step 5: NFC Setup
 struct NFCSetupStep: View {
-    var scannedSleepTag: String?
-    var scannedWakeTag: String?
-    var onWriteSleep: () -> Void
-    var onWriteWake: () -> Void
-    var onUseSameTag: () -> Void
+    var scannedTag: String?
+    var onWrite: () -> Void
     var onFinish: () -> Void
     var onSkip: () -> Void
     var theme: AppTheme
 
     var body: some View {
         VStack(spacing: 25) {
-            Text("Setup NFC Tags")
+            Text("Setup NFC Tag")
                 .font(.title)
                 .bold()
                 .foregroundColor(theme.textPrimary)
 
-            Text("Write to your NFC tags to control sleep mode. Tap 'Write' and hold your iPhone near a tag.")
+            Text("Write to your NFC tag to control sleep mode. Tap 'Write' and hold your iPhone near a tag.")
                 .font(.body)
                 .multilineTextAlignment(.center)
                 .foregroundColor(theme.textSecondary)
 
             VStack(spacing: 15) {
-                // Sleep Tag Button
-                Button(action: onWriteSleep) {
+                // Single Tag Button
+                Button(action: onWrite) {
                     HStack {
-                        Image(systemName: "moon.fill")
-                        Text(scannedSleepTag != nil ? "Sleep Tag Written!" : "Write Sleep Tag")
-                        if scannedSleepTag != nil {
+                        Image(systemName: "wave.3.right")
+                        Text(scannedTag != nil ? "NFC Tag Written!" : "Write NFC Tag")
+                        if scannedTag != nil {
                             Spacer()
                             Image(systemName: "checkmark")
                         }
                     }
                     .padding()
                     .frame(maxWidth: .infinity)
-                    .background(scannedSleepTag != nil ? theme.success : theme.actionPrimary)
+                    .background(scannedTag != nil ? theme.success : theme.actionPrimary)
                     .foregroundColor(.white)
                     .cornerRadius(10)
-                }
-
-                if scannedSleepTag != nil {
-                    // Wake Tag Button
-                    Button(action: onWriteWake) {
-                        HStack {
-                            Image(systemName: "sun.max.fill")
-                            Text(scannedWakeTag != nil ? "Wake Tag Written!" : "Write Wake Tag")
-                            if scannedWakeTag != nil {
-                                Spacer()
-                                Image(systemName: "checkmark")
-                            }
-                        }
-                        .padding()
-                        .frame(maxWidth: .infinity)
-                        .background(scannedWakeTag != nil ? theme.success : theme.warning)
-                        .foregroundColor(.white)
-                        .cornerRadius(10)
-                    }
-
-                    // Removed "Use Same Tag" for simplicity as user requested "Make it work like homepage" which implies writing.
-                    // Actually, reusing same tag for wake means we just need the ID.
-                    // But if we write the SAME url, it works for both.
-                    // Leaving "Use Same Tag" logic as just copying the ID.
-
-                    if scannedWakeTag == nil {
-                         Button("Use Same Tag for Wake") {
-                             onUseSameTag()
-                         }
-                         .font(.footnote)
-                         .foregroundColor(theme.textSecondary)
-                    }
                 }
             }
             .padding(.horizontal)
 
             Spacer()
 
-            if scannedSleepTag != nil && scannedWakeTag != nil {
+            if scannedTag != nil {
                 Button(action: onFinish) {
                     Text("Finish Setup")
                         .frame(maxWidth: .infinity)

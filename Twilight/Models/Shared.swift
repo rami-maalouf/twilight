@@ -32,9 +32,10 @@ enum SharedData {
     var enableStrictMode: Bool
     var enableAllowMode: Bool
     var enableAllowModeDomains: Bool
-    var enableSafariBlocking: Bool
+    public let enableSafariBlocking: Bool
+    public let useSleepSchedule: Bool
 
-    var domains: [String]?
+    public let domains: [String]?
     var physicalUnblockNFCTagId: String?
     var physicalUnblockQRCodeId: String?
 

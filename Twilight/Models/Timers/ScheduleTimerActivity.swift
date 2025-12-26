@@ -30,21 +30,23 @@ class ScheduleTimerActivity: TimerActivity {
   func start(for profile: SharedData.ProfileSnapshot) {
     let profileId = profile.id.uuidString
 
-    guard let schedule = profile.schedule
-    else {
-      log.info("Start schedule timer activity for \(profileId), no schedule for profile found")
-      return
-    }
+    if !profile.useSleepSchedule {
+      guard let schedule = profile.schedule
+      else {
+        log.info("Start schedule timer activity for \(profileId), no schedule for profile found")
+        return
+      }
 
-    if !schedule.isTodayScheduled() {
-      log.info(
-        "Start schedule timer activity for \(profileId), schedule is not scheduled for today")
-      return
-    }
+      if !schedule.isTodayScheduled() {
+        log.info(
+          "Start schedule timer activity for \(profileId), schedule is not scheduled for today")
+        return
+      }
 
-    if !schedule.olderThan15Minutes() {
-      log.info("Start schedule timer activity for \(profileId), schedule is too new")
-      return
+      if !schedule.olderThan15Minutes() {
+        log.info("Start schedule timer activity for \(profileId), schedule is too new")
+        return
+      }
     }
 
     log.info("Start schedule timer activity for \(profileId), profile: \(profileId)")

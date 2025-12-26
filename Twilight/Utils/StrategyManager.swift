@@ -72,11 +72,11 @@ class StrategyManager: ObservableObject {
     }
   }
 
-  func toggleBlocking(context: ModelContext, activeProfile: BlockedProfiles?) {
+  func toggleBlocking(context: ModelContext, activeProfile: BlockedProfiles?, useManual: Bool = false) {
     if isBlocking {
-      stopBlocking(context: context)
+      stopBlocking(context: context, useManual: useManual)
     } else {
-      startBlocking(context: context, activeProfile: activeProfile)
+      startBlocking(context: context, activeProfile: activeProfile, useManual: useManual)
     }
   }
 
@@ -528,7 +528,8 @@ class StrategyManager: ObservableObject {
 
   private func startBlocking(
     context: ModelContext,
-    activeProfile: BlockedProfiles?
+    activeProfile: BlockedProfiles?,
+    useManual: Bool = false
   ) {
     guard let definedProfile = activeProfile else {
       print(
@@ -537,22 +538,26 @@ class StrategyManager: ObservableObject {
       return
     }
 
-    if let strategyId = definedProfile.blockingStrategyId {
-      let strategy = getStrategy(id: strategyId)
-      let view = strategy.startBlocking(
-        context: context,
-        profile: definedProfile,
-        forceStart: false
-      )
+    let strategyId = useManual ? ManualBlockingStrategy.id : (definedProfile.blockingStrategyId ?? ManualBlockingStrategy.id)
+    let strategy = getStrategy(id: strategyId)
 
-      if let customView = view {
-        showCustomStrategyView = true
-        customStrategyView = customView
-      }
+    // If we're forcing manual (e.g. from dashboard button), we might need to update the profile's strategy ID temporarily
+    // or just let the session run. The session doesn't store the strategy ID explicitly, it just links to profile.
+    // However, the `startBlocking` method on the strategy is what shows the UI.
+
+    let view = strategy.startBlocking(
+      context: context,
+      profile: definedProfile,
+      forceStart: false
+    )
+
+    if let customView = view {
+      showCustomStrategyView = true
+      customStrategyView = customView
     }
   }
 
-  private func stopBlocking(context: ModelContext) {
+  private func stopBlocking(context: ModelContext, useManual: Bool = false) {
     guard let session = activeSession else {
       print(
         "No active session found, calling stop blocking with no session"
@@ -560,14 +565,14 @@ class StrategyManager: ObservableObject {
       return
     }
 
-    if let strategyId = session.blockedProfile.blockingStrategyId {
-      let strategy = getStrategy(id: strategyId)
-      let view = strategy.stopBlocking(context: context, session: session)
+    let strategyId = useManual ? ManualBlockingStrategy.id : (session.blockedProfile.blockingStrategyId ?? ManualBlockingStrategy.id)
+    let strategy = getStrategy(id: strategyId)
 
-      if let customView = view {
-        showCustomStrategyView = true
-        customStrategyView = customView
-      }
+    let view = strategy.stopBlocking(context: context, session: session)
+
+    if let customView = view {
+      showCustomStrategyView = true
+      customStrategyView = customView
     }
   }
 

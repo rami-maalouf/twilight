@@ -179,7 +179,8 @@ struct SleepDashboardView: View {
                                     if let profile = sleepProfile {
                                         strategyManager.toggleBlocking(
                                             context: context,
-                                            activeProfile: profile
+                                            activeProfile: profile,
+                                            useManual: true
                                         )
                                     }
                                 }) {
@@ -192,6 +193,10 @@ struct SleepDashboardView: View {
                                         .foregroundColor(Color.white)
                                         .cornerRadius(15)
                                 }
+
+                                Text("Tap to wake up or scan your NFC tag")
+                                    .font(.caption)
+                                    .foregroundColor(theme.textSecondary)
                             } else {
                                 HStack {
                                     VStack(alignment: .leading) {
@@ -220,7 +225,8 @@ struct SleepDashboardView: View {
                                     if let profile = sleepProfile {
                                         strategyManager.toggleBlocking(
                                             context: context,
-                                            activeProfile: profile
+                                            activeProfile: profile,
+                                            useManual: true
                                         )
                                     }
                                 }) {
@@ -233,6 +239,10 @@ struct SleepDashboardView: View {
                                         .foregroundColor(.white)
                                         .cornerRadius(15)
                                 }
+
+                                Text("Tap to start or scan your NFC tag")
+                                    .font(.caption)
+                                    .foregroundColor(theme.textSecondary)
                             }
                         }
                         .padding()

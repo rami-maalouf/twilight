@@ -72,6 +72,7 @@ struct BlockedProfileView: View {
     @State private var enableAllowMode: Bool = false
     @State private var enableAllowModeDomain: Bool = false
     @State private var enableSafariBlocking: Bool = true
+    @State private var useSleepSchedule: Bool = false
     @State private var disableBackgroundStops: Bool = false
     @State private var domains: [String] = []
 
@@ -143,6 +144,9 @@ struct BlockedProfileView: View {
         )
         _enableSafariBlocking = State(
             initialValue: profile?.enableSafariBlocking ?? true
+        )
+        _useSleepSchedule = State(
+            initialValue: profile?.useSleepSchedule ?? false
         )
         _enableReminder = State(
             initialValue: profile?.reminderTimeInSeconds != nil
@@ -281,98 +285,68 @@ struct BlockedProfileView: View {
                             )
                         }
                         .padding(.vertical, 5)
+
+                        CustomToggle(
+                            title: "Use Sleep Schedule",
+                            description: "Block apps during your bed time",
+                            isOn: $useSleepSchedule,
+                            isDisabled: isBlocking
+                        )
                     }
 
-                    Section("App Appearance") {
-                        Picker(
-                            "Theme Color",
-                            selection: $themeManager.selectedColorName
-                        ) {
-                            ForEach(ThemeManager.availableColors, id: \.name) {
-                                colorOption in
-                                HStack {
-                                    Circle()
-                                        .fill(colorOption.color)
-                                        .frame(width: 20, height: 20)
-                                    Text(colorOption.name)
-                                }
-                                .tag(colorOption.name)
+
+                        if useSleepSchedule {
+                            Section((enableAllowMode ? "Allowed" : "Blocked") + " Apps") {
+                                BlockedProfileAppSelector(
+                                    selection: selectedActivity,
+                                    buttonAction: { showingActivityPicker = true },
+                                    allowMode: enableAllowMode,
+                                    disabled: isBlocking
+                                )
+
+                                CustomToggle(
+                                    title: "Apps Allow Mode",
+                                    description:
+                                        "Pick apps to allow and block everything else. This will erase any other selection you've made.",
+                                    isOn: $enableAllowMode,
+                                    isDisabled: isBlocking
+                                )
+
+                                CustomToggle(
+                                    title: "Block Safari",
+                                    description:
+                                        "Block Safari websites that are selected in the app selector above. When disabled, Safari will remain unrestricted regardless of the websites you pick.",
+                                    isOn: $enableSafariBlocking,
+                                    isDisabled: isBlocking
+                                )
+                            }
+
+                            Section(
+                                (enableAllowModeDomain ? "Allowed" : "Blocked") + " Domains"
+                            ) {
+                                BlockedProfileDomainSelector(
+                                    domains: domains,
+                                    buttonAction: { showingDomainPicker = true },
+                                    allowMode: enableAllowModeDomain,
+                                    disabled: isBlocking
+                                )
+
+                                CustomToggle(
+                                    title: "Domain Allow Mode",
+                                    description:
+                                        "Pick domains to allow and block everything else. This will erase any other selection you've made.",
+                                    isOn: $enableAllowModeDomain,
+                                    isDisabled: isBlocking
+                                )
                             }
                         }
-                        .onChange(of: themeManager.selectedColorName) { _, _ in
-                            UIImpactFeedbackGenerator(style: .medium)
-                                .impactOccurred()
-                        }
 
-                        Picker(
-                            "Display Mode",
-                            selection: $themeManager.themeMode
-                        ) {
-                            ForEach(ThemeManager.ThemeMode.allCases) { mode in
-                                Text(mode.rawValue).tag(mode)
-                            }
-                        }
-                        .onChange(of: themeManager.themeMode) { _, _ in
-                            UIImpactFeedbackGenerator(style: .medium)
-                                .impactOccurred()
-                        }
-                    }
+                        //    BlockingStrategyList(
+                        //      strategies: StrategyManager.availableStrategies,
+                        //      selectedStrategy: $selectedStrategy,
+                        //      disabled: isBlocking
+                        //    )
 
-                    //        Section((enableAllowMode ? "Allowed" : "Blocked") + " Apps") {
-                    //          BlockedProfileAppSelector(
-                    //            selection: selectedActivity,
-                    //            buttonAction: { showingActivityPicker = true },
-                    //            allowMode: enableAllowMode,
-                    //            disabled: isBlocking
-                    //          )
-
-                    //          CustomToggle(
-                    //            title: "Apps Allow Mode",
-                    //            description:
-                    //              "Pick apps to allow and block everything else. This will erase any other selection you've made.",
-                    //            isOn: $enableAllowMode,
-                    //            isDisabled: isBlocking
-                    //          )
-                    //
-                    //          CustomToggle(
-                    //            title: "Block Safari",
-                    //            description:
-                    //              "Block Safari websites that are selected in the app selector above. When disabled, Safari will remain unrestricted regardless of the websites you pick.",
-                    //            isOn: $enableSafariBlocking,
-                    //            isDisabled: isBlocking
-                    //          )
-                    //        }
-
-                    //        Section((enableAllowModeDomain ? "Allowed" : "Blocked") + " Domains") {
-                    //          BlockedProfileDomainSelector(
-                    //            domains: domains,
-                    //            buttonAction: { showingDomainPicker = true },
-                    //            allowMode: enableAllowModeDomain,
-                    //            disabled: isBlocking
-                    //          )
-                    //
-                    //          CustomToggle(
-                    //            title: "Domain Allow Mode",
-                    //            description:
-                    //              "Pick domains to allow and block everything else. This will erase any other selection you've made.",
-                    //            isOn: $enableAllowModeDomain,
-                    //            isDisabled: isBlocking
-                    //          )
-                    //        }
-
-                    //        BlockingStrategyList(
-                    //          strategies: StrategyManager.availableStrategies,
-                    //          selectedStrategy: $selectedStrategy,
-                    //          disabled: isBlocking
-                    //        )
-
-                    //        Section("Schedule") {
-                    //          BlockedProfileScheduleSelector(
-                    //            schedule: schedule,
-                    //            buttonAction: { showingSchedulePicker = true },
-                    //            disabled: isBlocking
-                    //          )
-                    //        }
 
                     //        Section("Breaks") {
                     //          CustomToggle(
@@ -421,6 +395,42 @@ struct BlockedProfileView: View {
                                 writeProfile(onSuccess: callback)
                             }
                         )
+                    }
+
+
+                    Section("App Appearance") {
+                        Picker(
+                            "Theme Color",
+                            selection: $themeManager.selectedColorName
+                        ) {
+                            ForEach(ThemeManager.availableColors, id: \.name) {
+                                colorOption in
+                                HStack {
+                                    Circle()
+                                        .fill(colorOption.color)
+                                        .frame(width: 20, height: 20)
+                                    Text(colorOption.name)
+                                }
+                                .tag(colorOption.name)
+                            }
+                        }
+                        .onChange(of: themeManager.selectedColorName) { _, _ in
+                            UIImpactFeedbackGenerator(style: .medium)
+                                .impactOccurred()
+                        }
+
+                        Picker(
+                            "Display Mode",
+                            selection: $themeManager.themeMode
+                        ) {
+                            ForEach(ThemeManager.ThemeMode.allCases) { mode in
+                                Text(mode.rawValue).tag(mode)
+                            }
+                        }
+                        .onChange(of: themeManager.themeMode) { _, _ in
+                            UIImpactFeedbackGenerator(style: .medium)
+                                .impactOccurred()
+                        }
                     }
 
                     Section("Notifications") {
@@ -529,6 +539,27 @@ struct BlockedProfileView: View {
                 selectedActivity = FamilyActivitySelection(
                     includeEntireCategory: newValue
                 )
+            }
+            .onChange(of: useSleepSchedule) { _, newValue in
+                guard let existingProfile = profile else { return }
+                // Update profile with new useSleepSchedule value and reschedule
+                if let updatedProfile = try? BlockedProfiles.updateProfile(
+                    existingProfile,
+                    in: modelContext,
+                    useSleepSchedule: newValue
+                ) {
+                    DeviceActivityCenterUtil.scheduleTimerActivity(for: updatedProfile)
+                }
+            }
+            .onChange(of: sleepSettings.optimalSleepTime) { _, _ in
+                guard let existingProfile = profile, useSleepSchedule else { return }
+                // Update the schedule when sleep time changes
+                DeviceActivityCenterUtil.scheduleTimerActivity(for: existingProfile)
+            }
+            .onChange(of: sleepSettings.optimalWakeTime) { _, _ in
+                guard let existingProfile = profile, useSleepSchedule else { return }
+                // Update the schedule when wake time changes
+                DeviceActivityCenterUtil.scheduleTimerActivity(for: existingProfile)
             }
             .navigationTitle(isEditing ? "Sleep Settings" : "New Sleep Profile")
             .toolbar {
@@ -721,6 +752,7 @@ struct BlockedProfileView: View {
                     enableAllowMode: enableAllowMode,
                     enableAllowModeDomains: enableAllowModeDomain,
                     enableSafariBlocking: enableSafariBlocking,
+                    useSleepSchedule: useSleepSchedule,
                     domains: domains,
                     physicalUnblockNFCTagId: physicalUnblockNFCTagId,
                     physicalUnblockQRCodeId: physicalUnblockQRCodeId,
@@ -748,6 +780,7 @@ struct BlockedProfileView: View {
                     enableAllowMode: enableAllowMode,
                     enableAllowModeDomains: enableAllowModeDomain,
                     enableSafariBlocking: enableSafariBlocking,
+                    useSleepSchedule: useSleepSchedule,
                     domains: domains,
                     physicalUnblockNFCTagId: physicalUnblockNFCTagId,
                     physicalUnblockQRCodeId: physicalUnblockQRCodeId,

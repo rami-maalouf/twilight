@@ -23,6 +23,7 @@ class BlockedProfiles {
   var enableAllowMode: Bool = false
   var enableAllowModeDomains: Bool = false
   var enableSafariBlocking: Bool = true
+  var useSleepSchedule: Bool = false
 
   var physicalUnblockNFCTagId: String?
   var physicalUnblockQRCodeId: String?
@@ -63,6 +64,7 @@ class BlockedProfiles {
     enableAllowMode: Bool = false,
     enableAllowModeDomains: Bool = false,
     enableSafariBlocking: Bool = true,
+    useSleepSchedule: Bool = false,
     order: Int = 0,
     domains: [String]? = nil,
     physicalUnblockNFCTagId: String? = nil,
@@ -89,6 +91,7 @@ class BlockedProfiles {
     self.enableAllowMode = enableAllowMode
     self.enableAllowModeDomains = enableAllowModeDomains
     self.enableSafariBlocking = enableSafariBlocking
+    self.useSleepSchedule = useSleepSchedule
     self.domains = domains
 
     self.physicalUnblockNFCTagId = physicalUnblockNFCTagId
@@ -143,6 +146,7 @@ class BlockedProfiles {
     enableAllowMode: Bool? = nil,
     enableAllowModeDomains: Bool? = nil,
     enableSafariBlocking: Bool? = nil,
+    useSleepSchedule: Bool? = nil,
     order: Int? = nil,
     domains: [String]? = nil,
     physicalUnblockNFCTagId: String? = nil,
@@ -192,6 +196,10 @@ class BlockedProfiles {
 
     if let newEnableSafariBlocking = enableSafariBlocking {
       profile.enableSafariBlocking = newEnableSafariBlocking
+    }
+
+    if let newUseSleepSchedule = useSleepSchedule {
+      profile.useSleepSchedule = newUseSleepSchedule
     }
 
     if let newOrder = order {
@@ -276,6 +284,7 @@ class BlockedProfiles {
       enableAllowMode: profile.enableAllowMode,
       enableAllowModeDomains: profile.enableAllowModeDomains,
       enableSafariBlocking: profile.enableSafariBlocking,
+      useSleepSchedule: profile.useSleepSchedule,
       domains: profile.domains,
       physicalUnblockNFCTagId: profile.physicalUnblockNFCTagId,
       physicalUnblockQRCodeId: profile.physicalUnblockQRCodeId,
@@ -316,6 +325,7 @@ class BlockedProfiles {
 
   static func createProfile(
     in context: ModelContext,
+    id: UUID? = nil,
     name: String,
     selection: FamilyActivitySelection = FamilyActivitySelection(),
     blockingStrategyId: String = NFCBlockingStrategy.id,
@@ -329,6 +339,7 @@ class BlockedProfiles {
     enableAllowMode: Bool = false,
     enableAllowModeDomains: Bool = false,
     enableSafariBlocking: Bool = true,
+    useSleepSchedule: Bool = false,
     domains: [String]? = nil,
     physicalUnblockNFCTagId: String? = nil,
     physicalUnblockQRCodeId: String? = nil,
@@ -338,6 +349,7 @@ class BlockedProfiles {
     let profileOrder = getNextOrder(in: context)
 
     let profile = BlockedProfiles(
+      id: id ?? UUID(),
       name: name,
       selectedActivity: selection,
       blockingStrategyId: blockingStrategyId,
@@ -351,6 +363,7 @@ class BlockedProfiles {
       enableAllowMode: enableAllowMode,
       enableAllowModeDomains: enableAllowModeDomains,
       enableSafariBlocking: enableSafariBlocking,
+      useSleepSchedule: useSleepSchedule,
       order: profileOrder,
       domains: domains,
       physicalUnblockNFCTagId: physicalUnblockNFCTagId,
@@ -390,6 +403,7 @@ class BlockedProfiles {
       enableAllowMode: source.enableAllowMode,
       enableAllowModeDomains: source.enableAllowModeDomains,
       enableSafariBlocking: source.enableSafariBlocking,
+      useSleepSchedule: source.useSleepSchedule,
       order: nextOrder,
       domains: source.domains,
       physicalUnblockNFCTagId: source.physicalUnblockNFCTagId,

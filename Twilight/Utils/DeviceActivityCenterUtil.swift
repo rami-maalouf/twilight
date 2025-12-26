@@ -5,21 +5,38 @@ import SwiftUI
 
 class DeviceActivityCenterUtil {
   static func scheduleTimerActivity(for profile: BlockedProfiles) {
-    // Only schedule if the schedule is active
-    guard let schedule = profile.schedule else { return }
+    // When using sleep schedule, we don't need a schedule object - we use SleepSettings times
+    let schedule = profile.schedule
+
+    // If not using sleep schedule, require a schedule object
+    if !profile.useSleepSchedule && schedule == nil {
+      return
+    }
 
     let center = DeviceActivityCenter()
     let scheduleTimerActivity = ScheduleTimerActivity()
     let deviceActivityName = scheduleTimerActivity.getDeviceActivityName(
       from: profile.id.uuidString)
 
-    // If the schedule is not active, remove any existing schedule
-    if !schedule.isActive {
+    // If the schedule is not active and not using sleep schedule, remove any existing schedule
+    if let schedule = schedule, !schedule.isActive && !profile.useSleepSchedule {
       stopActivities(for: [deviceActivityName], with: center)
       return
     }
 
-    let (intervalStart, intervalEnd) = scheduleTimerActivity.getScheduleInterval(from: schedule)
+    var intervalStart: DateComponents
+    var intervalEnd: DateComponents
+
+    if profile.useSleepSchedule {
+      let sleepSettings = SleepSettings.shared
+      let calendar = Calendar.current
+      intervalStart = calendar.dateComponents([.hour, .minute], from: sleepSettings.optimalSleepTime)
+      intervalEnd = calendar.dateComponents([.hour, .minute], from: sleepSettings.optimalWakeTime)
+      print("Using sleep schedule: \(intervalStart) to \(intervalEnd)")
+    } else {
+      (intervalStart, intervalEnd) = scheduleTimerActivity.getScheduleInterval(from: schedule!)
+    }
+
     let deviceActivitySchedule = DeviceActivitySchedule(
       intervalStart: intervalStart,
       intervalEnd: intervalEnd,
