@@ -2,6 +2,7 @@ import SwiftUI
 import Charts
 
 struct SleepChartView: View {
+    @EnvironmentObject var themeManager: ThemeManager
     let chartData: [DailySleepData]
     let optimalSleepTime: Date?
     let optimalWakeTime: Date?
@@ -171,7 +172,7 @@ struct SleepChartView: View {
                 yEnd: .value("Wake Time", -data.endOffset),
                 width: 25
             )
-            .foregroundStyle(Color.cyan)
+            .foregroundStyle(themeManager.themeColor)
             .cornerRadius(4)
         }
     }

@@ -107,9 +107,6 @@ struct BlockedProfileView: View {
     @State private var selectedActivity = FamilyActivitySelection()
     @State private var selectedStrategy: BlockingStrategy? = nil
 
-    // State for strict wake tag toggle
-    @State private var useStrictWakeTag: Bool = false
-
     private let physicalReader: PhysicalReader = PhysicalReader()
 
     private var isEditing: Bool {
@@ -190,11 +187,7 @@ struct BlockedProfileView: View {
             _selectedStrategy = State(initialValue: NFCBlockingStrategy())
         }
 
-        // Initialize strict wake tag state based on existing profile data
-        _useStrictWakeTag = State(
-            initialValue: profile?.physicalUnblockNFCTagId != nil
-                || profile?.physicalUnblockQRCodeId != nil
-        )
+
     }
 
     var body: some View {
@@ -421,13 +414,9 @@ struct BlockedProfileView: View {
 
                     if isEditing {
                         NFCandQRShortcutsSection(
-                            useStrictWakeTag: $useStrictWakeTag,
                             physicalUnblockNFCTagId: $physicalUnblockNFCTagId,
-                            physicalUnblockQRCodeId: $physicalUnblockQRCodeId,
                             showingGeneratedQRCode: $showingGeneratedQRCode,
-                            showingPhysicalUnblockView: $showingPhysicalUnblockView,
                             isBlocking: isBlocking,
-                            physicalReader: physicalReader,
                             onWriteProfile: { callback in
                                 writeProfile(onSuccess: callback)
                             }

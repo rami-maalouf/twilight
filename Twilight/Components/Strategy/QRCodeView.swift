@@ -34,7 +34,7 @@ struct QRCodeView: View {
         }
 
         // Description text
-        Text("Scan this code without the app running to start/stop this profile")
+        Text("Scan this code without the app running to toggle the sleep timer")
           .font(.body)
           .multilineTextAlignment(.center)
           .foregroundColor(.secondary)
