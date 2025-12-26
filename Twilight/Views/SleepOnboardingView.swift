@@ -15,13 +15,14 @@ struct SleepOnboardingView: View {
     @State private var scannedSleepTag: String? = nil
     @State private var scannedWakeTag: String? = nil
 
+    // Pre-generate UUID for the profile so we can write it to tags
+    @State private var profileId = UUID()
+
     // Notification Permission State
     @State private var notificationsAuthorized = false
 
-    // For NFC scanning
-    @StateObject private var nfcScanner = NFCScannerUtil()
-    @State private var isScanningSleep = false
-    @State private var isScanningWake = false
+    // For NFC Writing
+    @StateObject private var nfcWriter = NFCWriter()
 
     // Navigation Direction State
     @State private var forwardNavigation = true
@@ -91,13 +92,17 @@ struct SleepOnboardingView: View {
                         NFCSetupStep(
                             scannedSleepTag: scannedSleepTag,
                             scannedWakeTag: scannedWakeTag,
-                            onScanSleep: {
-                                isScanningSleep = true
-                                nfcScanner.scan(profileName: "Sleep Tag")
+                            onWriteSleep: {
+                                let url = "https://twilight.orbitlabs.studio/profile/\(profileId.uuidString)"
+                                nfcWriter.writeURL(url) { _ in
+                                    withAnimation { scannedSleepTag = "Configured" }
+                                }
                             },
-                            onScanWake: {
-                                isScanningWake = true
-                                nfcScanner.scan(profileName: "Wake Tag")
+                            onWriteWake: {
+                                let url = "https://twilight.orbitlabs.studio/profile/\(profileId.uuidString)"
+                                nfcWriter.writeURL(url) { tagId in
+                                    withAnimation { scannedWakeTag = tagId }
+                                }
                             },
                             onUseSameTag: {
                                 scannedWakeTag = scannedSleepTag
@@ -113,7 +118,7 @@ struct SleepOnboardingView: View {
             }
         }
         .onAppear {
-            setupNFC()
+            // setupNFC() - No longer needed for Writer
             checkNotificationStatus()
         }
     }
@@ -147,18 +152,7 @@ struct SleepOnboardingView: View {
         }
     }
 
-    func setupNFC() {
-        nfcScanner.onTagScanned = { tag in
-            let tagId = tag.url ?? tag.id
-            if isScanningSleep {
-                scannedSleepTag = tagId
-                isScanningSleep = false
-            } else if isScanningWake {
-                scannedWakeTag = tagId
-                isScanningWake = false
-            }
-        }
-    }
+    // setupNFC removed as NFCWriter handles its own session
 
     func checkNotificationStatus() {
         UNUserNotificationCenter.current().getNotificationSettings { settings in
@@ -186,6 +180,7 @@ struct SleepOnboardingView: View {
 
             let profile = try BlockedProfiles.createProfile(
                 in: context,
+                id: profileId, // Use the pre-generated ID
                 name: "Sleep",
                 selection: selection,
                 blockingStrategyId: strategyId,
@@ -468,8 +463,8 @@ struct NotificationPermissionStep: View {
             // Feature List
             VStack(spacing: 12) {
                 featureRow(icon: "bell.fill", color: theme.actionPrimary, title: "Bedtime nudges", subtitle: "Gentle reminders to start your routine.")
-                featureRow(icon: "alarm.fill", color: theme.actionPrimary, title: "Smart wake-up", subtitle: "Alarms that wake you at the lightest stage.")
-                featureRow(icon: "chart.bar.fill", color: theme.actionPrimary, title: "Weekly insights", subtitle: "Summaries of your sleep debt and quality.")
+                // featureRow(icon: "alarm.fill", color: theme.actionPrimary, title: "Smart wake-up", subtitle: "Alarms that wake you at the lightest stage.")
+                featureRow(icon: "chart.bar.fill", color: theme.actionPrimary, title: "Weekly insights", subtitle: "Summaries of your sleep quality.")
             }
             .padding(.horizontal)
 
@@ -532,6 +527,7 @@ struct NotificationPermissionStep: View {
                 Text(subtitle)
                     .font(.subheadline)
                     .foregroundColor(theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Spacer()
@@ -550,8 +546,8 @@ struct NotificationPermissionStep: View {
 struct NFCSetupStep: View {
     var scannedSleepTag: String?
     var scannedWakeTag: String?
-    var onScanSleep: () -> Void
-    var onScanWake: () -> Void
+    var onWriteSleep: () -> Void
+    var onWriteWake: () -> Void
     var onUseSameTag: () -> Void
     var onFinish: () -> Void
     var onSkip: () -> Void
@@ -564,17 +560,17 @@ struct NFCSetupStep: View {
                 .bold()
                 .foregroundColor(theme.textPrimary)
 
-            Text("Control your sleep mode instantly with NFC tags. Scan one tag to sleep, and another to wake up. Or skip to use manual controls.")
+            Text("Write to your NFC tags to control sleep mode. Tap 'Write' and hold your iPhone near a tag.")
                 .font(.body)
                 .multilineTextAlignment(.center)
                 .foregroundColor(theme.textSecondary)
 
             VStack(spacing: 15) {
                 // Sleep Tag Button
-                Button(action: onScanSleep) {
+                Button(action: onWriteSleep) {
                     HStack {
                         Image(systemName: "moon.fill")
-                        Text(scannedSleepTag != nil ? "Sleep Tag Scanned!" : "Scan Sleep Tag")
+                        Text(scannedSleepTag != nil ? "Sleep Tag Written!" : "Write Sleep Tag")
                         if scannedSleepTag != nil {
                             Spacer()
                             Image(systemName: "checkmark")
@@ -589,10 +585,10 @@ struct NFCSetupStep: View {
 
                 if scannedSleepTag != nil {
                     // Wake Tag Button
-                    Button(action: onScanWake) {
+                    Button(action: onWriteWake) {
                         HStack {
                             Image(systemName: "sun.max.fill")
-                            Text(scannedWakeTag != nil ? "Wake Tag Scanned!" : "Scan Wake Tag")
+                            Text(scannedWakeTag != nil ? "Wake Tag Written!" : "Write Wake Tag")
                             if scannedWakeTag != nil {
                                 Spacer()
                                 Image(systemName: "checkmark")
@@ -605,12 +601,18 @@ struct NFCSetupStep: View {
                         .cornerRadius(10)
                     }
 
-                    Button("Use Same Tag for Wake") {
-                        onUseSameTag()
+                    // Removed "Use Same Tag" for simplicity as user requested "Make it work like homepage" which implies writing.
+                    // Actually, reusing same tag for wake means we just need the ID.
+                    // But if we write the SAME url, it works for both.
+                    // Leaving "Use Same Tag" logic as just copying the ID.
+
+                    if scannedWakeTag == nil {
+                         Button("Use Same Tag for Wake") {
+                             onUseSameTag()
+                         }
+                         .font(.footnote)
+                         .foregroundColor(theme.textSecondary)
                     }
-                    .font(.footnote)
-                    .foregroundColor(theme.textSecondary)
-                    .disabled(scannedWakeTag != nil)
                 }
             }
             .padding(.horizontal)
