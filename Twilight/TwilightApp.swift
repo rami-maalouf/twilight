@@ -88,6 +88,15 @@ struct TwilightApp: App {
 
     // Check if this is a profile toggle link (glue code)
     if let profileId = navigationManager.profileId {
+        // Validate that the NFC tag's profile ID matches the user's current sleep profile ID
+        // This prevents outdated NFC tags from causing inconsistent app state
+        guard let currentSleepProfileId = sleepSettings.sleepProfileId,
+              profileId == currentSleepProfileId.uuidString else {
+            print("NFC tag profile ID (\(profileId)) does not match current sleep profile ID (\(sleepSettings.sleepProfileId?.uuidString ?? "nil")). Ignoring.")
+            navigationManager.profileId = nil
+            return
+        }
+
         startegyManager.toggleSessionFromDeeplink(
             profileId,
             url: url,
