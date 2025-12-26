@@ -3,6 +3,13 @@ import SwiftData
 import SwiftUI
 import UserNotifications
 
+// MARK: - Onboarding Navigation Steps
+enum OnboardingStep: Hashable {
+    case sleepSchedule
+    case notifications
+    case nfcSetup
+}
+
 struct SleepOnboardingView: View {
     @ObservedObject var sleepSettings = SleepSettings.shared
     @EnvironmentObject var requestAuthorizer: RequestAuthorizer
@@ -10,7 +17,7 @@ struct SleepOnboardingView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.colorScheme) var colorScheme
 
-    @State private var step = 1
+    @State private var path: [OnboardingStep] = []
     @State private var selection = FamilyActivitySelection()
     @State private var scannedTag: String? = nil
 
@@ -23,142 +30,71 @@ struct SleepOnboardingView: View {
     // For NFC Writing
     @StateObject private var nfcWriter = NFCWriter()
 
-    // Navigation Direction State
-    @State private var forwardNavigation = true
-
     var theme: AppTheme {
         ThemeManager.shared.currentTheme(for: colorScheme)
     }
 
     var body: some View {
-        ZStack {
-            // Global Background
-            theme.backgroundGradient
-                .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                // Header / Nav
-                HStack {
-                    if step > 1 {
-                        Button(action: goBack) {
-                            Image(systemName: "chevron.left")
-                                .font(.title3)
-                                .fontWeight(.semibold)
-                                .foregroundColor(theme.textPrimary)
-                                .padding(12)
-                                .background(theme.cardBackground)
-                                .clipShape(Circle())
-                                .shadow(color: Color.black.opacity(0.1), radius: 4, x: 0, y: 2)
-                        }
-                        .transition(.scale.combined(with: .opacity))
-                    }
-                    Spacer()
+        NavigationStack(path: $path) {
+            // Welcome Step (root view)
+            WelcomeStepView(theme: theme)
+                .navigationDestination(for: OnboardingStep.self) { step in
+                    destinationView(for: step)
                 }
-                .padding(.horizontal)
-                .padding(.top, 10) // Minor adjustment for visual balance
-
-                // Content
-                VStack {
-                    if step == 1 {
-                        WelcomeStep(onNext: goNext, theme: theme)
-                            .transition(currentTransition)
-                    } else if step == 2 {
-                        SleepScheduleStep(
-                            sleepTime: $sleepSettings.optimalSleepTime,
-                            wakeTime: $sleepSettings.optimalWakeTime,
-                            onNext: goNext,
-                            theme: theme
-                        )
-                        .transition(currentTransition)
-                    // App Blocking step removed - no longer requesting Screen Time permission
-                    // } else if step == 3 {
-                    //     AppBlockingInfoStep(
-                    //         selection: $selection,
-                    //         isAuthorized: requestAuthorizer.isAuthorized,
-                    //         onRequestAuthorization: { requestAuthorizer.requestAuthorization() },
-                    //         onNext: goNext,
-                    //         theme: theme
-                    //     )
-                    //     .transition(currentTransition)
-                    } else if step == 3 {
-                        NotificationPermissionStep(
-                            isAuthorized: notificationsAuthorized,
-                            onRequestPermission: requestNotificationPermission,
-                            onNext: goNext,
-                            theme: theme
-                        )
-                        .transition(currentTransition)
-                    } else if step == 4 {
-                        NFCSetupStep(
-                            scannedTag: scannedTag,
-                            onWrite: {
-                                let url = "https://twilight.orbitlabs.studio/profile/\(profileId.uuidString)"
-                                nfcWriter.writeURL(url) { tagId in
-                                    withAnimation { scannedTag = tagId }
-                                }
-                            },
-                            onFinish: { finishOnboarding(nfcTagId: scannedTag) },
-                            onSkip: { finishOnboarding(nfcTagId: nil) },
-                            theme: theme
-                        )
-                        .transition(currentTransition)
-                    }
-                }
-                .padding()
-            }
         }
+        .tint(theme.accent)
         .onAppear {
-            // setupNFC() - No longer needed for Writer
             checkNotificationStatus()
         }
     }
 
-    // Dynamic transition based on navigation direction
-    var currentTransition: AnyTransition {
-        if forwardNavigation {
-            return .asymmetric(
-                insertion: .move(edge: .trailing),
-                removal: .move(edge: .leading)
+    @ViewBuilder
+    private func destinationView(for step: OnboardingStep) -> some View {
+        switch step {
+        case .sleepSchedule:
+            SleepScheduleStepView(
+                sleepTime: $sleepSettings.optimalSleepTime,
+                wakeTime: $sleepSettings.optimalWakeTime,
+                theme: theme
             )
-        } else {
-            return .asymmetric(
-                insertion: .move(edge: .leading),
-                removal: .move(edge: .trailing)
+        case .notifications:
+            NotificationPermissionStepView(
+                isAuthorized: notificationsAuthorized,
+                onRequestPermission: requestNotificationPermission,
+                theme: theme
+            )
+        case .nfcSetup:
+            NFCSetupStepView(
+                scannedTag: scannedTag,
+                onWrite: {
+                    let url =
+                        "https://twilight.orbitlabs.studio/profile/\(profileId.uuidString)"
+                    nfcWriter.writeURL(url) { tagId in
+                        withAnimation { scannedTag = tagId }
+                    }
+                },
+                onFinish: { finishOnboarding(nfcTagId: scannedTag) },
+                onSkip: { finishOnboarding(nfcTagId: nil) },
+                theme: theme
             )
         }
     }
-
-    func goNext() {
-        forwardNavigation = true
-        withAnimation {
-            step += 1
-        }
-    }
-
-    func goBack() {
-        forwardNavigation = false
-        withAnimation {
-            step -= 1
-        }
-    }
-
-    // setupNFC removed as NFCWriter handles its own session
 
     func checkNotificationStatus() {
         UNUserNotificationCenter.current().getNotificationSettings { settings in
             DispatchQueue.main.async {
-                notificationsAuthorized = (settings.authorizationStatus == .authorized)
+                notificationsAuthorized =
+                    (settings.authorizationStatus == .authorized)
             }
         }
     }
 
     func requestNotificationPermission() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+        UNUserNotificationCenter.current().requestAuthorization(options: [
+            .alert, .sound, .badge,
+        ]) { granted, _ in
             DispatchQueue.main.async {
                 notificationsAuthorized = granted
-                if granted {
-                    // Update state so UI reflects it.
-                }
             }
         }
     }
@@ -196,129 +132,175 @@ struct SleepOnboardingView: View {
 }
 
 // MARK: - Step 1: Welcome
-struct WelcomeStep: View {
-    var onNext: () -> Void
+struct WelcomeStepView: View {
     var theme: AppTheme
 
     var body: some View {
-        VStack(spacing: 30) {
-            Spacer()
-            Image(systemName: "moon.stars.fill")
-                .font(.system(size: 80))
-                .foregroundColor(theme.accent)
+        ZStack {
+            theme.backgroundGradient
+                .ignoresSafeArea()
 
-            Text("Welcome to Twilight Sleep")
-                .font(.largeTitle)
-                .bold()
-                .multilineTextAlignment(.center)
-                .foregroundColor(theme.textPrimary)
+            VStack(spacing: 30) {
+                Spacer()
 
-            Text("Regain control of your rest. Twilight helps you disconnect from distractions and build healthy sleep habits.")
+                Image(systemName: "moon.stars.fill")
+                    .font(.system(size: 80))
+                    .foregroundColor(theme.accent)
+
+                Text("Welcome to Twilight Sleep")
+                    .font(.largeTitle)
+                    .bold()
+                    .multilineTextAlignment(.center)
+                    .foregroundColor(theme.textPrimary)
+
+                Text(
+                    "Regain control of your rest. Twilight helps you disconnect from distractions and build healthy sleep habits."
+                )
                 .font(.body)
                 .multilineTextAlignment(.center)
                 .foregroundColor(theme.textSecondary)
+                .padding(.horizontal)
 
-            Spacer()
+                Spacer()
 
-            Button(action: onNext) {
-                Text("Get Started")
+                NavigationLink(value: OnboardingStep.sleepSchedule) {
+                    Text("Get Started")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(theme.actionPrimary)
+                        .foregroundColor(.white)
+                        .cornerRadius(15)
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 30)
+            }
+        }
+        .navigationBarHidden(true)
+    }
+}
+
+// MARK: - Step 2: Sleep Schedule
+struct SleepScheduleStepView: View {
+    @Binding var sleepTime: Date
+    @Binding var wakeTime: Date
+    var theme: AppTheme
+    @Environment(\.colorScheme) var colorScheme
+
+    var body: some View {
+        ZStack {
+            theme.backgroundGradient
+                .ignoresSafeArea()
+
+            VStack(spacing: 30) {
+                Text("Your Sleep Schedule")
+                    .font(.title)
+                    .bold()
+                    .foregroundColor(theme.textPrimary)
+
+                Text(
+                    "Set your ideal sleep and wake times. You can always change this later in settings."
+                )
+                .font(.body)
+                .multilineTextAlignment(.center)
+                .foregroundColor(theme.textSecondary)
+                .padding(.horizontal)
+
+                VStack(spacing: 20) {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Label("Bedtime", systemImage: "moon.fill")
+                                .foregroundColor(theme.actionPrimary)
+                                .font(.headline)
+                            DatePicker(
+                                "Bedtime",
+                                selection: $sleepTime,
+                                displayedComponents: .hourAndMinute
+                            )
+                            .labelsHidden()
+                            .datePickerStyle(.compact)
+                            .background(theme.cardBackground)
+                            .cornerRadius(10)
+                        }
+
+                        Spacer()
+
+                        VStack(alignment: .leading) {
+                            Label("Wake Up", systemImage: "sun.max.fill")
+                                .foregroundColor(theme.actionPrimary)
+                                .font(.headline)
+                            DatePicker(
+                                "Wake Up",
+                                selection: $wakeTime,
+                                displayedComponents: .hourAndMinute
+                            )
+                            .labelsHidden()
+                            .datePickerStyle(.compact)
+                            .background(theme.cardBackground)
+                            .cornerRadius(10)
+                        }
+                    }
+                    .padding(.horizontal)
+
+                    let durationString = durationString(
+                        from: sleepTime,
+                        to: wakeTime
+                    )
+
+                    HStack {
+                        Image(systemName: "clock")
+                        Text("Sleep Goal: \(durationString)")
+                    }
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+                    .foregroundColor(theme.textPrimary)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 16)
+                    .background(
+                        Capsule()
+                            .fill(theme.cardBackground)
+                    )
+                }
+                .padding()
+
+                Spacer()
+
+                NavigationLink(value: OnboardingStep.notifications) {
+                    HStack {
+                        Text("Set Schedule")
+                        Image(systemName: "arrow.right")
+                    }
+                    .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding()
                     .background(theme.actionPrimary)
                     .foregroundColor(.white)
                     .cornerRadius(15)
-            }
-        }
-    }
-}
-
-// MARK: - Step 2: Sleep Schedule
-struct SleepScheduleStep: View {
-    @Binding var sleepTime: Date
-    @Binding var wakeTime: Date
-    var onNext: () -> Void
-    var theme: AppTheme
-
-    var body: some View {
-        VStack(spacing: 30) {
-            Text("Your Sleep Schedule")
-                .font(.title)
-                .bold()
-                .foregroundColor(theme.textPrimary)
-
-            Text("Set your ideal sleep and wake times. You can always change this later in settings.")
-                .font(.body)
-                .multilineTextAlignment(.center)
-                .foregroundColor(theme.textSecondary)
-
-            VStack(spacing: 20) {
-                HStack {
-                    VStack(alignment: .leading) {
-                        Label("Bedtime", systemImage: "moon.fill")
-                            .foregroundColor(theme.actionPrimary)
-                            .font(.headline)
-                        DatePicker("Bedtime", selection: $sleepTime, displayedComponents: .hourAndMinute)
-                            .labelsHidden()
-                            .datePickerStyle(.compact)
-                            .background(theme.cardBackground)
-                            .cornerRadius(10)
-                    }
-
-                    Spacer()
-
-                    VStack(alignment: .leading) {
-                        Label("Wake Up", systemImage: "sun.max.fill")
-                            .foregroundColor(theme.actionPrimary) // Changed from theme.warning for better contrast
-                            .font(.headline)
-                        DatePicker("Wake Up", selection: $wakeTime, displayedComponents: .hourAndMinute)
-                            .labelsHidden()
-                            .datePickerStyle(.compact)
-                            .background(theme.cardBackground)
-                            .cornerRadius(10)
-                    }
                 }
                 .padding(.horizontal)
-
-                let durationString = durationString(from: sleepTime, to: wakeTime)
-
-                HStack {
-                     Image(systemName: "clock")
-                     Text("Sleep Goal: \(durationString)")
-                }
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .foregroundColor(theme.textPrimary)
-                .padding(.vertical, 8)
-                .padding(.horizontal, 16)
-                .background(
-                    Capsule()
-                        .fill(theme.cardBackground)
-                )
+                .padding(.bottom, 30)
             }
-            .padding()
-
-            Spacer()
-
-            Button(action: onNext) {
-                HStack {
-                    Text("Set Schedule")
-                    Image(systemName: "arrow.right")
-                }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(theme.actionPrimary)
-                .foregroundColor(.white)
-                .cornerRadius(15)
-            }
+            .padding(.top, 20)
         }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(theme.backgroundGradient, for: .navigationBar)
+        .toolbarColorScheme(colorScheme, for: .navigationBar)
     }
 
     private func durationString(from start: Date, to end: Date) -> String {
         let calendar = Calendar.current
-        let startComponents = calendar.dateComponents([.hour, .minute], from: start)
-        let endComponents = calendar.dateComponents([.hour, .minute], from: end)
-        let startMinutes = (startComponents.hour ?? 0) * 60 + (startComponents.minute ?? 0)
-        let endMinutes = (endComponents.hour ?? 0) * 60 + (endComponents.minute ?? 0)
+        let startComponents = calendar.dateComponents(
+            [.hour, .minute],
+            from: start
+        )
+        let endComponents = calendar.dateComponents(
+            [.hour, .minute],
+            from: end
+        )
+        let startMinutes =
+            (startComponents.hour ?? 0) * 60 + (startComponents.minute ?? 0)
+        let endMinutes =
+            (endComponents.hour ?? 0) * 60 + (endComponents.minute ?? 0)
         var diffMinutes = endMinutes - startMinutes
         if diffMinutes < 0 { diffMinutes += 24 * 60 }
         let hours = diffMinutes / 60
@@ -327,185 +309,145 @@ struct SleepScheduleStep: View {
     }
 }
 
-// MARK: - Step 3: App Blocking
-struct AppBlockingInfoStep: View {
-    @Binding var selection: FamilyActivitySelection
-    var isAuthorized: Bool
-    var onRequestAuthorization: () -> Void
-    var onNext: () -> Void
-    var theme: AppTheme
-
-    // Internal state to track if we should show the picker
-    @State private var showPicker = false
-
-    var body: some View {
-        VStack(spacing: 30) {
-            Text("Block Distractions")
-                .font(.title)
-                .bold()
-                .foregroundColor(theme.textPrimary)
-
-            Text("Select apps that keep you awake. We'll block them during your sleep schedule.")
-                .font(.body)
-                .multilineTextAlignment(.center)
-                .foregroundColor(theme.textSecondary)
-
-            VStack(spacing: 15) {
-                if !isAuthorized {
-                    Button(action: onRequestAuthorization) {
-                        HStack {
-                            Image(systemName: "lock.shield")
-                            Text("Authorize Screen Time")
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(theme.warning)
-                        .foregroundColor(.white)
-                        .cornerRadius(10)
-                    }
-                }
-
-                Button(action: { showPicker = true }) {
-                    HStack {
-                        Image(systemName: "square.grid.2x2")
-                        Text("Select Apps to Block")
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(theme.cardBackground)
-                    .foregroundColor(theme.textPrimary)
-                    .cornerRadius(10)
-                }
-                .familyActivityPicker(isPresented: $showPicker, selection: $selection)
-            }
-
-            Spacer()
-
-            Button(action: onNext) {
-                Text(selection.categoryTokens.isEmpty && selection.applicationTokens.isEmpty && selection.webDomainTokens.isEmpty ? "Skip" : "Next")
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(theme.actionPrimary)
-                    .foregroundColor(.white)
-                    .cornerRadius(15)
-            }
-        }
-    }
-}
-
-// MARK: - Step 4: Notification Permission
-struct NotificationPermissionStep: View {
+// MARK: - Step 3: Notification Permission
+struct NotificationPermissionStepView: View {
     var isAuthorized: Bool
     var onRequestPermission: () -> Void
-    var onNext: () -> Void
     var theme: AppTheme
+    @Environment(\.colorScheme) var colorScheme
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer().frame(height: 20)
+        ZStack {
+            theme.backgroundGradient
+                .ignoresSafeArea()
 
-            // Notification Preview Card
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Image(systemName: "moon.fill")
-                        .foregroundColor(.white)
-                        .padding(6)
-                        .background(theme.actionPrimary)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
+            VStack(spacing: 24) {
+                Spacer().frame(height: 20)
 
-                    Text("SLEEP TRACKER")
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundColor(theme.textSecondary)
+                // Notification Preview Card
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Image(systemName: "moon.fill")
+                            .foregroundColor(.white)
+                            .padding(6)
+                            .background(theme.actionPrimary)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
 
-                    Spacer()
+                        Text("SLEEP TRACKER")
+                            .font(.caption)
+                            .fontWeight(.medium)
+                            .foregroundColor(theme.textSecondary)
 
-                    Text("Now")
-                        .font(.caption)
-                        .foregroundColor(theme.textSecondary)
-                }
+                        Spacer()
 
-                Text("Time to wind down 🌙")
-                    .font(.headline)
-                    .foregroundColor(theme.textPrimary)
+                        Text("Now")
+                            .font(.caption)
+                            .foregroundColor(theme.textSecondary)
+                    }
 
-                Text("Your 8-hour sleep goal is within reach. Start your routine now to wake up refreshed.")
+                    Text("Time to wind down 🌙")
+                        .font(.headline)
+                        .foregroundColor(theme.textPrimary)
+
+                    Text(
+                        "Your 8-hour sleep goal is within reach. Start your routine now to wake up refreshed."
+                    )
                     .font(.subheadline)
                     .foregroundColor(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding()
-            .background(theme.cardBackground)
-            .cornerRadius(20)
-            .overlay(
-                RoundedRectangle(cornerRadius: 20)
-                    .stroke(Color.white.opacity(0.1), lineWidth: 1)
-            )
-            .padding(.horizontal)
+                }
+                .padding()
+                .background(theme.cardBackground)
+                .cornerRadius(20)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20)
+                        .stroke(Color.white.opacity(0.1), lineWidth: 1)
+                )
+                .padding(.horizontal)
 
-            VStack(spacing: 8) {
-                Text("Don't miss your sleep window")
-                    .font(.title2)
-                    .bold()
-                    .foregroundColor(theme.textPrimary)
-                    .multilineTextAlignment(.center)
+                VStack(spacing: 8) {
+                    Text("Don't miss your sleep window")
+                        .font(.title2)
+                        .bold()
+                        .foregroundColor(theme.textPrimary)
+                        .multilineTextAlignment(.center)
 
-                Text("Consistency is key to better rest. Enable notifications so we can gently remind you when it's time to rest.")
+                    Text(
+                        "Consistency is key to better rest. Enable notifications so we can gently remind you when it's time to rest."
+                    )
                     .font(.body)
                     .foregroundColor(theme.textSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
-            }
-            .padding(.top, 10)
+                }
+                .padding(.top, 10)
 
-            // Feature List
-            VStack(spacing: 12) {
-                featureRow(icon: "bell.fill", color: theme.actionPrimary, title: "Bedtime nudges", subtitle: "Gentle reminders to start your routine.")
-                // featureRow(icon: "alarm.fill", color: theme.actionPrimary, title: "Smart wake-up", subtitle: "Alarms that wake you at the lightest stage.")
-                featureRow(icon: "chart.bar.fill", color: theme.actionPrimary, title: "Weekly insights", subtitle: "Summaries of your sleep quality.")
-            }
-            .padding(.horizontal)
+                // Feature List
+                VStack(spacing: 12) {
+                    featureRow(
+                        icon: "bell.fill",
+                        color: theme.actionPrimary,
+                        title: "Bedtime nudges",
+                        subtitle: "Gentle reminders to start your routine."
+                    )
+                    featureRow(
+                        icon: "chart.bar.fill",
+                        color: theme.actionPrimary,
+                        title: "Weekly insights",
+                        subtitle: "Summaries of your sleep quality."
+                    )
+                }
+                .padding(.horizontal)
 
-            Spacer()
+                Spacer()
 
-            // Actions
-            VStack(spacing: 16) {
-                Button(action: {
+                // Actions
+                VStack(spacing: 16) {
                     if isAuthorized {
-                        onNext()
+                        NavigationLink(value: OnboardingStep.nfcSetup) {
+                            HStack {
+                                Image(systemName: "checkmark.circle.fill")
+                                Text("Notifications Enabled")
+                            }
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(theme.success)
+                            .foregroundColor(.white)
+                            .cornerRadius(30)
+                        }
                     } else {
-                        onRequestPermission()
-                    }
-                }) {
-                    HStack {
-                        if isAuthorized {
-                            Image(systemName: "checkmark.circle.fill")
-                            Text("Notifications Enabled")
-                        } else {
+                        Button(action: onRequestPermission) {
                             Text("Turn on Notifications")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(theme.actionPrimary)
+                                .foregroundColor(.white)
+                                .cornerRadius(30)
+                        }
+
+                        NavigationLink(value: OnboardingStep.nfcSetup) {
+                            Text("Maybe later")
+                                .foregroundColor(theme.textSecondary)
                         }
                     }
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(isAuthorized ? theme.success : theme.actionPrimary)
-                    .foregroundColor(.white)
-                    .cornerRadius(30)
                 }
-
-                if !isAuthorized {
-                    Button("Maybe later") {
-                        onNext()
-                    }
-                    .foregroundColor(theme.textSecondary)
-                }
+                .padding(.horizontal)
+                .padding(.bottom, 30)
             }
-            .padding(.horizontal)
-            .padding(.bottom, 20)
         }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(theme.backgroundGradient, for: .navigationBar)
+        .toolbarColorScheme(colorScheme, for: .navigationBar)
     }
 
-    private func featureRow(icon: String, color: Color, title: String, subtitle: String) -> some View {
+    private func featureRow(
+        icon: String,
+        color: Color,
+        title: String,
+        subtitle: String
+    ) -> some View {
         HStack(spacing: 16) {
             ZStack {
                 Circle()
@@ -540,65 +482,176 @@ struct NotificationPermissionStep: View {
     }
 }
 
-// MARK: - Step 5: NFC Setup
-struct NFCSetupStep: View {
+// MARK: - Step 4: NFC Setup
+struct NFCSetupStepView: View {
     var scannedTag: String?
     var onWrite: () -> Void
     var onFinish: () -> Void
     var onSkip: () -> Void
     var theme: AppTheme
+    @Environment(\.colorScheme) var colorScheme
 
     var body: some View {
-        VStack(spacing: 25) {
-            Text("Setup NFC Tag")
+        ZStack {
+            theme.backgroundGradient
+                .ignoresSafeArea()
+
+            VStack(spacing: 25) {
+                Text("Setup NFC Tag")
+                    .font(.title)
+                    .bold()
+                    .foregroundColor(theme.textPrimary)
+
+                Text(
+                    "Write to your NFC tag to control sleep mode. Tap 'Write' and hold your iPhone near a tag."
+                )
+                .font(.body)
+                .multilineTextAlignment(.center)
+                .foregroundColor(theme.textSecondary)
+                .padding(.horizontal)
+
+                VStack(spacing: 15) {
+                    // Single Tag Button
+                    Button(action: onWrite) {
+                        HStack {
+                            Image(systemName: "wave.3.right")
+                            Text(
+                                scannedTag != nil
+                                    ? "NFC Tag Written!" : "Write NFC Tag"
+                            )
+                            if scannedTag != nil {
+                                Spacer()
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                        .background(
+                            scannedTag != nil
+                                ? theme.success : theme.actionPrimary
+                        )
+                        .foregroundColor(.white)
+                        .cornerRadius(10)
+                    }
+                }
+                .padding(.horizontal)
+
+                Spacer()
+
+                if scannedTag != nil {
+                    Button(action: onFinish) {
+                        Text("Finish Setup")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(theme.success)
+                            .foregroundColor(.white)
+                            .cornerRadius(15)
+                    }
+                    .padding(.horizontal)
+                    .padding(.bottom, 30)
+                } else {
+                    Button(action: onSkip) {
+                        Text("Skip & Use Manual Controls")
+                            .font(.headline)
+                            .foregroundColor(theme.textSecondary)
+                    }
+                    .padding(.bottom, 30)
+                }
+            }
+            .padding(.top, 20)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(theme.backgroundGradient, for: .navigationBar)
+        .toolbarColorScheme(colorScheme, for: .navigationBar)
+    }
+}
+
+// MARK: - Legacy Step Views (Kept for reference, can be removed)
+// App Blocking step removed - no longer requesting Screen Time permission
+struct AppBlockingInfoStep: View {
+    @Binding var selection: FamilyActivitySelection
+    var isAuthorized: Bool
+    var onRequestAuthorization: () -> Void
+    var onNext: () -> Void
+    var theme: AppTheme
+
+    // Internal state to track if we should show the picker
+    @State private var showPicker = false
+
+    var body: some View {
+        VStack(spacing: 30) {
+            Text("Block Distractions")
                 .font(.title)
                 .bold()
                 .foregroundColor(theme.textPrimary)
 
-            Text("Write to your NFC tag to control sleep mode. Tap 'Write' and hold your iPhone near a tag.")
-                .font(.body)
-                .multilineTextAlignment(.center)
-                .foregroundColor(theme.textSecondary)
+            Text(
+                "Select apps that keep you awake. We'll block them during your sleep schedule."
+            )
+            .font(.body)
+            .multilineTextAlignment(.center)
+            .foregroundColor(theme.textSecondary)
 
             VStack(spacing: 15) {
-                // Single Tag Button
-                Button(action: onWrite) {
-                    HStack {
-                        Image(systemName: "wave.3.right")
-                        Text(scannedTag != nil ? "NFC Tag Written!" : "Write NFC Tag")
-                        if scannedTag != nil {
-                            Spacer()
-                            Image(systemName: "checkmark")
+                if !isAuthorized {
+                    Button(action: onRequestAuthorization) {
+                        HStack {
+                            Image(systemName: "lock.shield")
+                            Text("Authorize Screen Time")
                         }
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(theme.warning)
+                        .foregroundColor(.white)
+                        .cornerRadius(10)
                     }
-                    .padding()
+                }
+
+                Button(action: { showPicker = true }) {
+                    HStack {
+                        Image(systemName: "square.grid.2x2")
+                        Text("Select Apps to Block")
+                    }
                     .frame(maxWidth: .infinity)
-                    .background(scannedTag != nil ? theme.success : theme.actionPrimary)
-                    .foregroundColor(.white)
+                    .padding()
+                    .background(theme.cardBackground)
+                    .foregroundColor(theme.textPrimary)
                     .cornerRadius(10)
                 }
+                .familyActivityPicker(
+                    isPresented: $showPicker,
+                    selection: $selection
+                )
             }
-            .padding(.horizontal)
 
             Spacer()
 
-            if scannedTag != nil {
-                Button(action: onFinish) {
-                    Text("Finish Setup")
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(theme.success)
-                        .foregroundColor(.white)
-                        .cornerRadius(15)
-                }
-            } else {
-                Button(action: onSkip) {
-                    Text("Skip & Use Manual Controls")
-                        .font(.headline)
-                        .foregroundColor(theme.textSecondary)
-                }
-                .padding(.bottom)
+            Button(action: onNext) {
+                Text(
+                    selection.categoryTokens.isEmpty
+                        && selection.applicationTokens.isEmpty
+                        && selection.webDomainTokens.isEmpty ? "Skip" : "Next"
+                )
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(theme.actionPrimary)
+                .foregroundColor(.white)
+                .cornerRadius(15)
             }
         }
     }
+}
+
+#Preview {
+    @Previewable @State var selection = FamilyActivitySelection()
+
+    AppBlockingInfoStep(
+        selection: $selection,
+        isAuthorized: false,
+        onRequestAuthorization: {},
+        onNext: {},
+        theme: ThemeManager.shared.currentTheme(for: .dark)
+    )
+    .preferredColorScheme(ThemeManager.shared.colorScheme)
 }
