@@ -20,12 +20,13 @@ class NFCWriter: NSObject, ObservableObject {
 
   private var tagSession: NFCTagReaderSession?
   private var urlToWrite: String?
+  private var onWriteSuccess: ((String) -> Void)?
 
   func resultFromURL(_ url: String) -> NFCResult {
     return NFCResult(id: url, url: url, DateScanned: Date())
   }
 
-  func writeURL(_ url: String) {
+  func writeURL(_ url: String, onSuccess: ((String) -> Void)? = nil) {
     guard NFCReaderSession.readingAvailable else {
       self.errorMessage = "NFC writing not available on this device"
       return
@@ -37,6 +38,7 @@ class NFCWriter: NSObject, ObservableObject {
     }
 
     urlToWrite = url
+    onWriteSuccess = onSuccess
 
     // Use NFCTagReaderSession to detect ALL tag types (including non-NDEF)
     // This allows us to show proper errors for Amiibos, hotel cards, etc.
@@ -61,6 +63,7 @@ extension NFCWriter: NFCTagReaderSessionDelegate {
   func tagReaderSession(_ session: NFCTagReaderSession, didInvalidateWithError error: Error) {
     DispatchQueue.main.async {
       self.isScanning = false
+      self.onWriteSuccess = nil // Cleanup
 
       if let readerError = error as? NFCReaderError {
         switch readerError.code {
@@ -133,7 +136,8 @@ extension NFCWriter: NFCTagReaderSessionDelegate {
         session.invalidate(
           errorMessage: "This tag is locked and cannot be modified.")
       case .readWrite:
-        self.writeNDEFToTag(tag, session: session, capacity: capacity)
+        let id = tag.identifier.map { String(format: "%02hhx", $0) }.joined()
+        self.writeNDEFToTag(tag, session: session, capacity: capacity, tagId: id)
       @unknown default:
         session.invalidate(errorMessage: "Unknown tag status")
       }
@@ -158,7 +162,8 @@ extension NFCWriter: NFCTagReaderSessionDelegate {
         session.invalidate(
           errorMessage: "This tag is locked and cannot be modified.")
       case .readWrite:
-        self.writeNDEFToTag(tag, session: session, capacity: capacity)
+        let id = tag.identifier.map { String(format: "%02hhx", $0) }.joined()
+        self.writeNDEFToTag(tag, session: session, capacity: capacity, tagId: id)
       @unknown default:
         session.invalidate(errorMessage: "Unknown tag status")
       }
@@ -166,7 +171,7 @@ extension NFCWriter: NFCTagReaderSessionDelegate {
   }
 
   // MARK: - Write NDEF to Tag
-  private func writeNDEFToTag(_ tag: NFCNDEFTag, session: NFCTagReaderSession, capacity: Int) {
+  private func writeNDEFToTag(_ tag: NFCNDEFTag, session: NFCTagReaderSession, capacity: Int, tagId: String) {
     guard let urlString = self.urlToWrite,
       let url = URL(string: urlString),
       let urlPayload = NFCNDEFPayload.wellKnownTypeURIPayload(url: url)
@@ -192,8 +197,12 @@ extension NFCWriter: NFCTagReaderSessionDelegate {
           errorMessage: "Write failed. Please try again.")
       } else {
         session.alertMessage = "✓ Successfully wrote profile to tag"
+
+        let successCallback = self.onWriteSuccess
         DispatchQueue.main.async {
           self.isScanning = false
+          successCallback?(tagId)
+          self.onWriteSuccess = nil
         }
         session.invalidate()
       }

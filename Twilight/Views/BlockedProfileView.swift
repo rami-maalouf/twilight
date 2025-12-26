@@ -102,7 +102,6 @@ struct BlockedProfileView: View {
     @State private var showingClonePrompt = false
     @State private var cloneName: String = ""
 
-
     @State private var showingInsights = false
 
     @State private var selectedActivity = FamilyActivitySelection()
@@ -182,20 +181,21 @@ struct BlockedProfileView: View {
         )
 
         if let profileStrategyId = profile?.blockingStrategyId {
-      _selectedStrategy = State(
-        initialValue:
-          StrategyManager
-          .getStrategyFromId(id: profileStrategyId)
-      )
-    } else {
-      _selectedStrategy = State(initialValue: NFCBlockingStrategy())
-    }
+            _selectedStrategy = State(
+                initialValue:
+                    StrategyManager
+                    .getStrategyFromId(id: profileStrategyId)
+            )
+        } else {
+            _selectedStrategy = State(initialValue: NFCBlockingStrategy())
+        }
 
-    // Initialize strict wake tag state based on existing profile data
-    _useStrictWakeTag = State(
-      initialValue: profile?.physicalUnblockNFCTagId != nil || profile?.physicalUnblockQRCodeId != nil
-    )
-  }
+        // Initialize strict wake tag state based on existing profile data
+        _useStrictWakeTag = State(
+            initialValue: profile?.physicalUnblockNFCTagId != nil
+                || profile?.physicalUnblockQRCodeId != nil
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -401,115 +401,38 @@ struct BlockedProfileView: View {
                     //          }
                     //        }
 
+                    // Section("Safeguards") {
+                    //     CustomToggle(
+                    //         title: "Strict",
+                    //         description:
+                    //             "Block deleting apps from your phone, stops you from deleting Twilight to access apps",
+                    //         isOn: $enableStrictMode,
+                    //         isDisabled: isBlocking
+                    //     )
 
-                        // Section("Safeguards") {
-                        //     CustomToggle(
-                        //         title: "Strict",
-                        //         description:
-                        //             "Block deleting apps from your phone, stops you from deleting Twilight to access apps",
-                        //         isOn: $enableStrictMode,
-                        //         isDisabled: isBlocking
-                        //     )
+                    //     CustomToggle(
+                    //         title: "Disable Background Stops",
+                    //         description:
+                    //             "Disable the ability to stop a profile from the background, this includes shortcuts and scanning links from NFC tags or QR codes.",
+                    //         isOn: $disableBackgroundStops,
+                    //         isDisabled: isBlocking
+                    //     )
+                    // }
 
-                        //     CustomToggle(
-                        //         title: "Disable Background Stops",
-                        //         description:
-                        //             "Disable the ability to stop a profile from the background, this includes shortcuts and scanning links from NFC tags or QR codes.",
-                        //         isOn: $disableBackgroundStops,
-                        //         isDisabled: isBlocking
-                        //     )
-                        // }
-
-                        // Replaced Strict Unlocks with NFC & QR Shortcuts
-                        if isEditing {
-                            Section("NFC & QR Shortcuts") {
-                                Toggle("Use separate tag to wake up", isOn: Binding(
-                                    get: { useStrictWakeTag },
-                                    set: { newValue in
-                                        useStrictWakeTag = newValue
-                                        if !newValue {
-                                            // Reset strict tags when disabling
-                                            physicalUnblockNFCTagId = nil
-                                            physicalUnblockQRCodeId = nil
-                                        }
-                                    }
-                                ))
-                                .disabled(isBlocking)
-
-                                if !useStrictWakeTag {
-                                    // Single Tag Mode
-                                    Button(action: writeProfile) {
-                                        Label("Write Sleep/Wake Tag", systemImage: "tag")
-                                    }
-                                    .disabled(isBlocking)
-
-                                    Button(action: { showingGeneratedQRCode = true }) {
-                                        Label("Show QR Code", systemImage: "qrcode")
-                                    }
-                                    .disabled(isBlocking)
-                                } else {
-                                    // Separate Tags Mode
-                                    Button(action: writeProfile) {
-                                        Label("Write Sleep Tag", systemImage: "tag")
-                                    }
-                                    .disabled(isBlocking)
-
-                                    Group {
-                                        if let tagId = physicalUnblockNFCTagId {
-                                            HStack {
-                                                Label("Wake Tag Registered", systemImage: "checkmark.circle.fill")
-                                                    .foregroundColor(.green)
-                                                Spacer()
-                                                Button(action: { physicalUnblockNFCTagId = nil }) {
-                                                    Image(systemName: "trash")
-                                                        .foregroundColor(.red)
-                                                }
-                                            }
-                                        } else {
-                                             Button(action: {
-                                                 physicalReader.readNFCTag(
-                                                    onSuccess: { physicalUnblockNFCTagId = $0 }
-                                                 )
-                                             }) {
-                                                Label("Register Wake Tag", systemImage: "lock.shield")
-                                             }
-                                        }
-
-                                        // Optional: Write Wake Tag (URL)
-                                        Button(action: writeProfile) {
-                                             Label("Write Wake Tag (Optional)", systemImage: "tag.fill")
-                                        }
-                                    }
-                                    .disabled(isBlocking)
-
-                                    Group {
-                                        if let qrId = physicalUnblockQRCodeId {
-                                            HStack {
-                                                Label("Wake QR Registered", systemImage: "checkmark.circle.fill")
-                                                    .foregroundColor(.green)
-                                                Spacer()
-                                                Button(action: { physicalUnblockQRCodeId = nil }) {
-                                                    Image(systemName: "trash")
-                                                        .foregroundColor(.red)
-                                                }
-                                            }
-                                        } else {
-                                             Button(action: {
-                                                 showingPhysicalUnblockView = true
-                                             }) {
-                                                Label("Register Wake QR", systemImage: "qrcode.viewfinder")
-                                             }
-                                        }
-
-                                        Button(action: { showingGeneratedQRCode = true }) {
-                                             Label("Show Wake QR Code (Optional)", systemImage: "qrcode")
-                                        }
-                                    }
-                                    .disabled(isBlocking)
-                                }
+                    if isEditing {
+                        NFCandQRShortcutsSection(
+                            useStrictWakeTag: $useStrictWakeTag,
+                            physicalUnblockNFCTagId: $physicalUnblockNFCTagId,
+                            physicalUnblockQRCodeId: $physicalUnblockQRCodeId,
+                            showingGeneratedQRCode: $showingGeneratedQRCode,
+                            showingPhysicalUnblockView: $showingPhysicalUnblockView,
+                            isBlocking: isBlocking,
+                            physicalReader: physicalReader,
+                            onWriteProfile: { callback in
+                                writeProfile(onSuccess: callback)
                             }
-                        }
-
+                        )
+                    }
 
                     Section("Notifications") {
                         CustomToggle(
@@ -776,10 +699,10 @@ struct BlockedProfileView: View {
         alertIdentifier = AlertIdentifier(id: .error, errorMessage: message)
     }
 
-    private func writeProfile() {
+    private func writeProfile(onSuccess: ((String) -> Void)? = nil) {
         if let profileToWrite = profile {
             let url = BlockedProfiles.getProfileDeepLink(profileToWrite)
-            nfcWriter.writeURL(url)
+            nfcWriter.writeURL(url, onSuccess: onSuccess)
         }
     }
 
