@@ -12,8 +12,8 @@
 	"argv": [
 		"/opt/homebrew/bin/xcode-build-server"
 	],
-	"workspace": "/Users/awaseem/Sandbox/foqos/foqos.xcodeproj/project.xcworkspace",
-	"build_root": "/Users/awaseem/Library/Developer/Xcode/DerivedData/foqos-eniuxedmvkmdhcfookyponipurdt",
-	"scheme": "foqos",
+	"workspace": "/Users/awaseem/Sandbox/twilight/twilight.xcodeproj/project.xcworkspace",
+	"build_root": "/Users/awaseem/Library/Developer/Xcode/DerivedData/twilight-eniuxedmvkmdhcfookyponipurdt",
+	"scheme": "twilight",
 	"kind": "xcode"
 }

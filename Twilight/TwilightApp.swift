@@ -1,0 +1,89 @@
+//
+//  TwilightApp.swift
+//  Twilight
+//
+//  Created by Ali Waseem on 2024-10-06.
+//
+
+import AppIntents
+import BackgroundTasks
+import SwiftData
+import SwiftUI
+
+private let container: ModelContainer = {
+  do {
+    return try ModelContainer(
+      for: BlockedProfileSession.self,
+      BlockedProfiles.self
+    )
+  } catch {
+    fatalError("Couldn't create ModelContainer: \(error)")
+  }
+}()
+
+@main
+struct TwilightApp: App {
+  @StateObject private var requestAuthorizer = RequestAuthorizer()
+  @StateObject private var donationManager = TipManager()
+  @StateObject private var navigationManager = NavigationManager()
+  @StateObject private var nfcWriter = NFCWriter()
+  @StateObject private var ratingManager = RatingManager()
+
+  // Singletons for shared functionality
+  @StateObject private var startegyManager = StrategyManager.shared
+  @StateObject private var liveActivityManager = LiveActivityManager.shared
+  @StateObject private var themeManager = ThemeManager.shared
+  @StateObject private var sleepSettings = SleepSettings.shared
+
+  init() {
+    TimersUtil.registerBackgroundTasks()
+
+    let asyncDependency: @Sendable () async -> (ModelContainer) = {
+      @MainActor in
+      return container
+    }
+    AppDependencyManager.shared.add(
+      key: "ModelContainer",
+      dependency: asyncDependency
+    )
+  }
+
+  var isSleeping: Bool {
+    guard let activeProfileId = startegyManager.activeSession?.blockedProfile.id,
+      let sleepProfileID = sleepSettings.sleepProfileId
+    else { return false }
+    return activeProfileId == sleepProfileID
+  }
+
+  var body: some Scene {
+    WindowGroup {
+      HomeView()
+        .onOpenURL { url in
+          handleUniversalLink(url)
+        }
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) {
+          userActivity in
+          guard let url = userActivity.webpageURL else {
+            return
+          }
+          handleUniversalLink(url)
+
+        }
+        .environmentObject(requestAuthorizer)
+        .environmentObject(donationManager)
+        .environmentObject(startegyManager)
+        .environmentObject(navigationManager)
+        .environmentObject(nfcWriter)
+        .environmentObject(ratingManager)
+        .environmentObject(liveActivityManager)
+        .environmentObject(themeManager)
+        .preferredColorScheme(themeManager.colorScheme)
+        .grayscale(isSleeping ? 1.0 : 0.0)
+    }
+    .modelContainer(container)
+  }
+
+  private func handleUniversalLink(_ url: URL) {
+    navigationManager.handleLink(url)
+  }
+}
