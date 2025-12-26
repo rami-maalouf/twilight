@@ -85,5 +85,17 @@ struct TwilightApp: App {
 
   private func handleUniversalLink(_ url: URL) {
     navigationManager.handleLink(url)
+
+    // Check if this is a profile toggle link (glue code)
+    if let profileId = navigationManager.profileId {
+        startegyManager.toggleSessionFromDeeplink(
+            profileId,
+            url: url,
+            context: container.mainContext
+        )
+        // Clear navigation ID so we don't re-trigger on view updates
+        // forcing a "one-shot" action
+        navigationManager.profileId = nil
+    }
   }
 }
