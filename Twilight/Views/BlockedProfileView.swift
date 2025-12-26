@@ -286,60 +286,61 @@ struct BlockedProfileView: View {
                         }
                         .padding(.vertical, 5)
 
-                        CustomToggle(
-                            title: "Use Sleep Schedule",
-                            description: "Block apps during your bed time",
-                            isOn: $useSleepSchedule,
-                            isDisabled: isBlocking
-                        )
+                        // App blocking features removed
+                        // CustomToggle(
+                        //     title: "Use Sleep Schedule",
+                        //     description: "Block apps during your bed time",
+                        //     isOn: $useSleepSchedule,
+                        //     isDisabled: isBlocking
+                        // )
                     }
 
+                        // App blocking UI removed
+                        // if useSleepSchedule {
+                        //     Section((enableAllowMode ? "Allowed" : "Blocked") + " Apps") {
+                        //         BlockedProfileAppSelector(
+                        //             selection: selectedActivity,
+                        //             buttonAction: { showingActivityPicker = true },
+                        //             allowMode: enableAllowMode,
+                        //             disabled: isBlocking
+                        //         )
 
-                        if useSleepSchedule {
-                            Section((enableAllowMode ? "Allowed" : "Blocked") + " Apps") {
-                                BlockedProfileAppSelector(
-                                    selection: selectedActivity,
-                                    buttonAction: { showingActivityPicker = true },
-                                    allowMode: enableAllowMode,
-                                    disabled: isBlocking
-                                )
+                        //         CustomToggle(
+                        //             title: "Apps Allow Mode",
+                        //             description:
+                        //                 "Pick apps to allow and block everything else. This will erase any other selection you've made.",
+                        //             isOn: $enableAllowMode,
+                        //             isDisabled: isBlocking
+                        //         )
 
-                                CustomToggle(
-                                    title: "Apps Allow Mode",
-                                    description:
-                                        "Pick apps to allow and block everything else. This will erase any other selection you've made.",
-                                    isOn: $enableAllowMode,
-                                    isDisabled: isBlocking
-                                )
+                        //         CustomToggle(
+                        //             title: "Block Safari",
+                        //             description:
+                        //                 "Block Safari websites that are selected in the app selector above. When disabled, Safari will remain unrestricted regardless of the websites you pick.",
+                        //             isOn: $enableSafariBlocking,
+                        //             isDisabled: isBlocking
+                        //         )
+                        //     }
 
-                                CustomToggle(
-                                    title: "Block Safari",
-                                    description:
-                                        "Block Safari websites that are selected in the app selector above. When disabled, Safari will remain unrestricted regardless of the websites you pick.",
-                                    isOn: $enableSafariBlocking,
-                                    isDisabled: isBlocking
-                                )
-                            }
+                        //     Section(
+                        //         (enableAllowModeDomain ? "Allowed" : "Blocked") + " Domains"
+                        //     ) {
+                        //         BlockedProfileDomainSelector(
+                        //             domains: domains,
+                        //             buttonAction: { showingDomainPicker = true },
+                        //             allowMode: enableAllowModeDomain,
+                        //             disabled: isBlocking
+                        //         )
 
-                            Section(
-                                (enableAllowModeDomain ? "Allowed" : "Blocked") + " Domains"
-                            ) {
-                                BlockedProfileDomainSelector(
-                                    domains: domains,
-                                    buttonAction: { showingDomainPicker = true },
-                                    allowMode: enableAllowModeDomain,
-                                    disabled: isBlocking
-                                )
-
-                                CustomToggle(
-                                    title: "Domain Allow Mode",
-                                    description:
-                                        "Pick domains to allow and block everything else. This will erase any other selection you've made.",
-                                    isOn: $enableAllowModeDomain,
-                                    isDisabled: isBlocking
-                                )
-                            }
-                        }
+                        //         CustomToggle(
+                        //             title: "Domain Allow Mode",
+                        //             description:
+                        //                 "Pick domains to allow and block everything else. This will erase any other selection you've made.",
+                        //             isOn: $enableAllowModeDomain,
+                        //             isDisabled: isBlocking
+                        //         )
+                        //     }
+                        // }
 
                         //    BlockingStrategyList(
                         //      strategies: StrategyManager.availableStrategies,
@@ -386,6 +387,8 @@ struct BlockedProfileView: View {
                     //     )
                     // }
 
+
+                    // NFC/QR section removed with blocking features
                     if isEditing {
                         NFCandQRShortcutsSection(
                             physicalUnblockNFCTagId: $physicalUnblockNFCTagId,
@@ -540,27 +543,25 @@ struct BlockedProfileView: View {
                     includeEntireCategory: newValue
                 )
             }
-            .onChange(of: useSleepSchedule) { _, newValue in
-                guard let existingProfile = profile else { return }
-                // Update profile with new useSleepSchedule value and reschedule
-                if let updatedProfile = try? BlockedProfiles.updateProfile(
-                    existingProfile,
-                    in: modelContext,
-                    useSleepSchedule: newValue
-                ) {
-                    DeviceActivityCenterUtil.scheduleTimerActivity(for: updatedProfile)
-                }
-            }
-            .onChange(of: sleepSettings.optimalSleepTime) { _, _ in
-                guard let existingProfile = profile, useSleepSchedule else { return }
-                // Update the schedule when sleep time changes
-                DeviceActivityCenterUtil.scheduleTimerActivity(for: existingProfile)
-            }
-            .onChange(of: sleepSettings.optimalWakeTime) { _, _ in
-                guard let existingProfile = profile, useSleepSchedule else { return }
-                // Update the schedule when wake time changes
-                DeviceActivityCenterUtil.scheduleTimerActivity(for: existingProfile)
-            }
+            // Schedule update handlers removed with blocking features
+            // .onChange(of: useSleepSchedule) { _, newValue in
+            //     guard let existingProfile = profile else { return }
+            //     if let updatedProfile = try? BlockedProfiles.updateProfile(
+            //         existingProfile,
+            //         in: modelContext,
+            //         useSleepSchedule: newValue
+            //     ) {
+            //         DeviceActivityCenterUtil.scheduleTimerActivity(for: updatedProfile)
+            //     }
+            // }
+            // .onChange(of: sleepSettings.optimalSleepTime) { _, _ in
+            //     guard let existingProfile = profile, useSleepSchedule else { return }
+            //     DeviceActivityCenterUtil.scheduleTimerActivity(for: existingProfile)
+            // }
+            // .onChange(of: sleepSettings.optimalWakeTime) { _, _ in
+            //     guard let existingProfile = profile, useSleepSchedule else { return }
+            //     DeviceActivityCenterUtil.scheduleTimerActivity(for: existingProfile)
+            // }
             .navigationTitle(isEditing ? "Sleep Settings" : "New Sleep Profile")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

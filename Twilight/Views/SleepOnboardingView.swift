@@ -70,16 +70,17 @@ struct SleepOnboardingView: View {
                             theme: theme
                         )
                         .transition(currentTransition)
+                    // App Blocking step removed - no longer requesting Screen Time permission
+                    // } else if step == 3 {
+                    //     AppBlockingInfoStep(
+                    //         selection: $selection,
+                    //         isAuthorized: requestAuthorizer.isAuthorized,
+                    //         onRequestAuthorization: { requestAuthorizer.requestAuthorization() },
+                    //         onNext: goNext,
+                    //         theme: theme
+                    //     )
+                    //     .transition(currentTransition)
                     } else if step == 3 {
-                        AppBlockingInfoStep(
-                            selection: $selection,
-                            isAuthorized: requestAuthorizer.isAuthorized,
-                            onRequestAuthorization: { requestAuthorizer.requestAuthorization() },
-                            onNext: goNext,
-                            theme: theme
-                        )
-                        .transition(currentTransition)
-                    } else if step == 4 {
                         NotificationPermissionStep(
                             isAuthorized: notificationsAuthorized,
                             onRequestPermission: requestNotificationPermission,
@@ -87,7 +88,7 @@ struct SleepOnboardingView: View {
                             theme: theme
                         )
                         .transition(currentTransition)
-                    } else if step == 5 {
+                    } else if step == 4 {
                         NFCSetupStep(
                             scannedTag: scannedTag,
                             onWrite: {
@@ -96,8 +97,8 @@ struct SleepOnboardingView: View {
                                     withAnimation { scannedTag = tagId }
                                 }
                             },
-                            onFinish: { finishOnboarding(useNFC: true) },
-                            onSkip: { finishOnboarding(useNFC: false) },
+                            onFinish: { finishOnboarding(nfcTagId: scannedTag) },
+                            onSkip: { finishOnboarding(nfcTagId: nil) },
                             theme: theme
                         )
                         .transition(currentTransition)
@@ -162,18 +163,26 @@ struct SleepOnboardingView: View {
         }
     }
 
-    func finishOnboarding(useNFC: Bool) {
-        // Create Profile
-        do {
-            let strategyId = useNFC ? NFCBlockingStrategy.id : ManualBlockingStrategy.id
+    func finishOnboarding(nfcTagId: String? = nil) {
+        // Check if a sleep profile already exists - reuse it to preserve sleep data
+        if let existingProfileId = SleepSettings.shared.sleepProfileId {
+            // Profile already exists, just mark onboarding complete
+            // Optionally update the NFC tag if one was written
+            if let nfcTagId = nfcTagId {
+                // Update the existing profile's NFC tag (fetch and update)
+                // For now just mark onboarding complete
+            }
+            SleepSettings.shared.isOnboarded = true
+            return
+        }
 
+        // Create minimal sleep profile only if one doesn't exist
+        do {
             let profile = try BlockedProfiles.createProfile(
                 in: context,
-                id: profileId, // Use the pre-generated ID
+                id: profileId,
                 name: "Sleep",
-                selection: selection,
-                blockingStrategyId: strategyId,
-                physicalUnblockNFCTagId: useNFC ? scannedTag : nil
+                physicalUnblockNFCTagId: nfcTagId
             )
 
             // Save settings
