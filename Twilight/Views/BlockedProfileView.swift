@@ -102,11 +102,14 @@ struct BlockedProfileView: View {
     @State private var showingClonePrompt = false
     @State private var cloneName: String = ""
 
-    // Sheet for insights modal
+
     @State private var showingInsights = false
 
     @State private var selectedActivity = FamilyActivitySelection()
     @State private var selectedStrategy: BlockingStrategy? = nil
+
+    // State for strict wake tag toggle
+    @State private var useStrictWakeTag: Bool = false
 
     private let physicalReader: PhysicalReader = PhysicalReader()
 
@@ -179,15 +182,20 @@ struct BlockedProfileView: View {
         )
 
         if let profileStrategyId = profile?.blockingStrategyId {
-            _selectedStrategy = State(
-                initialValue:
-                    StrategyManager
-                    .getStrategyFromId(id: profileStrategyId)
-            )
-        } else {
-            _selectedStrategy = State(initialValue: NFCBlockingStrategy())
-        }
+      _selectedStrategy = State(
+        initialValue:
+          StrategyManager
+          .getStrategyFromId(id: profileStrategyId)
+      )
+    } else {
+      _selectedStrategy = State(initialValue: NFCBlockingStrategy())
     }
+
+    // Initialize strict wake tag state based on existing profile data
+    _useStrictWakeTag = State(
+      initialValue: profile?.physicalUnblockNFCTagId != nil || profile?.physicalUnblockQRCodeId != nil
+    )
+  }
 
     var body: some View {
         NavigationStack {
@@ -220,10 +228,10 @@ struct BlockedProfileView: View {
                         }
                     }
 
-                    Section("Name") {
-                        TextField("Profile Name", text: $name)
-                            .textContentType(.none)
-                    }
+                    // Section("Name") {
+                    //     TextField("Profile Name", text: $name)
+                    //         .textContentType(.none)
+                    // }
 
                     Section("Sleep Goal") {
                         VStack(spacing: 20) {
@@ -393,41 +401,115 @@ struct BlockedProfileView: View {
                     //          }
                     //        }
 
-//                    Section("Safeguards") {
-//                        CustomToggle(
-//                            title: "Strict",
-//                            description:
-//                                "Block deleting apps from your phone, stops you from deleting Twilight to access apps",
-//                            isOn: $enableStrictMode,
-//                            isDisabled: isBlocking
-//                        )
-//
-//                        CustomToggle(
-//                            title: "Disable Background Stops",
-//                            description:
-//                                "Disable the ability to stop a profile from the background, this includes shortcuts and scanning links from NFC tags or QR codes.",
-//                            isOn: $disableBackgroundStops,
-//                            isDisabled: isBlocking
-//                        )
-//                    }
-//
-//                    Section("Strict Unlocks") {
-//                        BlockedProfilePhysicalUnblockSelector(
-//                            nfcTagId: physicalUnblockNFCTagId,
-//                            qrCodeId: physicalUnblockQRCodeId,
-//                            disabled: isBlocking,
-//                            onSetNFC: {
-//                                physicalReader.readNFCTag(
-//                                    onSuccess: { physicalUnblockNFCTagId = $0 },
-//                                )
-//                            },
-//                            onSetQRCode: {
-//                                showingPhysicalUnblockView = true
-//                            },
-//                            onUnsetNFC: { physicalUnblockNFCTagId = nil },
-//                            onUnsetQRCode: { physicalUnblockQRCodeId = nil }
-//                        )
-//                    }
+
+                        // Section("Safeguards") {
+                        //     CustomToggle(
+                        //         title: "Strict",
+                        //         description:
+                        //             "Block deleting apps from your phone, stops you from deleting Twilight to access apps",
+                        //         isOn: $enableStrictMode,
+                        //         isDisabled: isBlocking
+                        //     )
+
+                        //     CustomToggle(
+                        //         title: "Disable Background Stops",
+                        //         description:
+                        //             "Disable the ability to stop a profile from the background, this includes shortcuts and scanning links from NFC tags or QR codes.",
+                        //         isOn: $disableBackgroundStops,
+                        //         isDisabled: isBlocking
+                        //     )
+                        // }
+
+                        // Replaced Strict Unlocks with NFC & QR Shortcuts
+                        if isEditing {
+                            Section("NFC & QR Shortcuts") {
+                                Toggle("Use separate tag to wake up", isOn: Binding(
+                                    get: { useStrictWakeTag },
+                                    set: { newValue in
+                                        useStrictWakeTag = newValue
+                                        if !newValue {
+                                            // Reset strict tags when disabling
+                                            physicalUnblockNFCTagId = nil
+                                            physicalUnblockQRCodeId = nil
+                                        }
+                                    }
+                                ))
+                                .disabled(isBlocking)
+
+                                if !useStrictWakeTag {
+                                    // Single Tag Mode
+                                    Button(action: writeProfile) {
+                                        Label("Write Sleep/Wake Tag", systemImage: "tag")
+                                    }
+                                    .disabled(isBlocking)
+
+                                    Button(action: { showingGeneratedQRCode = true }) {
+                                        Label("Show QR Code", systemImage: "qrcode")
+                                    }
+                                    .disabled(isBlocking)
+                                } else {
+                                    // Separate Tags Mode
+                                    Button(action: writeProfile) {
+                                        Label("Write Sleep Tag", systemImage: "tag")
+                                    }
+                                    .disabled(isBlocking)
+
+                                    Group {
+                                        if let tagId = physicalUnblockNFCTagId {
+                                            HStack {
+                                                Label("Wake Tag Registered", systemImage: "checkmark.circle.fill")
+                                                    .foregroundColor(.green)
+                                                Spacer()
+                                                Button(action: { physicalUnblockNFCTagId = nil }) {
+                                                    Image(systemName: "trash")
+                                                        .foregroundColor(.red)
+                                                }
+                                            }
+                                        } else {
+                                             Button(action: {
+                                                 physicalReader.readNFCTag(
+                                                    onSuccess: { physicalUnblockNFCTagId = $0 }
+                                                 )
+                                             }) {
+                                                Label("Register Wake Tag", systemImage: "lock.shield")
+                                             }
+                                        }
+
+                                        // Optional: Write Wake Tag (URL)
+                                        Button(action: writeProfile) {
+                                             Label("Write Wake Tag (Optional)", systemImage: "tag.fill")
+                                        }
+                                    }
+                                    .disabled(isBlocking)
+
+                                    Group {
+                                        if let qrId = physicalUnblockQRCodeId {
+                                            HStack {
+                                                Label("Wake QR Registered", systemImage: "checkmark.circle.fill")
+                                                    .foregroundColor(.green)
+                                                Spacer()
+                                                Button(action: { physicalUnblockQRCodeId = nil }) {
+                                                    Image(systemName: "trash")
+                                                        .foregroundColor(.red)
+                                                }
+                                            }
+                                        } else {
+                                             Button(action: {
+                                                 showingPhysicalUnblockView = true
+                                             }) {
+                                                Label("Register Wake QR", systemImage: "qrcode.viewfinder")
+                                             }
+                                        }
+
+                                        Button(action: { showingGeneratedQRCode = true }) {
+                                             Label("Show Wake QR Code (Optional)", systemImage: "qrcode")
+                                        }
+                                    }
+                                    .disabled(isBlocking)
+                                }
+                            }
+                        }
+
 
                     Section("Notifications") {
                         CustomToggle(
@@ -547,54 +629,6 @@ struct BlockedProfileView: View {
 
                 if isEditing, let validProfile = profile {
                     ToolbarItemGroup(placement: .topBarTrailing) {
-                        if !isBlocking {
-                            Menu {
-                                Button {
-                                    writeProfile()
-                                } label: {
-                                    Label(
-                                        "Write to NFC Tag",
-                                        systemImage: "tag"
-                                    )
-                                }
-
-                                Button {
-                                    showingGeneratedQRCode = true
-                                } label: {
-                                    Label(
-                                        "Generate QR code",
-                                        systemImage: "qrcode"
-                                    )
-                                }
-
-                                Button {
-                                    cloneName = validProfile.name + " Copy"
-                                    showingClonePrompt = true
-                                } label: {
-                                    Label(
-                                        "Duplicate Profile",
-                                        systemImage: "square.on.square"
-                                    )
-                                }
-
-                                Divider()
-
-                                Button(role: .destructive) {
-                                    alertIdentifier = AlertIdentifier(
-                                        id: .deleteProfile
-                                    )
-                                } label: {
-                                    Label(
-                                        "Delete Profile",
-                                        systemImage: "trash"
-                                    )
-                                }
-                            } label: {
-                                Image(systemName: "ellipsis.circle")
-                            }
-                            .accessibilityLabel("Profile Actions")
-                        }
-
                         Button(action: { showingInsights = true }) {
                             Image(systemName: "eyeglasses")
                         }
