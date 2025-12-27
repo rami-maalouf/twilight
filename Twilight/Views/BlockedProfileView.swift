@@ -207,7 +207,7 @@ struct BlockedProfileView: View {
                             HStack {
                                 Image(systemName: "heart.fill")
                                     .foregroundColor(.red)
-                                Text("Support the Developer")
+                                Text("Keep Twilight Free for everyone")
                                 Spacer()
                                 Image(systemName: "chevron.right")
                                     .foregroundColor(.secondary)
