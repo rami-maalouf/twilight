@@ -38,6 +38,9 @@ struct TwilightApp: App {
   init() {
     TimersUtil.registerBackgroundTasks()
 
+    // Schedule wind-down reminder notification on launch
+    WindDownNotificationManager.shared.updateNotification()
+
     let asyncDependency: @Sendable () async -> (ModelContainer) = {
       @MainActor in
       return container

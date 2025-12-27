@@ -8,6 +8,7 @@ final class SleepSettings: ObservableObject {
     private let kOptimalWakeTime = "optimalWakeTime"
     private let kSleepProfileId = "sleepProfileId"
     private let kIsOnboarded = "isOnboarded"
+    private let kWindDownReminderEnabled = "windDownReminderEnabled"
 
     @Published var isOnboarded: Bool {
         didSet {
@@ -46,6 +47,20 @@ final class SleepSettings: ObservableObject {
         }
         set {
             UserDefaults.standard.set(newValue?.uuidString, forKey: kSleepProfileId)
+        }
+    }
+
+    /// Wind-down reminder 3 hours before sleep - defaults to true
+    var windDownReminderEnabled: Bool {
+        get {
+            // Default to true if never set
+            if UserDefaults.standard.object(forKey: kWindDownReminderEnabled) == nil {
+                return true
+            }
+            return UserDefaults.standard.bool(forKey: kWindDownReminderEnabled)
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: kWindDownReminderEnabled)
         }
     }
 

@@ -438,6 +438,17 @@ struct BlockedProfileView: View {
 
                     Section("Notifications") {
                         CustomToggle(
+                            title: "Wind-Down Reminder",
+                            description:
+                                "Get reminded 3 hours before bedtime of optimal sleep habits like dimming the screen, using lamps, and eating and drinking",
+                            isOn: $sleepSettings.windDownReminderEnabled,
+                            isDisabled: isBlocking
+                        )
+                        .onChange(of: sleepSettings.windDownReminderEnabled) { _, _ in
+                            WindDownNotificationManager.shared.updateNotification()
+                        }
+
+                        CustomToggle(
                             title: "Live Activity",
                             description:
                                 "Shows a live activity on your lock screen with some inspirational quote",
@@ -445,59 +456,59 @@ struct BlockedProfileView: View {
                             isDisabled: isBlocking
                         )
 
-                        CustomToggle(
-                            title: "Reminder",
-                            description:
-                                "Sends a reminder to start this profile when its ended",
-                            isOn: $enableReminder,
-                            isDisabled: isBlocking
-                        )
-                        if enableReminder {
-                            HStack {
-                                Text("Reminder time")
-                                Spacer()
-                                TextField(
-                                    "",
-                                    value: $reminderTimeInMinutes,
-                                    format: .number
-                                )
-                                .keyboardType(.numberPad)
-                                .multilineTextAlignment(.trailing)
-                                .frame(width: 50)
-                                .disabled(isBlocking)
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
+                        // CustomToggle(
+                        //     title: "Reminder",
+                        //     description:
+                        //         "Sends a reminder to start this profile when its ended",
+                        //     isOn: $enableReminder,
+                        //     isDisabled: isBlocking
+                        // )
+                        // if enableReminder {
+                        //     HStack {
+                        //         Text("Reminder time")
+                        //         Spacer()
+                        //         TextField(
+                        //             "",
+                        //             value: $reminderTimeInMinutes,
+                        //             format: .number
+                        //         )
+                        //         .keyboardType(.numberPad)
+                        //         .multilineTextAlignment(.trailing)
+                        //         .frame(width: 50)
+                        //         .disabled(isBlocking)
+                        //         .font(.subheadline)
+                        //         .foregroundColor(.secondary)
 
-                                Text("minutes")
-                                    .font(.subheadline)
-                                    .foregroundColor(.secondary)
-                            }.listRowSeparator(.visible)
-                            VStack(alignment: .leading) {
-                                Text("Reminder message")
-                                TextField(
-                                    "Reminder message",
-                                    text: $customReminderMessage,
-                                    prompt: Text(
-                                        strategyManager.defaultReminderMessage(
-                                            forProfile: profile
-                                        )
-                                    ),
-                                    axis: .vertical
-                                )
-                                .foregroundColor(.secondary)
-                                .lineLimit(...3)
-                                .onChange(of: customReminderMessage) {
-                                    _,
-                                    newValue in
-                                    if newValue.count > 178 {
-                                        customReminderMessage = String(
-                                            newValue.prefix(178)
-                                        )
-                                    }
-                                }
-                                .disabled(isBlocking)
-                            }
-                        }
+                        //         Text("minutes")
+                        //             .font(.subheadline)
+                        //             .foregroundColor(.secondary)
+                        //     }.listRowSeparator(.visible)
+                        //     VStack(alignment: .leading) {
+                        //         Text("Reminder message")
+                        //         TextField(
+                        //             "Reminder message",
+                        //             text: $customReminderMessage,
+                        //             prompt: Text(
+                        //                 strategyManager.defaultReminderMessage(
+                        //                     forProfile: profile
+                        //                 )
+                        //             ),
+                        //             axis: .vertical
+                        //         )
+                        //         .foregroundColor(.secondary)
+                        //         .lineLimit(...3)
+                        //         .onChange(of: customReminderMessage) {
+                        //             _,
+                        //             newValue in
+                        //             if newValue.count > 178 {
+                        //                 customReminderMessage = String(
+                        //                     newValue.prefix(178)
+                        //                 )
+                        //             }
+                        //         }
+                        //         .disabled(isBlocking)
+                        //     }
+                        // }
 
                         if !isBlocking {
                             Button {
@@ -542,6 +553,10 @@ struct BlockedProfileView: View {
                 selectedActivity = FamilyActivitySelection(
                     includeEntireCategory: newValue
                 )
+            }
+            .onChange(of: sleepSettings.optimalSleepTime) { _, _ in
+                // Reschedule wind-down notification when sleep time changes
+                WindDownNotificationManager.shared.updateNotification()
             }
             // Schedule update handlers removed with blocking features
             // .onChange(of: useSleepSchedule) { _, newValue in
