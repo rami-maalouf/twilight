@@ -104,6 +104,7 @@ struct BlockedProfileView: View {
     @State private var cloneName: String = ""
 
     @State private var showingInsights = false
+    @State private var showingSleepTips = false
 
     @State private var selectedActivity = FamilyActivitySelection()
     @State private var selectedStrategy: BlockingStrategy? = nil
@@ -448,6 +449,18 @@ struct BlockedProfileView: View {
                             WindDownNotificationManager.shared.updateNotification()
                         }
 
+                        Button {
+                            showingSleepTips = true
+                        } label: {
+                            HStack {
+                                Text("View wind-down routine")
+                                    .font(.subheadline)
+                                Image(systemName: "arrow.right")
+                                    .font(.caption)
+                            }
+                            .foregroundStyle(themeManager.themeColor)
+                        }
+
                         CustomToggle(
                             title: "Live Activity",
                             description:
@@ -643,6 +656,9 @@ struct BlockedProfileView: View {
                 if let validProfile = profile {
                     ProfileInsightsView(profile: validProfile)
                 }
+            }
+            .sheet(isPresented: $showingSleepTips) {
+                SleepHygieneTipsView()
             }
             .background(
                 TextFieldAlert(

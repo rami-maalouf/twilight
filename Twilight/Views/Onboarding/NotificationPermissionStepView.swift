@@ -79,7 +79,7 @@ struct NotificationPermissionStepView: View {
                         icon: "bell.fill",
                         color: theme.actionPrimary,
                         title: "Bedtime nudges",
-                        subtitle: "Gentle reminders to start your routine."
+                        subtitle: "Meaningful reminders to maximize your sleep quality."
                     )
                     featureRow(
                         icon: "chart.bar.fill",
