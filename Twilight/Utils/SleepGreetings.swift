@@ -145,7 +145,7 @@ struct SleepGreetings {
         "Seriously, Sleep!",
         "Your Bed Awaits! 🛏️",
         "Zzz NOW! 💤",
-        "Close Your Eyes! 👁️",
+        "Close Your Eyes!",
     ]
 
     static let currentlySleepingGreetings = [

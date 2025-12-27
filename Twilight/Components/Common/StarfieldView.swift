@@ -53,17 +53,28 @@ struct StarfieldView: View {
                 }
             }
             .onAppear {
-                screenSize = geometry.size
-                generateStars(in: geometry.size)
-                if showShootingStars {
-                    // Initial delay before first shooting star
-                    DispatchQueue.main.asyncAfter(deadline: .now() + Double.random(in: 2...4)) {
-                        triggerShootingStar()
+                // Wait a brief moment for geometry to settle
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    if geometry.size.width > 0 && geometry.size.height > 0 {
+                        screenSize = geometry.size
+                        generateStars(in: geometry.size)
+                        if showShootingStars {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + Double.random(in: 2...4)) {
+                                triggerShootingStar()
+                            }
+                        }
                     }
                 }
             }
             .onChange(of: geometry.size) { _, newSize in
-                screenSize = newSize
+                // Regenerate stars if size changes significantly (initial layout)
+                if newSize.width > 0 && newSize.height > 0 {
+                    let sizeChanged = abs(screenSize.width - newSize.width) > 10 || abs(screenSize.height - newSize.height) > 10
+                    if stars.isEmpty || sizeChanged {
+                        screenSize = newSize
+                        generateStars(in: newSize)
+                    }
+                }
             }
         }
     }

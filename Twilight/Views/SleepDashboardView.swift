@@ -56,6 +56,10 @@ struct SleepDashboardView: View {
                 theme.backgroundGradient
                     .ignoresSafeArea()
 
+                // Animated starfield
+                StarfieldView(starCount: 40, showShootingStars: true)
+                    .ignoresSafeArea()
+
                 ScrollView {
                     VStack(spacing: 30) {
                         // Header
