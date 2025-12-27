@@ -21,6 +21,7 @@ struct BlockedProfileView: View {
     @EnvironmentObject private var themeManager: ThemeManager
     @EnvironmentObject private var nfcWriter: NFCWriter
     @EnvironmentObject private var strategyManager: StrategyManager
+    @EnvironmentObject private var donationManager: TipManager
     @Environment(\.colorScheme) var colorScheme
     @ObservedObject var sleepSettings = SleepSettings.shared
 
@@ -200,20 +201,22 @@ struct BlockedProfileView: View {
         NavigationStack {
             Form {
                 Group {
-                    Section {
-                        Button {
-                            showingSupportView = true
-                        } label: {
-                            HStack {
-                                Image(systemName: "heart.fill")
-                                    .foregroundColor(.red)
-                                Text("Keep Twilight Free for everyone")
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .foregroundColor(.secondary)
+                    if donationManager.hasPurchasedTip {
+                        Section {
+                            Button {
+                                showingSupportView = true
+                            } label: {
+                                HStack {
+                                    Image(systemName: "heart.fill")
+                                        .foregroundColor(.red)
+                                    Text("Support an indie dev building free apps")
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .foregroundColor(.secondary)
+                                }
                             }
+                            .foregroundColor(theme.textPrimary)
                         }
-                        .foregroundColor(theme.textPrimary)
                     }
 
                     // Show lock status when profile is active
@@ -434,7 +437,7 @@ struct BlockedProfileView: View {
                         }
 
                         Picker(
-                            "Color Palette",
+                            "Theme Color",
                             selection: $themeManager.colorPalette
                         ) {
                             ForEach(ThemeManager.ColorPalette.allCases) { palette in
@@ -611,6 +614,14 @@ struct BlockedProfileView: View {
 
                 if isEditing, let validProfile = profile {
                     ToolbarItemGroup(placement: .topBarTrailing) {
+                        if donationManager.hasPurchasedTip {
+                            Button(action: { showingSupportView = true }) {
+                                Image(systemName: "heart.fill")
+                                    .foregroundColor(.red)
+                            }
+                            .accessibilityLabel("Support the Developer")
+                        }
+
                         Button(action: { showingInsights = true }) {
                             Image(systemName: "eyeglasses")
                         }
