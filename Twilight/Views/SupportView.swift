@@ -1,7 +1,11 @@
 import SwiftUI
 
-let THREADS_URL = "https://www.threads.com/@psycho.baller"
+// let THREADS_URL = "https://www.threads.com/@psycho.baller"
 let TWITTER_URL = "https://x.com/rami__maalouf"
+let INSTAGRAM_URL = "https://www.instagram.com/psycho.baller"
+let LINKEDIN_URL = "https://www.linkedin.com/in/rami-m"
+let GITHUB_URL = "https://github.com/ramimaalouf"
+let YOUTUBE_URL = "https://www.youtube.com/@psycho.baller"
 let DONATE_URL = "https://ko-fi.com/ramimaalouf"
 
 struct SupportView: View {
@@ -50,15 +54,32 @@ struct SupportView: View {
       .fadeInSlide(delay: 0.4)
 
       HStack(alignment: .center, spacing: 20) {
-        Link(destination: URL(string: THREADS_URL)!) {
-          Image("Threads")
+        Link(destination: URL(string: LINKEDIN_URL)!) {
+          Image("LinkedIn")
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: 30, height: 30)
         }
-
+        Link(destination: URL(string: INSTAGRAM_URL)!) {
+          Image("Instagram")
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(width: 30, height: 30)
+        }
+        Link(destination: URL(string: YOUTUBE_URL)!) {
+          Image("YouTube")
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(width: 30, height: 30)
+        }
         Link(destination: URL(string: TWITTER_URL)!) {
           Image("Twitter")
+            .resizable()
+            .aspectRatio(contentMode: .fit)
+            .frame(width: 30, height: 30)
+        }
+        Link(destination: URL(string: GITHUB_URL)!) {
+          Image("GitHub")
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: 30, height: 30)

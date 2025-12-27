@@ -105,6 +105,7 @@ struct BlockedProfileView: View {
 
     @State private var showingInsights = false
     @State private var showingSleepTips = false
+    @State private var showingSupportView = false
 
     @State private var selectedActivity = FamilyActivitySelection()
     @State private var selectedStrategy: BlockingStrategy? = nil
@@ -199,6 +200,22 @@ struct BlockedProfileView: View {
         NavigationStack {
             Form {
                 Group {
+                    Section {
+                        Button {
+                            showingSupportView = true
+                        } label: {
+                            HStack {
+                                Image(systemName: "heart.fill")
+                                    .foregroundColor(.red)
+                                Text("Support the Developer")
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .foregroundColor(theme.textPrimary)
+                    }
+
                     // Show lock status when profile is active
                     if isBlocking {
                         Section {
@@ -652,6 +669,9 @@ struct BlockedProfileView: View {
             }
             .sheet(isPresented: $showingSleepTips) {
                 SleepHygieneTipsView()
+            }
+            .sheet(isPresented: $showingSupportView) {
+                SupportView()
             }
             .background(
                 TextFieldAlert(
