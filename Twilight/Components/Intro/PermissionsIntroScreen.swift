@@ -77,7 +77,7 @@ struct PermissionsIntroScreen: View {
           .multilineTextAlignment(.center)
           .lineSpacing(4)
           .onTapGesture {
-            if let url = URL(string: "https://github.com/awaseem/twilight") {
+            if let url = URL(string: "https://github.com/psycho-baller/twilight") {
               UIApplication.shared.open(url)
             }
           }

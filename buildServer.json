@@ -12,8 +12,8 @@
 	"argv": [
 		"/opt/homebrew/bin/xcode-build-server"
 	],
-	"workspace": "/Users/awaseem/Sandbox/twilight/twilight.xcodeproj/project.xcworkspace",
-	"build_root": "/Users/awaseem/Library/Developer/Xcode/DerivedData/twilight-eniuxedmvkmdhcfookyponipurdt",
+	"workspace": "/Users/rami/Documents/code/swift/simple-sleep-tracker/twilight.xcodeproj/project.xcworkspace",
+	"build_root": "/Users/rami/Library/Developer/Xcode/DerivedData/twilight-eemqgzlgxbcpmgfjhjztwhyoxnzb",
 	"scheme": "twilight",
 	"kind": "xcode"
 }

@@ -58,7 +58,7 @@
 ### Building the Project
 
 ```bash
-git clone https://github.com/awaseem/twilight.git
+git clone https://github.com/psycho-baller/twilight.git
 cd twilight
 open twilight.xcodeproj
 ```
