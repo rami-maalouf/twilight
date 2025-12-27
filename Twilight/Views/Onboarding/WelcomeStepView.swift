@@ -47,15 +47,19 @@ struct WelcomeStepView: View {
                 .opacity(showSubtitle ? 1 : 0)
                 .offset(y: showSubtitle ? 0 : 15)
 
-                // Trust badges
-                HStack(spacing: 16) {
-                    trustBadge(icon: "lock.open.fill", text: "Open source")
-                    trustBadge(icon: "wifi.slash", text: "Works offline")
-                    trustBadge(icon: "heart.fill", text: "No subscription")
+                // Trust promises - animated cards
+                VStack(spacing: 12) {
+                    HStack(spacing: 10) {
+                        trustCard(icon: "dollarsign", title: "No subscription", color: Color(hex: "#4CD964"), delay: 0)
+                        trustCard(icon: "mic.slash.fill", title: "No recording", color: Color(hex: "#FF6B6B"), delay: 0.1)
+                    }
+                    HStack(spacing: 10) {
+                        trustCard(icon: "iphone.slash", title: "100% offline", color: Color(hex: "#5AC8FA"), delay: 0.2)
+                        trustCard(icon: "wave.3.right", title: "NFC enabled", color: Color(hex: "#AF52DE"), delay: 0.3)
+                    }
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, 20)
                 .opacity(showBadges ? 1 : 0)
-                .offset(y: showBadges ? 0 : 10)
 
                 Spacer()
 
@@ -98,19 +102,53 @@ struct WelcomeStepView: View {
             showBadges = true
         }
 
-        withAnimation(.easeOut(duration: 0.5).delay(0.9)) {
+        withAnimation(.easeOut(duration: 0.5).delay(1.1)) {
             showButton = true
         }
     }
 
-    private func trustBadge(icon: String, text: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 20))
-                .foregroundColor(theme.accent)
-            Text(text)
-                .font(.caption)
-                .foregroundColor(theme.textSecondary)
+    @State private var cardAnimations: [Int: Bool] = [:]
+
+    private func trustCard(icon: String, title: String, color: Color, delay: Double) -> some View {
+        let cardIndex = icon.hashValue
+        let isAnimated = cardAnimations[cardIndex] ?? false
+
+        return HStack(spacing: 10) {
+            ZStack {
+                // Glow behind icon
+                Circle()
+                    .fill(color.opacity(0.3))
+                    .frame(width: 32, height: 32)
+                    .blur(radius: isAnimated ? 8 : 4)
+
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(color)
+            }
+
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(theme.textPrimary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 14)
+                .fill(theme.cardBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(color.opacity(isAnimated ? 0.4 : 0.15), lineWidth: 1)
+                )
+        )
+        .scaleEffect(isAnimated ? 1.0 : 0.95)
+        .opacity(isAnimated ? 1 : 0)
+        .onAppear {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8 + delay) {
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) {
+                    cardAnimations[cardIndex] = true
+                }
+            }
         }
     }
 }

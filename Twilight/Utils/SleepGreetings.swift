@@ -134,7 +134,7 @@ struct SleepGreetings {
     ]
 
     static let shouldBeSleepingGreetings = [
-        "Why Up? 🤔",
+        "Why Up? 🤨",
         "Sleep, Please! 😴",
         "Bed Misses You 🛏️",
         "Go To Sleep! 💤",
@@ -142,7 +142,7 @@ struct SleepGreetings {
         "Shhh... Sleep! 🤫",
 //        "Count Sheep! 🐑",
 //        "Night Rebel! 🦉",
-        "Seriously, Sleep! 😤",
+        "Seriously, Sleep!",
         "Your Bed Awaits! 🛏️",
         "Zzz NOW! 💤",
         "Close Your Eyes! 👁️",
