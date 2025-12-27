@@ -25,7 +25,7 @@ struct WelcomeStepView: View {
                 Spacer()
 
                 // Glowing moon with breathing animation
-                GlowingMoonView(accentColor: theme.accent, size: 80)
+                GlowingMoonView(accentColor: theme.accent, size: 100)
                     .opacity(showMoon ? 1 : 0)
                     .scaleEffect(showMoon ? 1 : 0.8)
 

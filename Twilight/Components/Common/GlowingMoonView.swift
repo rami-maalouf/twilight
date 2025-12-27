@@ -25,7 +25,7 @@ struct GlowingMoonView: View {
             Image(systemName: "moon.stars.fill")
                 .font(.system(size: size))
                 .foregroundColor(accentColor)
-                .scaleEffect(isGlowing ? 1.03 : 1.0)
+                .scaleEffect(isGlowing ? 1.05 : 1.0)
         }
         .onAppear {
             startBreathingAnimation()
@@ -36,14 +36,14 @@ struct GlowingMoonView: View {
         Image(systemName: "moon.stars.fill")
             .font(.system(size: size))
             .foregroundColor(accentColor)
-            .blur(radius: isGlowing ? radius * 1.2 : radius * 0.8)
-            .opacity(isGlowing ? opacity * 1.3 : opacity * 0.7)
-            .scaleEffect(isGlowing ? 1.1 : 1.0)
+            .blur(radius: isGlowing ? radius * 1.5 : radius * 0.6)
+            .opacity(isGlowing ? opacity * 1.6 : opacity * 0.5)
+            .scaleEffect(isGlowing ? 1.15 : 1.0)
     }
 
     private func startBreathingAnimation() {
         withAnimation(
-            .easeInOut(duration: 4.0)
+            .easeInOut(duration: 3.0)
             .repeatForever(autoreverses: true)
         ) {
             isGlowing = true

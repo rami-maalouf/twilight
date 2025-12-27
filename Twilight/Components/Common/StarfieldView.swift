@@ -11,13 +11,14 @@ struct Star: Identifiable {
     let delay: Double
 }
 
-// MARK: - Shooting Star Model
-struct ShootingStar: Identifiable {
+// MARK: - Shooting Star Data
+struct ShootingStarData: Identifiable {
     let id = UUID()
     let startX: CGFloat
     let startY: CGFloat
-    let angle: Double // radians
-    let length: CGFloat
+    let endX: CGFloat
+    let endY: CGFloat
+    let duration: Double
 }
 
 // MARK: - Starfield Background View
@@ -26,9 +27,8 @@ struct StarfieldView: View {
     let showShootingStars: Bool
 
     @State private var stars: [Star] = []
-    @State private var shootingStar: ShootingStar?
-    @State private var shootingStarProgress: CGFloat = 0
-    @State private var shootingStarOpacity: Double = 0
+    @State private var shootingStar: ShootingStarData?
+    @State private var screenSize: CGSize = .zero
 
     init(starCount: Int = 40, showShootingStars: Bool = true) {
         self.starCount = starCount
@@ -44,19 +44,26 @@ struct StarfieldView: View {
                 }
 
                 // Shooting star layer
-                if let shootingStar = shootingStar {
-                    ShootingStarView(
-                        star: shootingStar,
-                        progress: shootingStarProgress,
-                        opacity: shootingStarOpacity
-                    )
+                if let star = shootingStar {
+                    AnimatedShootingStar(data: star) {
+                        // Cleanup and schedule next
+                        shootingStar = nil
+                        scheduleNextShootingStar()
+                    }
                 }
             }
             .onAppear {
+                screenSize = geometry.size
                 generateStars(in: geometry.size)
                 if showShootingStars {
-                    scheduleShootingStar(in: geometry.size)
+                    // Initial delay before first shooting star
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Double.random(in: 2...4)) {
+                        triggerShootingStar()
+                    }
                 }
+            }
+            .onChange(of: geometry.size) { _, newSize in
+                screenSize = newSize
             }
         }
     }
@@ -74,50 +81,103 @@ struct StarfieldView: View {
         }
     }
 
-    private func scheduleShootingStar(in size: CGSize) {
-        // Schedule first shooting star after 3-6 seconds
-        let initialDelay = Double.random(in: 3...6)
-        DispatchQueue.main.asyncAfter(deadline: .now() + initialDelay) {
-            triggerShootingStar(in: size)
+    private func scheduleNextShootingStar() {
+        let delay = Double.random(in: 4...7)  // Reduced from 5-9s for 25% more frequent
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            triggerShootingStar()
         }
     }
 
-    private func triggerShootingStar(in size: CGSize) {
-        // Create shooting star from top area, moving diagonally down
-        let star = ShootingStar(
-            startX: CGFloat.random(in: size.width * 0.2...size.width * 0.8),
-            startY: CGFloat.random(in: 0...size.height * 0.3),
-            angle: Double.random(in: 0.3...0.8), // ~17° to ~46° from horizontal
-            length: CGFloat.random(in: 80...150)
+    private func triggerShootingStar() {
+        guard screenSize.width > 0 else { return }
+
+        // Start from upper portion, travel diagonally down-right
+        let startX = CGFloat.random(in: screenSize.width * 0.1...screenSize.width * 0.5)
+        let startY = CGFloat.random(in: 0...screenSize.height * 0.25)
+
+        // Travel distance
+        let travelX = CGFloat.random(in: 150...250)
+        let travelY = CGFloat.random(in: 100...180)
+
+        shootingStar = ShootingStarData(
+            startX: startX,
+            startY: startY,
+            endX: startX + travelX,
+            endY: startY + travelY,
+            duration: Double.random(in: 0.8...1.2)
         )
+    }
+}
 
-        shootingStar = star
-        shootingStarProgress = 0
-        shootingStarOpacity = 0
+// MARK: - Animated Shooting Star with Trail
+struct AnimatedShootingStar: View {
+    let data: ShootingStarData
+    let onComplete: () -> Void
 
-        // Animate shooting star
-        withAnimation(.easeIn(duration: 0.15)) {
-            shootingStarOpacity = 1.0
+    @State private var progress: CGFloat = 0
+    @State private var opacity: Double = 0
+
+    private var currentX: CGFloat {
+        data.startX + (data.endX - data.startX) * progress
+    }
+
+    private var currentY: CGFloat {
+        data.startY + (data.endY - data.startY) * progress
+    }
+
+    var body: some View {
+        ZStack {
+            // Trail effect using multiple fading circles
+            ForEach(0..<8, id: \.self) { i in
+                let trailProgress = max(0, progress - CGFloat(i) * 0.04)
+                let trailX = data.startX + (data.endX - data.startX) * trailProgress
+                let trailY = data.startY + (data.endY - data.startY) * trailProgress
+                let trailOpacity = Double(8 - i) / 10.0
+                let trailSize = CGFloat(4 - i / 3)
+
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: trailSize, height: trailSize)
+                    .blur(radius: CGFloat(i) * 0.3)
+                    .opacity(trailOpacity * opacity)
+                    .position(x: trailX, y: trailY)
+            }
+
+            // Bright head of shooting star
+            Circle()
+                .fill(Color.white)
+                .frame(width: 5, height: 5)
+                .blur(radius: 0.5)
+                .shadow(color: .white, radius: 3)
+                .opacity(opacity)
+                .position(x: currentX, y: currentY)
+        }
+        .onAppear {
+            startAnimation()
+        }
+    }
+
+    private func startAnimation() {
+        // Fade in quickly
+        withAnimation(.easeIn(duration: 0.1)) {
+            opacity = 1.0
         }
 
-        withAnimation(.easeOut(duration: 1.2)) {
-            shootingStarProgress = 1.0
+        // Animate movement
+        withAnimation(.easeOut(duration: data.duration)) {
+            progress = 1.0
         }
 
-        // Fade out and cleanup
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-            withAnimation(.easeOut(duration: 0.4)) {
-                shootingStarOpacity = 0
+        // Fade out near end
+        DispatchQueue.main.asyncAfter(deadline: .now() + data.duration * 0.7) {
+            withAnimation(.easeOut(duration: data.duration * 0.3)) {
+                opacity = 0
             }
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            shootingStar = nil
-            // Schedule next shooting star
-            let nextDelay = Double.random(in: 5...10)
-            DispatchQueue.main.asyncAfter(deadline: .now() + nextDelay) {
-                triggerShootingStar(in: size)
-            }
+        // Complete
+        DispatchQueue.main.asyncAfter(deadline: .now() + data.duration + 0.1) {
+            onComplete()
         }
     }
 }
@@ -145,52 +205,6 @@ struct TwinklingStar: View {
                     }
                 }
             }
-    }
-}
-
-// MARK: - Shooting Star View
-struct ShootingStarView: View {
-    let star: ShootingStar
-    let progress: CGFloat
-    let opacity: Double
-
-    var body: some View {
-        Canvas { context, size in
-            let endX = star.startX + cos(star.angle) * star.length * progress
-            let endY = star.startY + sin(star.angle) * star.length * progress
-
-            // Calculate trail start (shorter than full path)
-            let trailLength = min(star.length * 0.6, star.length * progress)
-            let trailStartX = endX - cos(star.angle) * trailLength
-            let trailStartY = endY - sin(star.angle) * trailLength
-
-            var path = Path()
-            path.move(to: CGPoint(x: trailStartX, y: trailStartY))
-            path.addLine(to: CGPoint(x: endX, y: endY))
-
-            // Create gradient for trail
-            let gradient = Gradient(colors: [
-                Color.white.opacity(0),
-                Color.white.opacity(0.6),
-                Color.white
-            ])
-
-            context.stroke(
-                path,
-                with: .linearGradient(
-                    gradient,
-                    startPoint: CGPoint(x: trailStartX, y: trailStartY),
-                    endPoint: CGPoint(x: endX, y: endY)
-                ),
-                lineWidth: 2
-            )
-
-            // Bright head
-            let headRect = CGRect(x: endX - 2, y: endY - 2, width: 4, height: 4)
-            context.fill(Ellipse().path(in: headRect), with: .color(.white))
-        }
-        .opacity(opacity)
-        .allowsHitTesting(false)
     }
 }
 
