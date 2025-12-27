@@ -24,10 +24,9 @@ enum NotificationResult {
 
 class TimersUtil {
   // Constants for background task identifiers
-  static let backgroundProcessingTaskIdentifier =
-    "com.twilight.backgroundprocessing"
-  static let backgroundTaskUserDefaultsKey = "com.twilight.backgroundtasks"
-
+static let backgroundProcessingTaskIdentifier =
+    "studio.orbitlabs.twilight.backgroundprocessing"
+static let backgroundTaskUserDefaultsKey = "studio.orbitlabs.twilight.backgroundtasks"
   private var backgroundTasks: [String: [String: Any]] {
     get {
       UserDefaults.standard.dictionary(

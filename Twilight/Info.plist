@@ -4,7 +4,7 @@
 <dict>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.twilight.backgroundprocessing</string>
+		<string>studio.orbitlabs.twilight.backgroundprocessing</string>
 	</array>
 	<key>CFBundleIconName</key>
 	<string>logo</string>
