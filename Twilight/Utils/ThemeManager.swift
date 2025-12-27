@@ -105,7 +105,7 @@ class ThemeManager: ObservableObject {
         }
     }
 
-    @AppStorage("twilightColorPalette", store: UserDefaults(suiteName: "group.dev.ambitionsoftware.twilight"))
+    @AppStorage("twilightColorPalette", store: UserDefaults(suiteName: "group.studio.orbitlabs.twilight"))
     var colorPalette: ColorPalette = .twilight {
         didSet {
             objectWillChange.send()
@@ -114,7 +114,7 @@ class ThemeManager: ObservableObject {
 
     // MARK: - State
 
-    @AppStorage("twilightThemeMode", store: UserDefaults(suiteName: "group.dev.ambitionsoftware.twilight"))
+    @AppStorage("twilightThemeMode", store: UserDefaults(suiteName: "group.studio.orbitlabs.twilight"))
     var themeMode: ThemeMode = .dark {
         didSet {
             objectWillChange.send()

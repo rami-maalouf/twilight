@@ -3,7 +3,7 @@ import Foundation
 
 enum SharedData {
   private static let suite = UserDefaults(
-    suiteName: "group.dev.ambitionsoftware.twilight"
+    suiteName: "group.studio.orbitlabs.twilight"
   )!
 
   // MARK: – Keys

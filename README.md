@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-<a href="https://www.buymeacoffee.com/ambitionsoftware" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/arial-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
+<a href="https://www.buymeacoffee.com/ramimaalouf" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/arial-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
 </p>
 
 <h1 align="center"><a href="https://apps.apple.com/ca/app/twilight/id6736793117">Twilight</a></h1>
@@ -190,7 +190,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 - [App Store](https://apps.apple.com/ca/app/twilight/id6736793117)
 - [GitHub Issues](https://github.com/awaseem/twilight/issues)
-- [Support the Project](https://apps.apple.com/ca/app/twilight/id6736793117) (via in-app purchases or [here](https://coff.ee/ambitionsoftware))
+- [Support the Project](https://apps.apple.com/ca/app/twilight/id6736793117) (via in-app purchases or [here](https://coff.ee/ramimaalouf))
 
 ---
 
