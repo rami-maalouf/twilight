@@ -66,8 +66,28 @@ class ThemeManager: ObservableObject {
 
     // MARK: - New Global Theme Palettes
 
-    // Night Sky (Twilight) - Dark Mode
-    private static let nightTheme = AppTheme(
+    // Night Sky - OCEAN (Blue/Teal Neon)
+    private static let nightOceanTheme = AppTheme(
+        backgroundGradient: LinearGradient(
+            colors: [
+                Color(hex: "#0a1520"), // Deep twilight
+                Color(hex: "#0f2a3d")  // Expressive dark teal
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        ),
+        cardBackground: Color(hex: "#1a1a2e").opacity(0.85),
+        textPrimary: .white,
+        textSecondary: Color(hex: "#8b9dc3"),
+        accent: Color(hex: "#00d4ff"), // Neon cyan
+        success: Color(hex: "#00ff88"), // Neon green
+        warning: Color(hex: "#ff6b35"), // Neon orange
+        actionPrimary: Color(hex: "#00b4d8"), // Neon blue (button color)
+        actionSecondary: Color(hex: "#2a2a4a")
+    )
+
+    // Night Sky - AMETHYST (Purple/Gold Classic)
+    private static let nightAmethystTheme = AppTheme(
         backgroundGradient: LinearGradient(
             colors: [
                 Color(hex: "#0c1445"), // Deep Midnight Blue
@@ -106,6 +126,29 @@ class ThemeManager: ObservableObject {
         actionSecondary: Color.white.opacity(0.5)
     )
 
+    // MARK: - Color Palette Selection
+
+    enum ColorPalette: String, CaseIterable, Identifiable {
+        case ocean = "Ocean"
+        case amethyst = "Amethyst"
+
+        var id: String { rawValue }
+
+        var displayName: String {
+            switch self {
+            case .ocean: return "Ocean (Blue/Teal)"
+            case .amethyst: return "Amethyst (Purple/Gold)"
+            }
+        }
+    }
+
+    @AppStorage("twilightColorPalette", store: UserDefaults(suiteName: "group.dev.ambitionsoftware.twilight"))
+    var colorPalette: ColorPalette = .ocean {
+        didSet {
+            objectWillChange.send()
+        }
+    }
+
     // MARK: - State
 
     @AppStorage("twilightThemeMode", store: UserDefaults(suiteName: "group.dev.ambitionsoftware.twilight"))
@@ -117,18 +160,19 @@ class ThemeManager: ObservableObject {
 
     // Helper to access the current theme properties
     func currentTheme(for scheme: ColorScheme) -> AppTheme {
-        // We can optionally mix in the 'themeColor' into the AppTheme here if we want the user choice to override defaults
         let base: AppTheme
         switch themeMode {
         case .light:
             base = Self.sunsetTheme
         case .dark:
-            base = Self.nightTheme
+            base = colorPalette == .ocean ? Self.nightOceanTheme : Self.nightAmethystTheme
         case .system:
-            base = scheme == .dark ? Self.nightTheme : Self.sunsetTheme
+            if scheme == .dark {
+                base = colorPalette == .ocean ? Self.nightOceanTheme : Self.nightAmethystTheme
+            } else {
+                base = Self.sunsetTheme
+            }
         }
-
-        // Return base theme but layout logic can fallback to 'themeColor' if needed
         return base
     }
 

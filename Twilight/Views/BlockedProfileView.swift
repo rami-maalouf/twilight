@@ -435,6 +435,19 @@ struct BlockedProfileView: View {
                             UIImpactFeedbackGenerator(style: .medium)
                                 .impactOccurred()
                         }
+
+                        Picker(
+                            "Color Palette",
+                            selection: $themeManager.colorPalette
+                        ) {
+                            ForEach(ThemeManager.ColorPalette.allCases) { palette in
+                                Text(palette.displayName).tag(palette)
+                            }
+                        }
+                        .onChange(of: themeManager.colorPalette) { _, _ in
+                            UIImpactFeedbackGenerator(style: .medium)
+                                .impactOccurred()
+                        }
                     }
 
                     Section("Notifications") {
