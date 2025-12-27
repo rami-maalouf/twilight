@@ -16,18 +16,26 @@ struct WelcomeStepView: View {
                     .font(.system(size: 80))
                     .foregroundColor(theme.accent)
 
-                Text("Welcome to Twilight Sleep")
+                Text("A calmer way to track sleep")
                     .font(.largeTitle)
                     .bold()
                     .multilineTextAlignment(.center)
                     .foregroundColor(theme.textPrimary)
 
                 Text(
-                    "Regain control of your rest. Twilight helps you disconnect from distractions and build healthy sleep habits."
+                    "Most sleep apps track everything. Twilight tracks only what you need and can control: your sleep and wake times. That’s it."
                 )
                 .font(.body)
                 .multilineTextAlignment(.center)
                 .foregroundColor(theme.textSecondary)
+                .padding(.horizontal)
+
+                // Trust badges
+                HStack(spacing: 16) {
+                    trustBadge(icon: "lock.open.fill", text: "Open source")
+                    trustBadge(icon: "wifi.slash", text: "Works offline")
+                    trustBadge(icon: "heart.fill", text: "No subscription")
+                }
                 .padding(.horizontal)
 
                 Spacer()
@@ -46,6 +54,17 @@ struct WelcomeStepView: View {
             }
         }
         .navigationBarHidden(true)
+    }
+
+    private func trustBadge(icon: String, text: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 20))
+                .foregroundColor(theme.accent)
+            Text(text)
+                .font(.caption)
+                .foregroundColor(theme.textSecondary)
+        }
     }
 }
 
