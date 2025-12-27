@@ -92,11 +92,11 @@ struct BlockedSessionsHabitTracker: View {
     switch hours {
     case 0:
       return Color.gray.opacity(0.15)
-    case 0..<1:
+    case 0..<6:
       return themeManager.themeColor.opacity(0.3)
-    case 1..<3:
+    case 6..<7:
       return themeManager.themeColor.opacity(0.5)
-    case 3..<5:
+    case 7..<8:
       return themeManager.themeColor.opacity(0.7)
     default:
       return themeManager.themeColor.opacity(0.9)
@@ -117,7 +117,7 @@ struct BlockedSessionsHabitTracker: View {
 
   // MARK: - Computed Properties
   private var legendData: [(String, Double)] {
-    [("<1h", 0.3), ("1-3h", 0.5), ("3-5h", 0.7), (">5h", 0.9)]
+    [("<6h", 0.3), ("6-7h", 0.5), ("7-8h", 0.7), (">8h", 0.9)]
   }
 
   private var weeklyDates: [[Date]] {

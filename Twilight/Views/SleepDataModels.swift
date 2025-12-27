@@ -123,9 +123,11 @@ struct SleepDataUtils {
             allValues.append(optimalWake)
         }
 
-        // Default to standard range if absolutely no data (e.g. 0-12 hours relative)
+        // Default to typical sleep range: 10 PM to 8 AM
+        // 10 PM = 22:00 = 4 hours after base (18:00)
+        // 8 AM = 08:00 = 14 hours after base (18:00 + 14 = 32 - 24 = 8 AM next day)
         if allValues.isEmpty {
-           return (0, 12)
+           return (4, 14)  // 10 PM to 8 AM
         }
 
         let minVal = allValues.min() ?? 0
