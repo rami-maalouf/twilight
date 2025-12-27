@@ -1,8 +1,8 @@
 import SwiftUI
 
-let THREADS_URL = "https://www.threads.com/@softwarecuddler"
-let TWITTER_URL = "https://x.com/softwarecuddler"
-let DONATE_URL = "https://buymeacoffee.com/softwarecuddler"  // You can replace this with your actual donation URL
+let THREADS_URL = "https://www.threads.com/@psycho.baller"
+let TWITTER_URL = "https://x.com/rami__maalouf"
+let DONATE_URL = "https://ko-fi.com/ramimaalouf"
 
 struct SupportView: View {
   @EnvironmentObject var donationManager: TipManager

@@ -3,30 +3,25 @@
 </p>
 
 <p align="center">
-<a href="https://www.buymeacoffee.com/ramimaalouf" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/arial-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
+<a href="https://ko-fi.com/ramimaalouf" target="_blank"><img src="https://cdn.ko-fi.com/cdn/kofi-button.png?v=3" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
 </p>
 
-<h1 align="center"><a href="https://apps.apple.com/ca/app/twilight/id6736793117">Twilight</a></h1>
+<h1 align="center"><a href="https://testflight.apple.com/join/Zj1W3kmf">Twilight</a></h1>
 
 <p align="center">
-  <strong>Focus, the physical way</strong>
+  <strong>A simple sleep tracker that actually works</strong>
 </p>
 
 <p align="center">
-  Twilight helps you put your most distracting apps behind a quick tap — using NFC tags or QR codes — so you can stay in the zone and build better digital habits. It's free, open source, and an alternative to Brick, Bloom, Unpluq, Blok, and more.
+  Twilight helps you track your sleep and wake up at the same time every day. It's free, open source, and an alternative to all these expensive sleep trackers that don't work.
 </p>
 
 ---
 
 ## ✨ Features
 
-- **🏷️ NFC & QR Blocking**: Start or stop sessions with a quick tag tap or QR scan
-- **🧩 Mix & Match Strategies**: Manual, NFC, QR, NFC + Manual, QR + Manual, NFC + Timer, QR + Timer
-- **⏱️ Timer-Based Blocking**: Block for a set duration, then unblock with NFC or QR
-- **🔐 Physical Unblock**: Optionally require a specific tag or code to stop
-- **📱 Profiles for Life**: Create profiles for work, study, sleep — whatever you need
-- **📊 Habit Tracking**: See your focus streaks and session history at a glance
-- **⏸️ Smart Breaks**: Take a breather without stopping your session
+- **🏷️ NFC & QR Toggle**: Start or stop sleep tracking with a quick tag tap or QR scan
+- **📊 Sleep Tracking**: Analyze your sleep habits at a glance
 - **🌐 Website Blocking**: Block distracting websites in addition to apps
 - **🔄 Live Activities**: Real-time status on your Lock Screen
 
@@ -40,18 +35,16 @@
 
 ### From the App Store
 
-1. Download Twilight from the [App Store](https://apps.apple.com/ca/app/twilight/id6736793117)
-2. Grant Screen Time permissions when prompted
-3. Create your first blocking profile
-4. Optionally set up NFC tags or a QR code and start focusing
+1. Download Twilight from the [App Store](https://testflight.apple.com/join/Zj1W3kmf)
+2. Grant Screen Time permissions when prompted (optional)
+3. Optionally set up NFC tags or a QR code and start tracking your sleep
 
 ### Setting Up NFC Tags
 
 1. Grab a few NFC tags (NTAG213 or similar works great)
-2. Create a profile in Twilight
-3. Write the tag from within the app
-4. Stick tags where they make sense (desk, study spot, bedside)
-5. Tap to start or stop a session
+2. Write the tag from within the app
+3. Stick tags where they make sense (bedside)
+4. Tap to start or stop a session
 
 ## 🛠️ Development
 
@@ -75,14 +68,20 @@ open twilight.xcodeproj
 ```
 twilight/
 ├── Twilight/                     # Main app target
-│   ├── Views/                 # SwiftUI views
-│   ├── Models/                # Data models
-│   │   └── Strategies/        # Blocking strategies
-│   ├── Components/            # Reusable UI components
-│   ├── Utils/                 # Utility functions
-│   └── Intents/               # App Intents & Shortcuts
+│   ├── Views/                    # SwiftUI views
+│   ├── Models/                   # Data models
+│   │   ├── Strategies/           # Blocking strategies
+│   │   └── Timers/               # Timer logic
+│   ├── Components/               # Reusable UI components
+│   ├── Utils/                    # Utility functions
+│   └── Intents/                  # App Intents & Shortcuts
 ├── TwilightWidget/               # Widget extension
-└── TwilightDeviceMonitor/        # Device monitoring extension
+│   ├── Views/                    # Widget views
+│   ├── Models/                   # Widget models
+│   ├── Widgets/                  # Widget definitions
+│   └── Providers/                # Timeline providers
+├── TwilightDeviceMonitor/        # Device monitoring extension
+└── TwilightShieldConfig/         # Shield configuration extension
 ```
 
 ### Key Technologies Used
@@ -96,55 +95,6 @@ twilight/
 - **Live Activities** — Dynamic Island + Lock Screen updates
 - **WidgetKit** — Home Screen widgets
 - **App Intents** — Shortcuts and automation
-
-## 🔒 Blocking Strategies
-
-All strategies live in `Twilight/Models/Strategies/` and are orchestrated by `Twilight/Utils/StrategyManager.swift`.
-
-- **NFC Tags (`NFCBlockingStrategy`)**
-
-  - Start: scan any NFC tag to start the selected profile
-  - Stop: scan the same tag to stop the session
-  - **Physical Unblock (optional)**: set `physicalUnblockNFCTagId` on a profile to require that exact tag to stop (ignores the session's start tag)
-
-- **QR Codes (`QRCodeBlockingStrategy`)**
-
-  - Start: scan any QR code to start the selected profile
-  - Stop: scan the same QR code to stop the session
-  - **Physical Unblock (optional)**: set `physicalUnblockQRCodeId` on a profile to require that exact code to stop (ignores the session's start code)
-  - The app can display/share a QR representing the profile's deep link using `QRCodeView`
-
-- **Manual (`ManualBlockingStrategy`)**
-
-  - Start/Stop entirely from within the app (no external tag/code required)
-
-- **NFC + Manual (`NFCManualBlockingStrategy`)**
-
-  - Start: manually from within the app
-  - Stop: scan any NFC tag (restricted to `physicalUnblockNFCTagId` if set)
-
-- **QR + Manual (`QRManualBlockingStrategy`)**
-
-  - Start: manually from within the app
-  - Stop: scan any QR code (restricted to `physicalUnblockQRCodeId` if set)
-
-- **NFC + Timer (`NFCTimerBlockingStrategy`)** ⏱️
-
-  - Start: select a duration (timer) from within the app
-  - Stop: scan any NFC tag to end early (restricted to `physicalUnblockNFCTagId` if set)
-  - Perfect for time-boxed focus sessions with a physical exit mechanism
-
-- **QR + Timer (`QRTimerBlockingStrategy`)** ⏱️
-
-  - Start: select a duration (timer) from within the app
-  - Stop: scan any QR code to end early (restricted to `physicalUnblockQRCodeId` if set)
-  - Perfect for time-boxed focus sessions with a physical exit mechanism
-
-### QR deep links
-
-- Each profile exposes a deep link via `BlockedProfiles.getProfileDeepLink(profile)` in the form:
-  - `https://twilight.orbitlabs.studio/profile/<PROFILE_UUID>`
-- Scanning a QR that encodes this deep link will toggle the profile: if inactive it starts, if active it stops. This works even if the app isn't already open (it will be launched via the link).
 
 ## 🤝 Contributing
 
@@ -165,8 +115,8 @@ We love contributions! Here's how to jump in:
 
 Something not working as expected? We're here to help.
 
-- **Bug Reports**: [Open an issue](https://github.com/awaseem/twilight/issues) with detailed steps to reproduce
-- **Feature Requests**: Share your ideas via [GitHub Issues](https://github.com/awaseem/twilight/issues)
+- **Bug Reports**: [Open an issue](https://github.com/psycho-baller/twilight/issues) with detailed steps to reproduce
+- **Feature Requests**: Share your ideas via [GitHub Issues](https://github.com/psycho-baller/twilight/issues)
 - **Questions**: Use GitHub Discussions for general questions
 
 When reporting issues, please include:
@@ -188,12 +138,12 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 🔗 Links
 
-- [App Store](https://apps.apple.com/ca/app/twilight/id6736793117)
-- [GitHub Issues](https://github.com/awaseem/twilight/issues)
-- [Support the Project](https://apps.apple.com/ca/app/twilight/id6736793117) (via in-app purchases or [here](https://coff.ee/ramimaalouf))
+- [App Store](https://testflight.apple.com/join/Zj1W3kmf)
+- [GitHub Issues](https://github.com/psycho-baller/twilight/issues)
+- [Support the Project](https://testflight.apple.com/join/Zj1W3kmf) (via in-app purchases or [here](https://ko-fi.com/ramimaalouf))
 
 ---
 
 <p align="center">
-  Made with ❤️ by <a href="https://github.com/awaseem">Ali Waseem</a>
+  Made with ❤️ by <a href="https://github.com/psycho-baller">Rami Maalouf</a>
 </p>
