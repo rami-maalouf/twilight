@@ -15,59 +15,22 @@ struct AppTheme {
 class ThemeManager: ObservableObject {
     static let shared = ThemeManager()
 
-    // MARK: - Legacy Color Picker Support
-    // We keep this to allow users to pick an "Accent" that might be used for buttons or highlights,
-    // overriding the theme's default accent if desired, or we can just keep it for backward compatibility
-    // until we fully refactor.
+    // MARK: - Theme Color (derived from current palette)
+    // This provides backward compatibility - all existing themeColor usages
+    // will automatically use the current palette's accent color
 
-    static let availableColors: [(name: String, color: Color)] = [
-        ("Grimace Purple", Color(hex: "#894fa3")),
-        ("Ocean Blue", Color(hex: "#007aff")),
-        ("Mint Fresh", Color(hex: "#00c6bf")),
-        ("Lime Zest", Color(hex: "#7fd800")),
-        ("Sunset Coral", Color(hex: "#ff5966")),
-        ("Hot Pink", Color(hex: "#ff2da5")),
-        ("Tangerine", Color(hex: "#ff9300")),
-        ("Lavender Dream", Color(hex: "#ba8eff")),
-        ("San Diego Merlot", Color(hex: "#7a1e3a")),
-        ("Forest Green", Color(hex: "#0b6e4f")),
-        ("Miami Vice", Color(hex: "#ff6ec7")),
-        ("Electric Lemonade", Color(hex: "#ccff00")),
-        ("Neon Grape", Color(hex: "#b026ff")),
-        ("Slate Stone", Color(hex: "#708090")),
-        ("Warm Sandstone", Color(hex: "#c4a77d")),
-    ]
-
-    private static let defaultColorName = "Grimace Purple"
-
-    @AppStorage("twilightThemeColorName", store: UserDefaults(suiteName: "group.dev.ambitionsoftware.twilight"))
-    var themeColorName: String = defaultColorName {
-        didSet {
-            objectWillChange.send()
-        }
-    }
-
-    var selectedColorName: String {
-        get { themeColorName }
-        set {
-            themeColorName = newValue
-            objectWillChange.send()
-        }
-    }
+    @Environment(\.colorScheme) private var systemColorScheme
 
     var themeColor: Color {
-        Self.availableColors.first(where: { $0.name == themeColorName })?.color
-            ?? Self.availableColors.first!.color
-    }
-
-    func setTheme(named name: String) {
-        selectedColorName = name
+        // Return the accent color from the current palette
+        let scheme: ColorScheme = themeMode == .light ? .light : (themeMode == .dark ? .dark : .dark)
+        return currentTheme(for: scheme).accent
     }
 
     // MARK: - New Global Theme Palettes
 
-    // Night Sky - OCEAN (Blue/Teal Neon)
-    private static let nightOceanTheme = AppTheme(
+    // Night Sky - TWILIGHT (Blue/Teal Neon)
+    private static let nightTwilightTheme = AppTheme(
         backgroundGradient: LinearGradient(
             colors: [
                 Color(hex: "#0a1520"), // Deep twilight
@@ -99,7 +62,7 @@ class ThemeManager: ObservableObject {
         cardBackground: Color(hex: "#1c2559").opacity(0.8),
         textPrimary: .white,
         textSecondary: Color(hex: "#a3b1d6"),
-        accent: Color(hex: "#ffd700"), // Moon Gold
+        accent: Color(hex: "#4f5bd5"),
         success: Color(hex: "#4cd964"),
         warning: Color(hex: "#ffcc00"),
         actionPrimary: Color(hex: "#4f5bd5"),
@@ -129,21 +92,21 @@ class ThemeManager: ObservableObject {
     // MARK: - Color Palette Selection
 
     enum ColorPalette: String, CaseIterable, Identifiable {
-        case ocean = "Ocean"
+        case twilight = "Twilight"
         case amethyst = "Amethyst"
 
         var id: String { rawValue }
 
         var displayName: String {
             switch self {
-            case .ocean: return "Ocean (Blue/Teal)"
-            case .amethyst: return "Amethyst (Purple/Gold)"
+            case .twilight: return "Twilight (Blue/Teal)"
+            case .amethyst: return "Amethyst (Purple/Blue)"
             }
         }
     }
 
     @AppStorage("twilightColorPalette", store: UserDefaults(suiteName: "group.dev.ambitionsoftware.twilight"))
-    var colorPalette: ColorPalette = .ocean {
+    var colorPalette: ColorPalette = .twilight {
         didSet {
             objectWillChange.send()
         }
@@ -165,10 +128,10 @@ class ThemeManager: ObservableObject {
         case .light:
             base = Self.sunsetTheme
         case .dark:
-            base = colorPalette == .ocean ? Self.nightOceanTheme : Self.nightAmethystTheme
+            base = colorPalette == .twilight ? Self.nightTwilightTheme : Self.nightAmethystTheme
         case .system:
             if scheme == .dark {
-                base = colorPalette == .ocean ? Self.nightOceanTheme : Self.nightAmethystTheme
+                base = colorPalette == .twilight ? Self.nightTwilightTheme : Self.nightAmethystTheme
             } else {
                 base = Self.sunsetTheme
             }

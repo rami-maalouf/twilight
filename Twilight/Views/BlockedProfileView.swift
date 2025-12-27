@@ -404,26 +404,6 @@ struct BlockedProfileView: View {
 
                     Section("App Appearance") {
                         Picker(
-                            "Theme Color",
-                            selection: $themeManager.selectedColorName
-                        ) {
-                            ForEach(ThemeManager.availableColors, id: \.name) {
-                                colorOption in
-                                HStack {
-                                    Circle()
-                                        .fill(colorOption.color)
-                                        .frame(width: 20, height: 20)
-                                    Text(colorOption.name)
-                                }
-                                .tag(colorOption.name)
-                            }
-                        }
-                        .onChange(of: themeManager.selectedColorName) { _, _ in
-                            UIImpactFeedbackGenerator(style: .medium)
-                                .impactOccurred()
-                        }
-
-                        Picker(
                             "Display Mode",
                             selection: $themeManager.themeMode
                         ) {
