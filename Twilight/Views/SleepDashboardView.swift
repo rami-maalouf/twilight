@@ -16,6 +16,7 @@ struct SleepDashboardView: View {
     @State private var showingSettings = false
     @State private var showingLogs = false
     @State private var chartData: [DailySleepData] = []
+    @State private var currentGreeting: String = ""
 
     enum ViewMode: String, CaseIterable, Identifiable {
         case week = "Week"
@@ -60,10 +61,13 @@ struct SleepDashboardView: View {
                         // Header
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(isSleeping ? "Good Night 🌙" : "Good Morning ☀️")
+                                Text(currentGreeting.isEmpty ? (isSleeping ? "Good Night 🌙" : "Good Morning ☀️") : currentGreeting)
                                     .font(.largeTitle)
                                     .bold()
                                     .foregroundColor(theme.textPrimary)
+                                    .onTapGesture {
+                                        shuffleGreeting()
+                                    }
                                 Text(Date(), style: .date)
                                     .font(.subheadline)
                                     .foregroundColor(theme.textSecondary)
@@ -282,6 +286,9 @@ struct SleepDashboardView: View {
                     SleepLogsView(profile: profile)
                 }
             }
+            .onAppear {
+                updateGreeting()
+            }
         }
     }
 
@@ -296,6 +303,23 @@ struct SleepDashboardView: View {
 
         // Process into DailySleepData
         chartData = SleepDataUtils.process(sessions: profileSessions)
+    }
+
+    private func updateGreeting() {
+        currentGreeting = SleepGreetings.getGreeting(
+            optimalSleepTime: sleepSettings.optimalSleepTime,
+            optimalWakeTime: sleepSettings.optimalWakeTime,
+            isSleeping: isSleeping
+        )
+    }
+
+    private func shuffleGreeting() {
+        currentGreeting = SleepGreetings.getShuffledGreeting(
+            currentGreeting: currentGreeting,
+            optimalSleepTime: sleepSettings.optimalSleepTime,
+            optimalWakeTime: sleepSettings.optimalWakeTime,
+            isSleeping: isSleeping
+        )
     }
 }
 
