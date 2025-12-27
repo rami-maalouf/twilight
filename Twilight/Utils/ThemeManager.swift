@@ -115,7 +115,7 @@ class ThemeManager: ObservableObject {
     // MARK: - State
 
     @AppStorage("twilightThemeMode", store: UserDefaults(suiteName: "group.dev.ambitionsoftware.twilight"))
-    var themeMode: ThemeMode = .system {
+    var themeMode: ThemeMode = .dark {
         didSet {
             objectWillChange.send()
         }
