@@ -7,6 +7,8 @@ struct SleepChartView: View {
     let optimalSleepTime: Date?
     let optimalWakeTime: Date?
 
+    @State private var selectedDay: String?
+
     var body: some View {
         if chartData.isEmpty {
             // Empty State
@@ -66,10 +68,18 @@ struct SleepChartView: View {
 
                 // 2. Sleep Bars & Optimal Lines (Foreground)
                 SleepBarsContent(minY: minY, maxY: maxY)
+
+                // Selection indicator line only
+                if let selected = selectedDay {
+                    RuleMark(x: .value("Selected", selected))
+                        .foregroundStyle(Color.white.opacity(0.3))
+                        .lineStyle(StrokeStyle(lineWidth: 2))
+                }
             }
             // Invert Y-Axis so 18:00 is at Top
             // Domain: [-Max ... -Min] (Padded)
             .chartYScale(domain: -maxY...(-minY))
+            .chartXSelection(value: $selectedDay)
             .chartYAxis {
                 // Right Axis: Time (Existing)
                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 5)) { value in
@@ -114,6 +124,16 @@ struct SleepChartView: View {
                                     .foregroundColor(.secondary)
                             }
                         }
+                    }
+                }
+            }
+            .chartOverlay { proxy in
+                GeometryReader { geo in
+                    if let selected = selectedDay,
+                       let selectedData = chartData.first(where: { $0.dayLabel == selected }) {
+                        // Center the popover in the chart
+                        SleepDataPopover(data: selectedData, themeColor: themeManager.themeColor)
+                            .position(x: geo.size.width / 2, y: geo.size.height / 2)
                     }
                 }
             }
@@ -222,5 +242,62 @@ struct SleepChartView: View {
             .foregroundStyle(themeManager.themeColor.opacity(0.7))
             .cornerRadius(4)
         }
+    }
+}
+
+// MARK: - Sleep Data Popover
+struct SleepDataPopover: View {
+    let data: DailySleepData
+    let themeColor: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            // Date Header
+            Text(data.date, format: .dateTime.weekday().month().day())
+                .font(.caption2)
+                .fontWeight(.semibold)
+                .foregroundColor(.primary)
+
+            // Duration - main focus
+            HStack(spacing: 4) {
+                Image(systemName: "moon.zzz.fill")
+                    .font(.caption2)
+                    .foregroundColor(themeColor)
+                Text(SleepDataUtils.formatDuration(data.duration))
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .foregroundColor(.primary)
+            }
+
+            // Times in a single line
+            HStack(spacing: 8) {
+                HStack(spacing: 2) {
+                    Text("🛏")
+                        .font(.caption2)
+                    Text(SleepDataUtils.formatTimeLabel(offset: data.startOffset))
+                        .font(.caption2)
+                        .foregroundColor(.indigo)
+                }
+
+                HStack(spacing: 2) {
+                    Text("☀️")
+                        .font(.caption2)
+                    Text(SleepDataUtils.formatTimeLabel(offset: data.endOffset))
+                        .font(.caption2)
+                        .foregroundColor(.orange)
+                }
+            }
+        }
+        .padding(8)
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(.ultraThinMaterial)
+                .shadow(color: .black.opacity(0.2), radius: 6, x: 0, y: 2)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(Color.white.opacity(0.3), lineWidth: 1)
+        )
+        .fixedSize()
     }
 }
