@@ -15,7 +15,7 @@ class BlockedProfiles {
   var strategyData: Data?
   var order: Int = 0
 
-  var enableLiveActivity: Bool = false
+  var enableLiveActivity: Bool = true
   var reminderTimeInSeconds: UInt32?
   var enableBreaks: Bool = false
   var breakTimeInMinutes: Int = 15
@@ -55,7 +55,7 @@ class BlockedProfiles {
     updatedAt: Date = Date(),
     blockingStrategyId: String = NFCBlockingStrategy.id,
     strategyData: Data? = nil,
-    enableLiveActivity: Bool = false,
+    enableLiveActivity: Bool = true,
     reminderTimeInSeconds: UInt32? = nil,
     customReminderMessage: String? = nil,
     enableBreaks: Bool = false,
@@ -330,7 +330,7 @@ class BlockedProfiles {
     selection: FamilyActivitySelection = FamilyActivitySelection(),
     blockingStrategyId: String = NFCBlockingStrategy.id,
     strategyData: Data? = nil,
-    enableLiveActivity: Bool = false,
+    enableLiveActivity: Bool = true,
     reminderTimeInSeconds: UInt32? = nil,
     customReminderMessage: String = "",
     enableBreaks: Bool = false,
