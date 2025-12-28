@@ -219,7 +219,7 @@ struct SleepChartView: View {
                 yEnd: .value("Wake Time", -data.endOffset),
                 width: 25
             )
-            .foregroundStyle(themeManager.themeColor)
+            .foregroundStyle(themeManager.themeColor.opacity(0.7))
             .cornerRadius(4)
         }
     }

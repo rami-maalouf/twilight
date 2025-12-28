@@ -218,6 +218,44 @@ struct SleepDataUtils {
         return max(0, 100 - deduction)
     }
 
+    static func calculateStreak(sessions: [BlockedProfileSession]) -> Int {
+        let calendar = Calendar.current
+        let sortedSessions = sessions.sorted { $0.startTime > $1.startTime }
+
+        // Get unique days that have at least one session
+        var trackedDays = Set<Date>()
+        for session in sortedSessions {
+            let day = calendar.startOfDay(for: session.startTime)
+            trackedDays.insert(day)
+        }
+
+        // Check backwards from today/yesterday
+        let today = calendar.startOfDay(for: Date())
+
+        // If we haven't tracked today yet, check starting from yesterday
+        // But if we HAVE tracked today, start from today
+        var currentDay = today
+        if !trackedDays.contains(today) {
+            // Check if we tracked yesterday, if so, the streak is still alive
+            if let yesterday = calendar.date(byAdding: .day, value: -1, to: today),
+               trackedDays.contains(yesterday) {
+                currentDay = yesterday
+            } else {
+                // No track today or yesterday = 0 streak
+                return 0
+            }
+        }
+
+        var streak = 0
+        while trackedDays.contains(currentDay) {
+            streak += 1
+            guard let previousDay = calendar.date(byAdding: .day, value: -1, to: currentDay) else { break }
+            currentDay = previousDay
+        }
+
+        return streak
+    }
+
     // MARK: - Formatters
     static func formatAvgDuration(_ duration: TimeInterval) -> (hours: String, minutes: String) {
         let hours = Int(duration) / 3600
