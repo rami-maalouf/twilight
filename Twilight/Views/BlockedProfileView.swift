@@ -200,7 +200,7 @@ struct BlockedProfileView: View {
         NavigationStack {
             Form {
                 Group {
-                    if donationManager.hasPurchasedTip {
+                    if !donationManager.hasPurchasedTip {
                         Section {
                             Button {
                                 showingSupportView = true
@@ -209,7 +209,7 @@ struct BlockedProfileView: View {
                                     Image(systemName: "heart.fill")
                                         .foregroundColor(.red)
                                     Text(
-                                        "Support me in building free apps"
+                                        "Indie-built. Community-supported"
                                     )
                                     Spacer()
                                     Image(systemName: "chevron.right")
@@ -574,23 +574,6 @@ struct BlockedProfileView: View {
                         }
                         .foregroundColor(theme.textPrimary)
 
-                        Link(destination: URL(string: INSTAGRAM_URL)!) {
-                            HStack {
-                                Image("Instagram")
-                                    .renderingMode(.template)
-                                    .resizable()
-                                    .aspectRatio(contentMode: .fit)
-                                    .frame(width: 24, height: 24)
-                                    .foregroundColor(theme.textPrimary)
-                                Text("Follow on Instagram")
-                                Spacer()
-                                Image(systemName: "arrow.up.right")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                        .foregroundColor(theme.textPrimary)
-
                         Link(
                             destination: URL(
                                 "https://www.linkedin.com/company/orbitlabsdotstudio"
@@ -603,7 +586,24 @@ struct BlockedProfileView: View {
                                     .aspectRatio(contentMode: .fit)
                                     .frame(width: 24, height: 24)
                                     .foregroundColor(theme.textPrimary)
-                                Text("Connect on LinkedIn")
+                                Text("Follow us on LinkedIn")
+                                Spacer()
+                                Image(systemName: "arrow.up.right")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .foregroundColor(theme.textPrimary)
+
+                        Link(destination: URL(string: INSTAGRAM_URL)!) {
+                            HStack {
+                                Image("Instagram")
+                                    .renderingMode(.template)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fit)
+                                    .frame(width: 24, height: 24)
+                                    .foregroundColor(theme.textPrimary)
+                                Text("Follow us on Instagram")
                                 Spacer()
                                 Image(systemName: "arrow.up.right")
                                     .font(.caption)

@@ -210,6 +210,100 @@ class SleepInsightsViewModel: ObservableObject {
         }
     }
 
+    // MARK: - Rolling Weekly Consistency Charts
+
+    /// Generate rolling 7-day consistency data for the last N days
+    func rollingConsistencyData(days: Int = 30) -> [RollingConsistencyPoint] {
+        let calendar = Calendar.current
+        let endDate = calendar.startOfDay(for: Date())
+
+        return (0..<days).reversed().compactMap { daysAgo in
+            guard let targetDate = calendar.date(byAdding: .day, value: -daysAgo, to: endDate),
+                  let windowStart = calendar.date(byAdding: .day, value: -6, to: targetDate) else {
+                return nil
+            }
+
+            // Get sessions in the 7-day window ending on targetDate
+            let windowSessions = allSessions.filter { session in
+                let sessionDate = calendar.startOfDay(for: session.startTime)
+                return sessionDate >= windowStart && sessionDate <= targetDate
+            }
+
+            // Need at least 2 data points to calculate consistency
+            guard windowSessions.count >= 2 else {
+                return RollingConsistencyPoint(
+                    date: targetDate,
+                    sleepConsistency: nil,
+                    wakeConsistency: nil,
+                    scheduleAccuracy: nil
+                )
+            }
+
+            // Calculate sleep time consistency (standard deviation based)
+            let sleepOffsets = windowSessions.compactMap { SleepDataUtils.calculateTimeOffset(for: $0.startTime) }
+            let sleepConsistency = calculateConsistencyScore(values: sleepOffsets)
+
+            // Calculate wake time consistency
+            let wakeOffsets = windowSessions.compactMap { session -> Double? in
+                guard let endTime = session.endTime else { return nil }
+                return SleepDataUtils.calculateTimeOffset(for: endTime)
+            }
+            let wakeConsistency = calculateConsistencyScore(values: wakeOffsets)
+
+            // Calculate schedule accuracy vs optimal times
+            let accuracy = calculateAccuracyScore(sessions: windowSessions)
+
+            return RollingConsistencyPoint(
+                date: targetDate,
+                sleepConsistency: sleepConsistency,
+                wakeConsistency: wakeConsistency,
+                scheduleAccuracy: accuracy
+            )
+        }
+    }
+
+    private func calculateConsistencyScore(values: [Double]) -> Int? {
+        guard values.count >= 2 else { return nil }
+        let mean = values.reduce(0, +) / Double(values.count)
+        let variance = values.map { pow($0 - mean, 2.0) }.reduce(0, +) / Double(values.count)
+        let stdDev = sqrt(variance) // in hours
+
+        // Deduct 20 points per hour of deviation
+        let deduction = Int(stdDev * 20)
+        return max(0, 100 - deduction)
+    }
+
+    private func calculateAccuracyScore(sessions: [BlockedProfileSession]) -> Int? {
+        guard !sessions.isEmpty else { return nil }
+
+        let targetSleep = SleepDataUtils.calculateTimeOffset(for: sleepSettings.optimalSleepTime)
+        let targetWake = SleepDataUtils.calculateTimeOffset(for: sleepSettings.optimalWakeTime)
+
+        guard let sleepTarget = targetSleep, let wakeTarget = targetWake else { return nil }
+
+        var totalDeviation: Double = 0
+        var count = 0
+
+        for session in sessions {
+            if let sleepOffset = SleepDataUtils.calculateTimeOffset(for: session.startTime) {
+                totalDeviation += abs(sleepOffset - sleepTarget)
+                count += 1
+            }
+            if let endTime = session.endTime,
+               let wakeOffset = SleepDataUtils.calculateTimeOffset(for: endTime) {
+                totalDeviation += abs(wakeOffset - wakeTarget)
+                count += 1
+            }
+        }
+
+        guard count > 0 else { return nil }
+        let avgDeviation = totalDeviation / Double(count)
+
+        // Deduct 10 points per hour of average deviation
+        let deduction = Int(avgDeviation * 10)
+        return max(0, 100 - deduction)
+    }
+
     // MARK: - Nerd Stats
 
     var firstTrackedNight: Date? {
@@ -282,4 +376,12 @@ struct DailySleepAggregate: Identifiable {
     let durationHours: Double
     let bedTimeOffset: Double?
     let wakeTimeOffset: Double?
+}
+
+struct RollingConsistencyPoint: Identifiable {
+    let id = UUID()
+    let date: Date
+    let sleepConsistency: Int?
+    let wakeConsistency: Int?
+    let scheduleAccuracy: Int?
 }

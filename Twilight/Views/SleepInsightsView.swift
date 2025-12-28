@@ -87,9 +87,9 @@ struct SleepInsightsView: View {
                                 ),
                                 .init(
                                     title: "Sleep Debt/Credit",
-                                    valueText: formatSleepDebt(viewModel.sleepDebtOrCredit(days: 7)),
-                                    systemImageName: sleepDebtIcon(viewModel.sleepDebtOrCredit(days: 7)),
-                                    iconColor: sleepDebtColor(viewModel.sleepDebtOrCredit(days: 7))
+                                    valueText: formatSleepDebt(viewModel.sleepDebtOrCredit()),
+                                    systemImageName: sleepDebtIcon(viewModel.sleepDebtOrCredit()),
+                                    iconColor: sleepDebtColor(viewModel.sleepDebtOrCredit())
                                 ),
                             ],
                             columns: 2
@@ -123,6 +123,105 @@ struct SleepInsightsView: View {
                             ],
                             columns: 3
                         )
+                    }
+
+                    // MARK: - Consistency Trends
+                    VStack(alignment: .leading, spacing: 16) {
+                        SectionTitle("Consistency Trends")
+
+                        ChartCard(
+                            title: "Rolling 7-Day Consistency",
+                            subtitle: "How consistent your sleep and wake times have been"
+                        ) {
+                            let data = viewModel.rollingConsistencyData(days: 30)
+                            Chart {
+                                ForEach(data.filter { $0.sleepConsistency != nil }) { point in
+                                    LineMark(
+                                        x: .value("Date", point.date, unit: .day),
+                                        y: .value("Consistency", point.sleepConsistency!)
+                                    )
+                                    .foregroundStyle(.indigo)
+                                    .lineStyle(StrokeStyle(lineWidth: 2))
+                                    .symbol(.circle)
+                                }
+
+                                ForEach(data.filter { $0.wakeConsistency != nil }) { point in
+                                    LineMark(
+                                        x: .value("Date", point.date, unit: .day),
+                                        y: .value("Consistency", point.wakeConsistency!)
+                                    )
+                                    .foregroundStyle(.orange)
+                                    .lineStyle(StrokeStyle(lineWidth: 2))
+                                    .symbol(.square)
+                                }
+                            }
+                            .chartXAxis {
+                                AxisMarks(values: .automatic(desiredCount: 5)) { value in
+                                    AxisValueLabel(format: .dateTime.month().day())
+                                }
+                            }
+                            .chartYAxis {
+                                AxisMarks(position: .leading) { value in
+                                    if let val = value.as(Int.self) {
+                                        AxisValueLabel("\(val)%")
+                                    }
+                                }
+                            }
+                            .chartYScale(domain: 0...100)
+                            .chartForegroundStyleScale([
+                                "Bedtime": Color.indigo,
+                                "Wake Time": Color.orange
+                            ])
+                        }
+
+                        // Legend
+                        HStack(spacing: 20) {
+                            HStack(spacing: 6) {
+                                Circle().fill(.indigo).frame(width: 10, height: 10)
+                                Text("Bedtime").font(.caption).foregroundColor(theme.textSecondary)
+                            }
+                            HStack(spacing: 6) {
+                                Rectangle().fill(.orange).frame(width: 10, height: 10)
+                                Text("Wake Time").font(.caption).foregroundColor(theme.textSecondary)
+                            }
+                        }
+                        .padding(.horizontal)
+
+                        ChartCard(
+                            title: "Schedule Accuracy Trend",
+                            subtitle: "How closely you're following your optimal sleep times"
+                        ) {
+                            let data = viewModel.rollingConsistencyData(days: 30)
+                            Chart {
+                                ForEach(data.filter { $0.scheduleAccuracy != nil }) { point in
+                                    AreaMark(
+                                        x: .value("Date", point.date, unit: .day),
+                                        y: .value("Accuracy", point.scheduleAccuracy!)
+                                    )
+                                    .foregroundStyle(.green.opacity(0.3))
+
+                                    LineMark(
+                                        x: .value("Date", point.date, unit: .day),
+                                        y: .value("Accuracy", point.scheduleAccuracy!)
+                                    )
+                                    .foregroundStyle(.green)
+                                    .lineStyle(StrokeStyle(lineWidth: 2))
+                                }
+                            }
+                            .chartXAxis {
+                                AxisMarks(values: .automatic(desiredCount: 5)) { value in
+                                    AxisValueLabel(format: .dateTime.month().day())
+                                }
+                            }
+                            .chartYAxis {
+                                AxisMarks(position: .leading) { value in
+                                    if let val = value.as(Int.self) {
+                                        AxisValueLabel("\(val)%")
+                                    }
+                                }
+                            }
+                            .chartYScale(domain: 0...100)
+                        }
                     }
 
                     // MARK: - Sleep Duration Trend
