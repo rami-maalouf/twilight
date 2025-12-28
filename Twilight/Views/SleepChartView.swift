@@ -308,9 +308,9 @@ struct SleepDataPopover: View {
                     let isPositive = change >= 0
                     HStack(spacing: 2) {
                         Image(systemName: isPositive ? "arrow.up.right" : "arrow.down.right")
-                            .font(.system(size: 8, weight: .bold))
+                            .font(.system(size: 10, weight: .semibold))
                         Text("\(abs(Int(change)))%")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundColor(isPositive ? .green : .red)
                 }
@@ -354,15 +354,15 @@ struct SleepDataPopover: View {
     func deviationRow(label: String, deviation: Int, color: Color) -> some View {
         HStack(spacing: 4) {
             Text(label)
-                .font(.system(size: 9))
+                .font(.system(size: 11))
                 .foregroundColor(.secondary)
 
             if deviation == 0 {
                 HStack(spacing: 2) {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 9))
+                        .font(.system(size: 10))
                     Text("On target")
-                        .font(.system(size: 9, weight: .medium))
+                        .font(.system(size: 11, weight: .medium))
                 }
                 .foregroundColor(.green)
             } else {
@@ -372,9 +372,9 @@ struct SleepDataPopover: View {
 
                 HStack(spacing: 2) {
                     Image(systemName: deviation > 0 ? "arrow.right" : "arrow.left")
-                        .font(.system(size: 8))
+                        .font(.system(size: 9))
                     Text("\(formattedTime) \(direction)")
-                        .font(.system(size: 9, weight: .medium))
+                        .font(.system(size: 11, weight: .medium))
                 }
                 .foregroundColor(absMin <= 15 ? .green : (absMin <= 30 ? .yellow : color))
             }
