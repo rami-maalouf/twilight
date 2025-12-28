@@ -50,7 +50,7 @@ struct ProfileWidgetEntryView: View {
             VStack(spacing: 8) {
                 // Top section: Profile name (left) and hourglass (right)
                 HStack {
-                    Text(entry.profileName ?? "No Profile")
+                    Text("Gn")
                         .font(.system(size: 14))
                         .fontWeight(.bold)
                         .foregroundColor(shouldUseWhiteText ? .white : .primary)
@@ -58,9 +58,9 @@ struct ProfileWidgetEntryView: View {
 
                     Spacer()
 
-                    Image(systemName: "hourglass")
+                    Image(systemName: "moon.fill")
                         .font(.body)
-                        .foregroundColor(shouldUseWhiteText ? .white : .purple)
+                        .foregroundColor(shouldUseWhiteText ? .white : .teal)
                 }
                 .padding(.top, 8)
 
