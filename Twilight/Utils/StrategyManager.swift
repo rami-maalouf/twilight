@@ -402,28 +402,7 @@ class StrategyManager: ObservableObject {
 
         // Refresh widgets when session starts
         WidgetCenter.shared.reloadTimelines(ofKind: "ProfileControlWidget")
-      case .ended(let session, let endedProfile):
-        // Check if session is too short (less than 5 minutes = 300 seconds)
-        let minimumDuration: TimeInterval = 5 * 60  // 5 minutes
-        if session.duration < minimumDuration {
-          // Delete the short session from context
-          if let context = session.modelContext {
-            context.delete(session)
-            try? context.save()
-          }
-
-          // Show info message about ignored session
-          self.errorMessage = "Sleep session was under 5 minutes and was not recorded."
-
-          // Still clean up the UI state
-          self.activeSession = nil
-          self.liveActivityManager.endSessionActivity()
-          self.stopTimer()
-          self.elapsedTime = 0
-          WidgetCenter.shared.reloadTimelines(ofKind: "ProfileControlWidget")
-          return
-        }
-
+      case .ended(let endedProfile):
         self.activeSession = nil
         self.liveActivityManager.endSessionActivity()
         self.scheduleReminder(profile: endedProfile)

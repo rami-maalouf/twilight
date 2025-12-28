@@ -64,6 +64,7 @@ struct SupportView: View {
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: 30, height: 30)
+            .renderingMode(.template)
             .foregroundColor(theme.textPrimary)
         }
         Link(destination: URL(string: INSTAGRAM_URL)!) {
