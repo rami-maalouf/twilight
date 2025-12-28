@@ -19,7 +19,7 @@ struct SleepLogsView: View {
 
     // Filtered list
     var sessions: [BlockedProfileSession] {
-        allSessions.filter { $0.blockedProfile.id == profile.id && $0.endTime != nil }
+        allSessions.filter { $0.blockedProfile.id == profile.id && $0.endTime != nil && $0.isValidSession }
     }
 
     @State private var sessionToEdit: BlockedProfileSession?

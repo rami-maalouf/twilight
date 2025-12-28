@@ -61,10 +61,10 @@ struct SupportView: View {
       HStack(alignment: .center, spacing: 20) {
         Link(destination: URL(string: LINKEDIN_URL)!) {
           Image("LinkedIn")
+            .renderingMode(.template)
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: 30, height: 30)
-            .renderingMode(.template)
             .foregroundColor(theme.textPrimary)
         }
         Link(destination: URL(string: INSTAGRAM_URL)!) {

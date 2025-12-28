@@ -7,7 +7,7 @@ class SleepInsightsViewModel: ObservableObject {
     let sleepSettings = SleepSettings.shared
 
     private var allSessions: [BlockedProfileSession] {
-        profile.sessions.filter { $0.endTime != nil }
+        profile.sessions.filter { $0.endTime != nil && $0.isValidSession }
             .sorted { $0.startTime < $1.startTime }
     }
 

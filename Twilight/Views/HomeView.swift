@@ -36,7 +36,7 @@ struct HomeView: View {
               strategyManager.errorMessage = nil
           }
       }
-      .alert("Notice", isPresented: $showErrorAlert) {
+      .alert("Pause...", isPresented: $showErrorAlert) {
           Button("OK", role: .cancel) {
               currentErrorMessage = nil
           }

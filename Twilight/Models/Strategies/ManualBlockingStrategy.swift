@@ -48,7 +48,7 @@ class ManualBlockingStrategy: BlockingStrategy {
     session.endSession()
     self.appBlocker.deactivateRestrictions()
 
-    self.onSessionCreation?(.ended(session.blockedProfile))
+    self.onSessionCreation?(.ended(session))
 
     return nil
   }

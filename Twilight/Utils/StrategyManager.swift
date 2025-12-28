@@ -402,10 +402,49 @@ class StrategyManager: ObservableObject {
 
         // Refresh widgets when session starts
         WidgetCenter.shared.reloadTimelines(ofKind: "ProfileControlWidget")
-      case .ended(let endedProfile):
+      case .ended(let endedSession):
+        let profile = endedSession.blockedProfile
+
+        // Check if session was too short (under 5 minutes)
+        // Short sessions are filtered out in queries, but we show a message
+        if endedSession.duration < BlockedProfileSession.minimumDuration {
+          // Format duration intelligently
+          let duration = endedSession.duration
+          let timeString: String
+          if duration < 60 {
+              timeString = "\(Int(duration)) second"
+          } else {
+              let mins = Int(duration / 60)
+              timeString = "\(mins) minute"
+          }
+
+          let pluralizedTime = timeString + (duration >= 60 && Int(duration / 60) == 1 || duration < 60 && Int(duration) == 1 ? "" : "s")
+
+          // Variations
+          // Variations
+          let messages = [
+              // Theme 1: Skepticism 🤨
+              "Did you really have a \(pluralizedTime) sleep? 🤨",
+              "Is \(pluralizedTime) all the sleep you got? 🤨",
+              "Wait, was that really a \(pluralizedTime) sleep? 🤨",
+
+              // Theme 2: Not even a nap 🤧
+              "Only \(pluralizedTime)? That wouldn't even be considered a nap 🤧",
+              "Even a power nap is longer than \(pluralizedTime)... 🤧",
+              "Barely \(pluralizedTime)? Not even a cat nap! 🤧",
+
+              // Classic
+              "You call \(pluralizedTime) a sleep? I call it a blink ⚡️"
+          ]
+
+          self.errorMessage = messages.randomElement()
+        } else {
+          // Normal session end - schedule reminder for next sleep
+          self.scheduleReminder(profile: profile)
+        }
+
         self.activeSession = nil
         self.liveActivityManager.endSessionActivity()
-        self.scheduleReminder(profile: endedProfile)
 
         self.stopTimer()
         self.elapsedTime = 0

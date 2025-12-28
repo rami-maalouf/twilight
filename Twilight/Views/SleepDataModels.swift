@@ -53,7 +53,7 @@ struct SleepDataUtils {
 
     // MARK: - Data Processing
     static func process(sessions: [BlockedProfileSession]) -> [DailySleepData] {
-        // Filter valid sessions
+        // Filter to completed sessions only (callers should pre-filter for isValidSession)
         let validSessions = sessions.filter { $0.endTime != nil }.sorted { $0.startTime < $1.startTime }
         guard let lastSession = validSessions.last else { return [] }
 

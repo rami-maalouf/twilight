@@ -36,6 +36,7 @@ struct SleepDashboardView: View {
         return sessions.first(where: {
             $0.blockedProfile.id == sleepSettings.sleepProfileId
                 && $0.endTime != nil
+                && $0.isValidSession
         })
     }
 
@@ -199,6 +200,7 @@ struct SleepDashboardView: View {
                                         // Filter only for sleep profile sessions if possible, or all sessions
                                         $0.blockedProfile.id
                                             == sleepSettings.sleepProfileId
+                                            && $0.isValidSession
                                     }
                                 )
                                 .padding(.horizontal)
@@ -372,9 +374,9 @@ struct SleepDashboardView: View {
             return
         }
 
-        // Filter sessions for the correct profile
+        // Filter sessions for the correct profile, excluding short sessions
         let profileSessions = sessions.filter {
-            $0.blockedProfile.id == profileId
+            $0.blockedProfile.id == profileId && $0.isValidSession
         }
 
         // Process into DailySleepData

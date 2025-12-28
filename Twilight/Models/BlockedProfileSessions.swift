@@ -36,6 +36,14 @@ class BlockedProfileSession {
     return end.timeIntervalSince(startTime)
   }
 
+  /// Minimum session duration (5 minutes) to be considered valid sleep
+  static let minimumDuration: TimeInterval = 5 * 60
+
+  /// Whether this session is a valid sleep session (at least 5 minutes)
+  var isValidSession: Bool {
+    return duration >= BlockedProfileSession.minimumDuration
+  }
+
   init(
     tag: String,
     blockedProfile: BlockedProfiles,
@@ -181,6 +189,9 @@ class BlockedProfileSession {
     )
     descriptor.fetchLimit = limit
 
-    return (try? context.fetch(descriptor)) ?? []
+    let sessions = (try? context.fetch(descriptor)) ?? []
+
+    // Filter out sessions shorter than minimum duration (5 minutes)
+    return sessions.filter { $0.isValidSession }
   }
 }

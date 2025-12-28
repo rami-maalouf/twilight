@@ -81,7 +81,7 @@ class QRCodeBlockingStrategy: BlockingStrategy {
         session.endSession()
         self.appBlocker.deactivateRestrictions()
 
-        self.onSessionCreation?(.ended(session.blockedProfile))
+        self.onSessionCreation?(.ended(session))
       case .failure(let error):
         self.onErrorMessage?(error.localizedDescription)
       }
