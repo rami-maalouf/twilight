@@ -268,8 +268,8 @@ class SleepInsightsViewModel: ObservableObject {
         let variance = values.map { pow($0 - mean, 2.0) }.reduce(0, +) / Double(values.count)
         let stdDev = sqrt(variance) // in hours
 
-        // Deduct 20 points per hour of deviation
-        let deduction = Int(stdDev * 20)
+        // Deduct 40 points per hour of deviation
+        let deduction = Int(stdDev * 40)
         return max(0, 100 - deduction)
     }
 
@@ -299,8 +299,8 @@ class SleepInsightsViewModel: ObservableObject {
         guard count > 0 else { return nil }
         let avgDeviation = totalDeviation / Double(count)
 
-        // Deduct 10 points per hour of average deviation
-        let deduction = Int(avgDeviation * 10)
+        // Deduct 30 points per hour of average deviation
+        let deduction = Int(avgDeviation * 30)
         return max(0, 100 - deduction)
     }
 

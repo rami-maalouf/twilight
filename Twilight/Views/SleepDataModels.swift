@@ -188,8 +188,8 @@ struct SleepDataUtils {
         let variance = values.map { pow($0 - mean, 2.0) }.reduce(0, +) / Double(values.count)
         let stdDev = sqrt(variance) // in hours directly
 
-        // -30 points per hour of deviation for stricter consistency scoring
-        let deduction = Int(stdDev * 30)
+        // -40 points per hour of deviation for stricter consistency scoring
+        let deduction = Int(stdDev * 40)
         return max(0, 100 - deduction)
     }
 
@@ -213,8 +213,8 @@ struct SleepDataUtils {
 
         let avgDeviation = totalDeviation / Double(activeData.count * 2) // Avg per event (sleep or wake)
 
-        // Deduction: 1 hour off = 20 points for stricter accuracy scoring
-        let deduction = Int(avgDeviation * 20)
+        // Deduction: 1 hour off = 30 points for stricter accuracy scoring
+        let deduction = Int(avgDeviation * 30)
         return max(0, 100 - deduction)
     }
 
