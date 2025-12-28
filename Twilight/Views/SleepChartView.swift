@@ -130,10 +130,20 @@ struct SleepChartView: View {
             .chartOverlay { proxy in
                 GeometryReader { geo in
                     if let selected = selectedDay,
-                       let selectedData = chartData.first(where: { $0.dayLabel == selected }) {
+                       let selectedData = chartData.first(where: { $0.dayLabel == selected }),
+                       let selectedIndex = chartData.firstIndex(where: { $0.dayLabel == selected }) {
+                        // Get previous day data if available
+                        let previousData = selectedIndex > 0 ? chartData[selectedIndex - 1] : nil
+
                         // Center the popover in the chart
-                        SleepDataPopover(data: selectedData, themeColor: themeManager.themeColor)
-                            .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                        SleepDataPopover(
+                            data: selectedData,
+                            previousData: previousData,
+                            optimalSleepTime: optimalSleepTime,
+                            optimalWakeTime: optimalWakeTime,
+                            themeColor: themeManager.themeColor
+                        )
+                        .position(x: geo.size.width / 2, y: geo.size.height / 2)
                     }
                 }
             }
@@ -248,18 +258,43 @@ struct SleepChartView: View {
 // MARK: - Sleep Data Popover
 struct SleepDataPopover: View {
     let data: DailySleepData
+    let previousData: DailySleepData?
+    let optimalSleepTime: Date?
+    let optimalWakeTime: Date?
     let themeColor: Color
 
+    // Calculate deviation from optimal times in minutes
+    var sleepDeviation: Int? {
+        guard let optSleep = SleepDataUtils.calculateTimeOffset(for: optimalSleepTime) else { return nil }
+        let diffHours = data.startOffset - optSleep
+        return Int(diffHours * 60) // Convert to minutes
+    }
+
+    var wakeDeviation: Int? {
+        guard let optWake = SleepDataUtils.calculateTimeOffset(for: optimalWakeTime) else { return nil }
+        let diffHours = data.endOffset - optWake
+        return Int(diffHours * 60) // Convert to minutes
+    }
+
+    // Calculate duration change from previous day
+    var durationChange: Double? {
+        guard let prev = previousData, prev.duration > 0, data.duration > 0 else { return nil }
+        return ((data.duration - prev.duration) / prev.duration) * 100
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             // Date Header
             Text(data.date, format: .dateTime.weekday().month().day())
                 .font(.caption2)
                 .fontWeight(.semibold)
                 .foregroundColor(.primary)
 
-            // Duration - main focus
-            HStack(spacing: 4) {
+            Divider()
+                .background(Color.white.opacity(0.2))
+
+            // Duration with comparison
+            HStack(spacing: 6) {
                 Image(systemName: "moon.zzz.fill")
                     .font(.caption2)
                     .foregroundColor(themeColor)
@@ -267,37 +302,82 @@ struct SleepDataPopover: View {
                     .font(.caption)
                     .fontWeight(.bold)
                     .foregroundColor(.primary)
+
+                // Day-over-day change
+                if let change = durationChange {
+                    let isPositive = change >= 0
+                    HStack(spacing: 2) {
+                        Image(systemName: isPositive ? "arrow.up.right" : "arrow.down.right")
+                            .font(.system(size: 8, weight: .bold))
+                        Text("\(abs(Int(change)))%")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .foregroundColor(isPositive ? .green : .red)
+                }
             }
 
-            // Times in a single line
-            HStack(spacing: 8) {
-                HStack(spacing: 2) {
-                    Text("🛏")
-                        .font(.caption2)
-                    Text(SleepDataUtils.formatTimeLabel(offset: data.startOffset))
-                        .font(.caption2)
-                        .foregroundColor(.indigo)
+            // Deviation from ideal times
+            VStack(alignment: .leading, spacing: 4) {
+                // Bedtime deviation
+                if let sleepDev = sleepDeviation {
+                    deviationRow(
+                        label: "Bedtime",
+                        deviation: sleepDev,
+                        color: .indigo
+                    )
                 }
 
-                HStack(spacing: 2) {
-                    Text("☀️")
-                        .font(.caption2)
-                    Text(SleepDataUtils.formatTimeLabel(offset: data.endOffset))
-                        .font(.caption2)
-                        .foregroundColor(.orange)
+                // Wake deviation
+                if let wakeDev = wakeDeviation {
+                    deviationRow(
+                        label: "Wake",
+                        deviation: wakeDev,
+                        color: .orange
+                    )
                 }
             }
         }
-        .padding(8)
+        .padding(10)
         .background(
-            RoundedRectangle(cornerRadius: 10)
+            RoundedRectangle(cornerRadius: 12)
                 .fill(.ultraThinMaterial)
-                .shadow(color: .black.opacity(0.2), radius: 6, x: 0, y: 2)
+                .shadow(color: .black.opacity(0.2), radius: 8, x: 0, y: 3)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10)
+            RoundedRectangle(cornerRadius: 12)
                 .stroke(Color.white.opacity(0.3), lineWidth: 1)
         )
         .fixedSize()
+    }
+
+    @ViewBuilder
+    func deviationRow(label: String, deviation: Int, color: Color) -> some View {
+        HStack(spacing: 4) {
+            Text(label)
+                .font(.system(size: 9))
+                .foregroundColor(.secondary)
+
+            if deviation == 0 {
+                HStack(spacing: 2) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 9))
+                    Text("On target")
+                        .font(.system(size: 9, weight: .medium))
+                }
+                .foregroundColor(.green)
+            } else {
+                let absMin = abs(deviation)
+                let direction = deviation > 0 ? "late" : "early"
+                let formattedTime = absMin >= 60 ? "\(absMin / 60)h \(absMin % 60)m" : "\(absMin)m"
+
+                HStack(spacing: 2) {
+                    Image(systemName: deviation > 0 ? "arrow.right" : "arrow.left")
+                        .font(.system(size: 8))
+                    Text("\(formattedTime) \(direction)")
+                        .font(.system(size: 9, weight: .medium))
+                }
+                .foregroundColor(absMin <= 15 ? .green : (absMin <= 30 ? .yellow : color))
+            }
+        }
     }
 }

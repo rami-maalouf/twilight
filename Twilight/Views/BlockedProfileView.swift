@@ -63,7 +63,7 @@ struct BlockedProfileView: View {
     var profile: BlockedProfiles?
 
     @State private var name: String = ""
-    @State private var enableLiveActivity: Bool = false
+    @State private var enableLiveActivity: Bool = true
     @State private var enableReminder: Bool = false
     @State private var enableBreaks: Bool = false
     @State private var breakTimeInMinutes: Int = 15
@@ -128,7 +128,7 @@ struct BlockedProfileView: View {
             initialValue: profile?.selectedActivity ?? FamilyActivitySelection()
         )
         _enableLiveActivity = State(
-            initialValue: profile?.enableLiveActivity ?? false
+            initialValue: profile?.enableLiveActivity ?? true
         )
         _enableBreaks = State(
             initialValue: profile?.enableBreaks ?? false
