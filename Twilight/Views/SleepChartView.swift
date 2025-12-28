@@ -8,89 +8,136 @@ struct SleepChartView: View {
     let optimalWakeTime: Date?
 
     var body: some View {
-        let (minY, maxY) = SleepDataUtils.calculateYAxisDomain(
-            data: chartData,
-            optimalSleepTime: optimalSleepTime,
-            optimalWakeTime: optimalWakeTime
-        )
+        if chartData.isEmpty {
+            // Empty State
+            VStack(spacing: 16) {
+                Image(systemName: "chart.bar.fill")
+                    .font(.system(size: 50))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [themeManager.themeColor.opacity(0.6), themeManager.themeColor],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
 
-        Chart {
-            // 1. Duration Line (Background)
-            DurationChartContent(minY: minY, maxY: maxY)
+                VStack(spacing: 6) {
+                    Text("Your sleep story starts tonight")
+                        .font(.headline)
+                        .foregroundColor(.primary)
 
-            // 2. Sleep Bars & Optimal Lines (Foreground)
-            SleepBarsContent(minY: minY, maxY: maxY)
-        }
-        // Invert Y-Axis so 18:00 is at Top
-        // Domain: [-Max ... -Min] (Padded)
-        .chartYScale(domain: -maxY...(-minY))
-        .chartYAxis {
-            // Right Axis: Time (Existing)
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 5)) { value in
-                AxisGridLine()
-                if let val = value.as(Double.self) {
-                    let label = SleepDataUtils.formatTimeLabel(offset: -val)
-                    AxisValueLabel(label)
-                        .font(.system(size: 12))
+                    Text("Log your first night to see your patterns here")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
                 }
             }
+            .frame(height: 300)
+            .frame(maxWidth: .infinity)
+            .padding()
+            .background(.thinMaterial)
+            .cornerRadius(20)
+            .overlay(
+                RoundedRectangle(cornerRadius: 20)
+                    .stroke(
+                        LinearGradient(
+                            colors: [
+                                .white.opacity(0.4),
+                                .white.opacity(0.1)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
+            )
+            .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: 5)
+            .padding(.horizontal)
+        } else {
+            let (minY, maxY) = SleepDataUtils.calculateYAxisDomain(
+                data: chartData,
+                optimalSleepTime: optimalSleepTime,
+                optimalWakeTime: optimalWakeTime
+            )
 
-            // Left Axis: Duration (0-12h)
-            // We need to map 0, 4, 8, 12 hours to Chart Y values.
-            // 0h -> -maxY (Bottom)
-            // 12h -> -minY (Top)
-            let top = -minY
-            let bottom = -maxY
-            let range = top - bottom
-            let durationSteps = [0.0, 4.0, 8.0, 12.0]
-            let mappedValues = durationSteps.map { bottom + ($0 / 12.0) * range }
+            Chart {
+                // 1. Duration Line (Background)
+                DurationChartContent(minY: minY, maxY: maxY)
 
-            AxisMarks(position: .leading, values: mappedValues) { value in
-                if let val = value.as(Double.self),
-                   let index = mappedValues.firstIndex(of: val) {
-                    let originalHour = durationSteps[index]
-                    AxisValueLabel("\(Int(originalHour))h")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.gray)
+                // 2. Sleep Bars & Optimal Lines (Foreground)
+                SleepBarsContent(minY: minY, maxY: maxY)
+            }
+            // Invert Y-Axis so 18:00 is at Top
+            // Domain: [-Max ... -Min] (Padded)
+            .chartYScale(domain: -maxY...(-minY))
+            .chartYAxis {
+                // Right Axis: Time (Existing)
+                AxisMarks(position: .trailing, values: .automatic(desiredCount: 5)) { value in
+                    AxisGridLine()
+                    if let val = value.as(Double.self) {
+                        let label = SleepDataUtils.formatTimeLabel(offset: -val)
+                        AxisValueLabel(label)
+                            .font(.system(size: 12))
+                    }
+                }
+
+                // Left Axis: Duration (0-12h)
+                // We need to map 0, 4, 8, 12 hours to Chart Y values.
+                // 0h -> -maxY (Bottom)
+                // 12h -> -minY (Top)
+                let top = -minY
+                let bottom = -maxY
+                let range = top - bottom
+                let durationSteps = [0.0, 4.0, 8.0, 12.0]
+                let mappedValues = durationSteps.map { bottom + ($0 / 12.0) * range }
+
+                AxisMarks(position: .leading, values: mappedValues) { value in
+                    if let val = value.as(Double.self),
+                       let index = mappedValues.firstIndex(of: val) {
+                        let originalHour = durationSteps[index]
+                        AxisValueLabel("\(Int(originalHour))h")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(.gray)
+                    }
                 }
             }
-        }
-        .chartXAxis {
-            AxisMarks { value in
-                if let day = value.as(String.self),
-                   let data = chartData.first(where: { $0.dayLabel == day }) {
-                    AxisValueLabel {
-                        VStack(spacing: 2) {
-                            Text(day)
-                                .font(.system(size: 12, weight: .bold))
-                            Text(SleepDataUtils.formatDurationShort(data.duration))
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
+            .chartXAxis {
+                AxisMarks { value in
+                    if let day = value.as(String.self),
+                       let data = chartData.first(where: { $0.dayLabel == day }) {
+                        AxisValueLabel {
+                            VStack(spacing: 2) {
+                                Text(day)
+                                    .font(.system(size: 12, weight: .bold))
+                                Text(SleepDataUtils.formatDurationShort(data.duration))
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
                         }
                     }
                 }
             }
+            .frame(height: 300)
+            .padding()
+            .background(.thinMaterial)
+            .cornerRadius(20)
+            .overlay(
+                RoundedRectangle(cornerRadius: 20)
+                    .stroke(
+                        LinearGradient(
+                            colors: [
+                                .white.opacity(0.4),
+                                .white.opacity(0.1)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
+            )
+            .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: 5)
+            .padding(.horizontal)
         }
-        .frame(height: 300)
-        .padding()
-        .background(.thinMaterial)
-        .cornerRadius(20)
-        .overlay(
-            RoundedRectangle(cornerRadius: 20)
-                .stroke(
-                    LinearGradient(
-                        colors: [
-                            .white.opacity(0.4),
-                            .white.opacity(0.1)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1
-                )
-        )
-        .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: 5)
-        .padding(.horizontal)
     }
 
     // MARK: - Sub-Components

@@ -41,7 +41,8 @@ struct SleepDashboardView: View {
 
     var isSleeping: Bool {
         guard let active = strategyManager.activeSession?.blockedProfile.id,
-              let current = sleepProfile?.id else { return false }
+            let current = sleepProfile?.id
+        else { return false }
         return active == current
     }
 
@@ -65,13 +66,18 @@ struct SleepDashboardView: View {
                         // Header
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(currentGreeting.isEmpty ? (isSleeping ? "Good Night 🌙" : "Good Morning ☀️") : currentGreeting)
-                                    .font(.largeTitle)
-                                    .bold()
-                                    .foregroundColor(theme.textPrimary)
-                                    .onTapGesture {
-                                        shuffleGreeting()
-                                    }
+                                Text(
+                                    currentGreeting.isEmpty
+                                        ? (isSleeping
+                                            ? "Good Night 🌙" : "Good Morning ☀️")
+                                        : currentGreeting
+                                )
+                                .font(.largeTitle)
+                                .bold()
+                                .foregroundColor(theme.textPrimary)
+                                .onTapGesture {
+                                    shuffleGreeting()
+                                }
                                 Text(Date(), style: .date)
                                     .font(.subheadline)
                                     .foregroundColor(theme.textSecondary)
@@ -114,33 +120,58 @@ struct SleepDashboardView: View {
                             // Statistics Section (Average, Sleep Cons., Wake Cons., Accuracy)
                             HStack(spacing: 8) {
                                 // 1. Average Sleep
-                                let avgString = SleepDataUtils.formatAvgDuration(
-                                    SleepDataUtils.calculateAverageDuration(for: chartData)
-                                )
+                                let avgString =
+                                    SleepDataUtils.formatAvgDuration(
+                                        SleepDataUtils.calculateAverageDuration(
+                                            for: chartData
+                                        )
+                                    )
                                 StatView(
                                     title: "AVG. SLEEP",
-                                    value: "\(avgString.hours)h \(avgString.minutes)m",
-                                    theme: theme)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    value:
+                                        "\(avgString.hours)h \(avgString.minutes)m",
+                                    theme: theme
+                                )
+                                .frame(maxWidth: .infinity, alignment: .leading)
 
                                 // 2. Sleep Consistency
-                                let sleepCons = SleepDataUtils.calculateSleepConsistency(data: chartData)
-                                StatView(title: "SLEEP CONS.", value: "\(sleepCons)%", theme: theme)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                let sleepCons =
+                                    SleepDataUtils.calculateSleepConsistency(
+                                        data: chartData
+                                    )
+                                StatView(
+                                    title: "SLEEP CONS.",
+                                    value: "\(sleepCons)%",
+                                    theme: theme
+                                )
+                                .frame(maxWidth: .infinity, alignment: .leading)
 
                                 // 3. Wake Consistency
-                                let wakeCons = SleepDataUtils.calculateWakeConsistency(data: chartData)
-                                StatView(title: "WAKE CONS.", value: "\(wakeCons)%", theme: theme)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                let wakeCons =
+                                    SleepDataUtils.calculateWakeConsistency(
+                                        data: chartData
+                                    )
+                                StatView(
+                                    title: "WAKE CONS.",
+                                    value: "\(wakeCons)%",
+                                    theme: theme
+                                )
+                                .frame(maxWidth: .infinity, alignment: .leading)
 
                                 // 4. Accuracy
                                 let accuracy = SleepDataUtils.calculateAccuracy(
                                     data: chartData,
-                                    optimalSleepTime: sleepSettings.optimalSleepTime,
-                                    optimalWakeTime: sleepSettings.optimalWakeTime
+                                    optimalSleepTime: sleepSettings
+                                        .optimalSleepTime,
+                                    optimalWakeTime: sleepSettings
+                                        .optimalWakeTime
                                 )
-                                StatView(title: "ACCURACY", value: "\(accuracy)%", theme: theme)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                StatView(
+                                    title: "ACCURACY",
+                                    value: "\(accuracy)%",
+                                    theme: theme
+                                )
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .padding(.horizontal)
 
@@ -148,8 +179,10 @@ struct SleepDashboardView: View {
                                 // Separated Chart Component
                                 SleepChartView(
                                     chartData: chartData,
-                                    optimalSleepTime: sleepSettings.optimalSleepTime,
-                                    optimalWakeTime: sleepSettings.optimalWakeTime
+                                    optimalSleepTime: sleepSettings
+                                        .optimalSleepTime,
+                                    optimalWakeTime: sleepSettings
+                                        .optimalWakeTime
                                 )
                                 .onAppear {
                                     updateChartData()
@@ -175,10 +208,10 @@ struct SleepDashboardView: View {
                         // Status Card (Sleep/Wake Actions)
                         VStack(spacing: 20) {
                             if isSleeping {
-                                Text("You are currently sleeping")
+                                Text("😴 mode activated")
                                     .font(.headline)
                                     .foregroundColor(theme.textPrimary)
-                                Text("Enjoy your rest!")
+                                Text("Dream Big!")
                                     .font(.subheadline)
                                     .foregroundColor(theme.textSecondary)
 
@@ -197,7 +230,7 @@ struct SleepDashboardView: View {
                                         .bold()
                                         .frame(maxWidth: .infinity)
                                         .padding()
-                                        .background(theme.warning) // Use warning color for Waking Up
+                                        .background(theme.warning)  // Use warning color for Waking Up
                                         .foregroundColor(Color.white)
                                         .cornerRadius(15)
                                 }
@@ -208,21 +241,51 @@ struct SleepDashboardView: View {
                             } else {
                                 HStack {
                                     VStack(alignment: .leading) {
-                                        Text("Last Night's Sleep")
-                                            .font(.headline)
-                                            .foregroundColor(theme.textPrimary)
                                         if let session = lastSleepSession {
+                                            Text("Last Night's Sleep")
+                                                .font(.headline)
+                                                .foregroundColor(
+                                                    theme.textPrimary
+                                                )
                                             Text(
                                                 "\(SleepDataUtils.formatDuration(session.duration))"
                                             )
-                                            .font(.system(size: 34, weight: .bold))
+                                            .font(
+                                                .system(size: 34, weight: .bold)
+                                            )
                                             .foregroundColor(theme.textPrimary)
                                         } else {
-                                            Text("-- h -- m")
-                                                .font(
-                                                    .system(size: 34, weight: .bold)
+                                            VStack(
+                                                alignment: .leading,
+                                                spacing: 4
+                                            ) {
+                                                HStack(spacing: 6) {
+                                                    Image(
+                                                        systemName:
+                                                            "moon.stars.fill"
+                                                    )
+                                                    .foregroundColor(
+                                                        theme.actionPrimary
+                                                    )
+                                                    Text("Start tonight!")
+                                                        .font(
+                                                            .system(
+                                                                size: 24,
+                                                                weight: .bold
+                                                            )
+                                                        )
+                                                        .foregroundColor(
+                                                            theme.textPrimary
+                                                        )
+                                                }
+                                                Text(
+                                                    "Track your first night to see insights"
                                                 )
-                                                .foregroundColor(theme.textPrimary)
+                                                .font(.caption)
+                                                .foregroundColor(
+                                                    theme.textSecondary
+                                                )
+                                            }
                                         }
                                     }
                                     Spacer()
@@ -248,9 +311,11 @@ struct SleepDashboardView: View {
                                         .cornerRadius(15)
                                 }
 
-                                Text("Tap to start or scan your NFC tag to automatically start")
-                                    .font(.caption)
-                                    .foregroundColor(theme.textSecondary)
+                                Text(
+                                    "Tap to start or scan your NFC tag to automatically start"
+                                )
+                                .font(.caption)
+                                .foregroundColor(theme.textSecondary)
                             }
                         }
                         .padding()
@@ -262,7 +327,7 @@ struct SleepDashboardView: View {
                                     LinearGradient(
                                         colors: [
                                             .white.opacity(0.4),
-                                            .white.opacity(0.1)
+                                            .white.opacity(0.1),
                                         ],
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
@@ -270,14 +335,19 @@ struct SleepDashboardView: View {
                                     lineWidth: 1
                                 )
                         )
-                        .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: 5)
+                        .shadow(
+                            color: .black.opacity(0.1),
+                            radius: 10,
+                            x: 0,
+                            y: 5
+                        )
                         .padding(.horizontal)
 
                         Spacer()
                     }
                     .padding(.top)
                 }
-            } // End ZStack
+            }  // End ZStack
             .sheet(isPresented: $showingSettings) {
                 if let profile = sleepProfile {
                     BlockedProfileView(profile: profile)
@@ -303,7 +373,9 @@ struct SleepDashboardView: View {
         }
 
         // Filter sessions for the correct profile
-        let profileSessions = sessions.filter { $0.blockedProfile.id == profileId }
+        let profileSessions = sessions.filter {
+            $0.blockedProfile.id == profileId
+        }
 
         // Process into DailySleepData
         chartData = SleepDataUtils.process(sessions: profileSessions)
@@ -335,16 +407,16 @@ struct StatView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: 10, weight: .bold)) // Smaller title
+                .font(.system(size: 10, weight: .bold))  // Smaller title
                 .foregroundColor(theme.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
 
             Text(value)
-                .font(.system(size: 20, weight: .semibold)) // Slightly smaller value
+                .font(.system(size: 20, weight: .semibold))  // Slightly smaller value
                 .foregroundColor(theme.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.5) // Allow shrinking
+                .minimumScaleFactor(0.5)  // Allow shrinking
         }
     }
 }

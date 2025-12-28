@@ -293,6 +293,24 @@ struct BlockedSessionsHabitTracker: View {
             }
             .frame(maxWidth: .infinity)
 
+            // Empty state message when no sessions
+            if sessions.isEmpty {
+              VStack(spacing: 8) {
+                HStack(spacing: 6) {
+                  Image(systemName: "flame.fill")
+                    .foregroundColor(themeManager.themeColor)
+                  Text("Build your sleep streak")
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                }
+                Text("Each night you track will light up here like git commits ;)")
+                  .font(.caption)
+                  .foregroundColor(.secondary)
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.top, 8)
+            }
+
             if showingSessionDetails, let date = selectedDate {
               sessionDetailsView(for: date)
             }

@@ -18,79 +18,90 @@ struct NFCSetupStepView: View {
             StarfieldView(starCount: 35, showShootingStars: true)
                 .ignoresSafeArea()
 
-            VStack(spacing: 25) {
-                Text("One-tap tracking")
-                    .font(.title)
-                    .bold()
-                    .foregroundColor(theme.textPrimary)
+            VStack(spacing: 0) {
+                // Hero Image
+                Image("NFCBedstand")
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(height: 280)
+                    .clipped()
+                    .cornerRadius(24)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 24)
+                            .stroke(Color.white.opacity(0.1), lineWidth: 1)
+                    )
+                    .shadow(color: .black.opacity(0.3), radius: 20, x: 0, y: 10)
+                    .padding(.horizontal)
+                    .padding(.top, 10)
 
-                Text("Optional")
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundColor(theme.textSecondary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 4)
-                    .background(theme.cardBackground)
-                    .cornerRadius(8)
+                Spacer().frame(height: 24)
 
-                Text(
-                    "Place an NFC tag on your nightstand. Just tap your phone when you sleep and wake—no need to open the app."
-                )
-                .font(.body)
-                .multilineTextAlignment(.center)
-                .foregroundColor(theme.textSecondary)
-                .padding(.horizontal)
+                // Content
+                VStack(spacing: 12) {
+                    HStack(spacing: 8) {
+                        Text("One-tap tracking")
+                            .font(.title2)
+                            .bold()
+                            .foregroundColor(theme.textPrimary)
 
-                VStack(spacing: 15) {
-                    // Single Tag Button
-                    Button(action: onWrite) {
-                        HStack {
-                            Image(systemName: "wave.3.right")
-                            Text(
-                                scannedTag != nil
-                                    ? "NFC Tag Written!" : "Write NFC Tag"
-                            )
-                            if scannedTag != nil {
-                                Spacer()
-                                Image(systemName: "checkmark")
-                            }
-                        }
-                        .padding()
-                        .frame(maxWidth: .infinity)
-                        .background(
-                            scannedTag != nil
-                                ? theme.success : theme.actionPrimary
-                        )
-                        .foregroundColor(.white)
-                        .cornerRadius(30)
+                        Text("Optional")
+                            .font(.caption2)
+                            .fontWeight(.semibold)
+                            .foregroundColor(theme.textSecondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(theme.cardBackground)
+                            .cornerRadius(6)
                     }
+
+                    Text(
+                        "Place an NFC tag on your nightstand. Tap your phone when you sleep and wake to automatically track your sleep (more automations coming soon)."
+                    )
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .foregroundColor(theme.textSecondary)
+                    .padding(.horizontal, 24)
                 }
-                .padding(.horizontal)
 
                 Spacer()
 
-                if scannedTag != nil {
-                    Button(action: onFinish) {
-                        Text("Finish Setup")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(theme.success)
-                            .foregroundColor(.white)
-                            .cornerRadius(15)
+                // Actions at bottom
+                VStack(spacing: 16) {
+                    Button(action: onWrite) {
+                        HStack {
+                            Image(systemName: scannedTag != nil ? "checkmark.circle.fill" : "wave.3.right")
+                                .font(.title3)
+                            Text(scannedTag != nil ? "NFC Tag Written!" : "Write NFC Tag")
+                                .font(.headline)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(scannedTag != nil ? theme.success : theme.actionPrimary)
+                        .foregroundColor(scannedTag != nil ? .black : .white)
+                        .cornerRadius(30)
                     }
-                    .padding(.horizontal)
-                    .padding(.bottom, 30)
-                } else {
-                    Button(action: onSkip) {
-                        Text("I'll use the app instead")
-                            .font(.headline)
-                            .foregroundColor(theme.textSecondary)
+
+                    if scannedTag != nil {
+                        Button(action: onFinish) {
+                            Text("Continue")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(theme.actionPrimary)
+                                .foregroundColor(.white)
+                                .cornerRadius(30)
+                        }
+                    } else {
+                        Button(action: onSkip) {
+                            Text("I'll use the app instead")
+                                .font(.subheadline)
+                                .foregroundColor(theme.textSecondary)
+                        }
                     }
-                    .padding(.bottom, 30)
                 }
+                .padding(.horizontal)
+                .padding(.bottom, 30)
             }
-            .padding(.top, 20)
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(theme.backgroundGradient, for: .navigationBar)

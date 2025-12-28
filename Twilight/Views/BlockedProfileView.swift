@@ -194,7 +194,6 @@ struct BlockedProfileView: View {
             _selectedStrategy = State(initialValue: NFCBlockingStrategy())
         }
 
-
     }
 
     var body: some View {
@@ -209,7 +208,9 @@ struct BlockedProfileView: View {
                                 HStack {
                                     Image(systemName: "heart.fill")
                                         .foregroundColor(.red)
-                                    Text("Support an indie dev building free apps")
+                                    Text(
+                                        "Support me in building free apps"
+                                    )
                                     Spacer()
                                     Image(systemName: "chevron.right")
                                         .foregroundColor(.secondary)
@@ -316,59 +317,58 @@ struct BlockedProfileView: View {
                         // )
                     }
 
-                        // App blocking UI removed
-                        // if useSleepSchedule {
-                        //     Section((enableAllowMode ? "Allowed" : "Blocked") + " Apps") {
-                        //         BlockedProfileAppSelector(
-                        //             selection: selectedActivity,
-                        //             buttonAction: { showingActivityPicker = true },
-                        //             allowMode: enableAllowMode,
-                        //             disabled: isBlocking
-                        //         )
+                    // App blocking UI removed
+                    // if useSleepSchedule {
+                    //     Section((enableAllowMode ? "Allowed" : "Blocked") + " Apps") {
+                    //         BlockedProfileAppSelector(
+                    //             selection: selectedActivity,
+                    //             buttonAction: { showingActivityPicker = true },
+                    //             allowMode: enableAllowMode,
+                    //             disabled: isBlocking
+                    //         )
 
-                        //         CustomToggle(
-                        //             title: "Apps Allow Mode",
-                        //             description:
-                        //                 "Pick apps to allow and block everything else. This will erase any other selection you've made.",
-                        //             isOn: $enableAllowMode,
-                        //             isDisabled: isBlocking
-                        //         )
+                    //         CustomToggle(
+                    //             title: "Apps Allow Mode",
+                    //             description:
+                    //                 "Pick apps to allow and block everything else. This will erase any other selection you've made.",
+                    //             isOn: $enableAllowMode,
+                    //             isDisabled: isBlocking
+                    //         )
 
-                        //         CustomToggle(
-                        //             title: "Block Safari",
-                        //             description:
-                        //                 "Block Safari websites that are selected in the app selector above. When disabled, Safari will remain unrestricted regardless of the websites you pick.",
-                        //             isOn: $enableSafariBlocking,
-                        //             isDisabled: isBlocking
-                        //         )
-                        //     }
+                    //         CustomToggle(
+                    //             title: "Block Safari",
+                    //             description:
+                    //                 "Block Safari websites that are selected in the app selector above. When disabled, Safari will remain unrestricted regardless of the websites you pick.",
+                    //             isOn: $enableSafariBlocking,
+                    //             isDisabled: isBlocking
+                    //         )
+                    //     }
 
-                        //     Section(
-                        //         (enableAllowModeDomain ? "Allowed" : "Blocked") + " Domains"
-                        //     ) {
-                        //         BlockedProfileDomainSelector(
-                        //             domains: domains,
-                        //             buttonAction: { showingDomainPicker = true },
-                        //             allowMode: enableAllowModeDomain,
-                        //             disabled: isBlocking
-                        //         )
+                    //     Section(
+                    //         (enableAllowModeDomain ? "Allowed" : "Blocked") + " Domains"
+                    //     ) {
+                    //         BlockedProfileDomainSelector(
+                    //             domains: domains,
+                    //             buttonAction: { showingDomainPicker = true },
+                    //             allowMode: enableAllowModeDomain,
+                    //             disabled: isBlocking
+                    //         )
 
-                        //         CustomToggle(
-                        //             title: "Domain Allow Mode",
-                        //             description:
-                        //                 "Pick domains to allow and block everything else. This will erase any other selection you've made.",
-                        //             isOn: $enableAllowModeDomain,
-                        //             isDisabled: isBlocking
-                        //         )
-                        //     }
-                        // }
+                    //         CustomToggle(
+                    //             title: "Domain Allow Mode",
+                    //             description:
+                    //                 "Pick domains to allow and block everything else. This will erase any other selection you've made.",
+                    //             isOn: $enableAllowModeDomain,
+                    //             isDisabled: isBlocking
+                    //         )
+                    //     }
+                    // }
 
-                        //    BlockingStrategyList(
-                        //      strategies: StrategyManager.availableStrategies,
-                        //      selectedStrategy: $selectedStrategy,
-                        //      disabled: isBlocking
-                        //    )
-
+                    //    BlockingStrategyList(
+                    //      strategies: StrategyManager.availableStrategies,
+                    //      selectedStrategy: $selectedStrategy,
+                    //      disabled: isBlocking
+                    //    )
 
                     //        Section("Breaks") {
                     //          CustomToggle(
@@ -408,7 +408,6 @@ struct BlockedProfileView: View {
                     //     )
                     // }
 
-
                     // NFC/QR section removed with blocking features
                     if isEditing {
                         NFCandQRShortcutsSection(
@@ -420,7 +419,6 @@ struct BlockedProfileView: View {
                             }
                         )
                     }
-
 
                     Section("App Appearance") {
                         Picker(
@@ -440,7 +438,8 @@ struct BlockedProfileView: View {
                             "Theme Color",
                             selection: $themeManager.colorPalette
                         ) {
-                            ForEach(ThemeManager.ColorPalette.allCases) { palette in
+                            ForEach(ThemeManager.ColorPalette.allCases) {
+                                palette in
                                 Text(palette.displayName).tag(palette)
                             }
                         }
@@ -458,8 +457,11 @@ struct BlockedProfileView: View {
                             isOn: $sleepSettings.windDownReminderEnabled,
                             isDisabled: isBlocking
                         )
-                        .onChange(of: sleepSettings.windDownReminderEnabled) { _, _ in
-                            WindDownNotificationManager.shared.updateNotification()
+                        .onChange(of: sleepSettings.windDownReminderEnabled) {
+                            _,
+                            _ in
+                            WindDownNotificationManager.shared
+                                .updateNotification()
                         }
 
                         Button {
@@ -550,7 +552,70 @@ struct BlockedProfileView: View {
                             }
                         }
                     }
+                    Section {
+                        Link(
+                            destination: URL(
+                                string: "https://discord.gg/9tj7J5MESv"
+                            )!
+                        ) {
+                            HStack {
+                                Image("Discord")
+                                    .renderingMode(.template)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fit)
+                                    .frame(width: 24, height: 24)
+                                    .foregroundColor(theme.textPrimary)
+                                Text("Join our Discord")
+                                Spacer()
+                                Image(systemName: "arrow.up.right")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .foregroundColor(theme.textPrimary)
 
+                        Link(destination: URL(string: INSTAGRAM_URL)!) {
+                            HStack {
+                                Image("Instagram")
+                                    .renderingMode(.template)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fit)
+                                    .frame(width: 24, height: 24)
+                                    .foregroundColor(theme.textPrimary)
+                                Text("Follow on Instagram")
+                                Spacer()
+                                Image(systemName: "arrow.up.right")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .foregroundColor(theme.textPrimary)
+
+                        Link(
+                            destination: URL(
+                                "https://www.linkedin.com/company/orbitlabsdotstudio"
+                            )!
+                        ) {
+                            HStack {
+                                Image("LinkedIn")
+                                    .renderingMode(.template)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fit)
+                                    .frame(width: 24, height: 24)
+                                    .foregroundColor(theme.textPrimary)
+                                Text("Connect on LinkedIn")
+                                Spacer()
+                                Image(systemName: "arrow.up.right")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .foregroundColor(theme.textPrimary)
+                    } header: {
+                        Text("Community")
+                    } footer: {
+                        Text("Would love to hear your feedback & suggestions!")
+                    }
                     Section("Development") {
                         Button("Restart Onboarding") {
                             SleepSettings.shared.isOnboarded = false
@@ -568,6 +633,7 @@ struct BlockedProfileView: View {
                         }
                         .foregroundColor(.red)
                     }
+
                 }
                 .listRowBackground(Rectangle().fill(.thinMaterial))
             }
@@ -675,7 +741,7 @@ struct BlockedProfileView: View {
             }
             .sheet(isPresented: $showingInsights) {
                 if let validProfile = profile {
-                    ProfileInsightsView(profile: validProfile)
+                    SleepInsightsView(profile: validProfile)
                 }
             }
             .sheet(isPresented: $showingSleepTips) {
