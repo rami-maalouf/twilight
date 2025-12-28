@@ -14,14 +14,27 @@ struct NFCSetupStepView: View {
             theme.backgroundGradient
                 .ignoresSafeArea()
 
+            // Animated starfield
+            StarfieldView(starCount: 35, showShootingStars: true)
+                .ignoresSafeArea()
+
             VStack(spacing: 25) {
-                Text("Setup NFC Tag")
+                Text("One-tap tracking")
                     .font(.title)
                     .bold()
                     .foregroundColor(theme.textPrimary)
 
+                Text("Optional")
+                    .font(.caption)
+                    .fontWeight(.medium)
+                    .foregroundColor(theme.textSecondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .background(theme.cardBackground)
+                    .cornerRadius(8)
+
                 Text(
-                    "Write to your NFC tag to control sleep mode. Tap 'Write' and hold your iPhone near a tag."
+                    "Place an NFC tag on your nightstand. Just tap your phone when you sleep and wake—no need to open the app."
                 )
                 .font(.body)
                 .multilineTextAlignment(.center)
@@ -49,7 +62,7 @@ struct NFCSetupStepView: View {
                                 ? theme.success : theme.actionPrimary
                         )
                         .foregroundColor(.white)
-                        .cornerRadius(10)
+                        .cornerRadius(30)
                     }
                 }
                 .padding(.horizontal)
@@ -70,7 +83,7 @@ struct NFCSetupStepView: View {
                     .padding(.bottom, 30)
                 } else {
                     Button(action: onSkip) {
-                        Text("Skip & Use Manual Controls")
+                        Text("I'll use the app instead")
                             .font(.headline)
                             .foregroundColor(theme.textSecondary)
                     }

@@ -70,7 +70,7 @@ struct WelcomeStepView: View {
                         .padding()
                         .background(theme.actionPrimary)
                         .foregroundColor(.white)
-                        .cornerRadius(15)
+                        .cornerRadius(30)
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 30)

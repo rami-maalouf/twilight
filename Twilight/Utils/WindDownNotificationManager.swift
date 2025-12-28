@@ -14,15 +14,16 @@ class WindDownNotificationManager {
 
     private let windDownMessages = [
         "Time to dim the lights 💡 Your body needs darkness to produce melatonin!",
-        "3 hours to bedtime! 🌙 Switch to lamps and put away the snacks.",
+        "3 hours to bedtime! 🌙 Switch to lamps and put away the snacks!",
         "Wind-down mode activated! 🧘 Dim lights, no more food, relax time.",
         "Your future rested self says: turn off bright lights now! 💤",
+        "Your future rested self says: let's get prepared for bed! 🛏️",
         "Evening reminder: Dim those lights and close the kitchen! 🌃",
         "Sleep prep starts now! 🛏️ Less light, no late snacks.",
         "Time to create that cozy, dim atmosphere for better sleep! ✨",
         "Pro tip: Dim lights + no eating = amazing sleep tonight! 🌟",
         "Your circadian rhythm called: please dim the lights! 🌜",
-        "2-3 hours before bed = golden wind-down time! Start now 🍃",
+        // "2-3 hours before bed = golden wind-down time! Start now 🍃",
     ]
 
     /// Schedule (or reschedule) the daily wind-down notification

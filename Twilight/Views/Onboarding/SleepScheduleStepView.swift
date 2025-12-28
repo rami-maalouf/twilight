@@ -25,15 +25,14 @@ struct SleepScheduleStepView: View {
             VStack(spacing: 16) {
                 // Header
                 VStack(spacing: 10) {
-                    Text("Design your ideal night")
+                    Text("Design your (realistic) ideal night")
                         .font(.title2)
                         .bold()
                         .foregroundColor(theme.textPrimary)
 
                     Text(
-                        "Drag the knobs to adjust your sleep schedule. You can always change it later."
+                        "Drag the knobs to adjust your sleep schedule."
                     )
-                    //                        .font(.default)
                     .multilineTextAlignment(.center)
                     .foregroundColor(theme.textSecondary)
                 }
@@ -84,7 +83,7 @@ struct SleepScheduleStepView: View {
                     .padding()
                     .background(theme.actionPrimary)
                     .foregroundColor(.white)
-                    .cornerRadius(15)
+                    .cornerRadius(30)
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 30)

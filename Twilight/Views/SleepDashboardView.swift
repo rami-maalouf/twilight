@@ -248,7 +248,7 @@ struct SleepDashboardView: View {
                                         .cornerRadius(15)
                                 }
 
-                                Text("Tap to start or scan your NFC tag")
+                                Text("Tap to start or scan your NFC tag to automatically start")
                                     .font(.caption)
                                     .foregroundColor(theme.textSecondary)
                             }

@@ -12,9 +12,11 @@ struct NotificationPermissionStepView: View {
             theme.backgroundGradient
                 .ignoresSafeArea()
 
-            VStack(spacing: 24) {
-                Spacer().frame(height: 20)
+            // Animated starfield
+            StarfieldView(starCount: 35, showShootingStars: true)
+                .ignoresSafeArea()
 
+            VStack(spacing: 24) {
                 // Notification Preview Card
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
@@ -41,7 +43,7 @@ struct NotificationPermissionStepView: View {
                         .foregroundColor(theme.textPrimary)
 
                     Text(
-                        "Your 8-hour sleep goal is within reach. Start your routine now to wake up refreshed."
+                        "Remember, sleep is not the end of today, it's the beginning of tomorrow."
                     )
                     .font(.subheadline)
                     .foregroundColor(theme.textSecondary)
@@ -57,19 +59,21 @@ struct NotificationPermissionStepView: View {
                 .padding(.horizontal)
 
                 VStack(spacing: 8) {
-                    Text("Don't miss your sleep window")
+                    Text("Regain control of your sleep schedule")
                         .font(.title2)
                         .bold()
                         .foregroundColor(theme.textPrimary)
                         .multilineTextAlignment(.center)
 
                     Text(
-                        "Consistency is key to better rest. Enable notifications so we can gently remind you when it's time to rest."
+                        "Consistency is key to better rest. Enable notifications so we can intelligently nudge you towards good sleeping habits"
                     )
                     .font(.body)
                     .foregroundColor(theme.textSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
+                    // show full text
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 10)
 
@@ -85,7 +89,13 @@ struct NotificationPermissionStepView: View {
                         icon: "chart.bar.fill",
                         color: theme.actionPrimary,
                         title: "Weekly insights",
-                        subtitle: "Summaries of your sleep quality."
+                        subtitle: "Simple summaries of your sleep consistency."
+                    )
+                    featureRow(
+                        icon: "exclamationmark.triangle.fill",
+                        color: theme.actionPrimary,
+                        title: "Only when needed",
+                        subtitle: "We won't spam you with notifications."
                     )
                 }
                 .padding(.horizontal)
@@ -104,7 +114,7 @@ struct NotificationPermissionStepView: View {
                             .frame(maxWidth: .infinity)
                             .padding()
                             .background(theme.success)
-                            .foregroundColor(.white)
+                            .foregroundColor(.black)
                             .cornerRadius(30)
                         }
                     } else {

@@ -70,7 +70,7 @@ struct AppBlockingInfoStep: View {
                 .padding()
                 .background(theme.actionPrimary)
                 .foregroundColor(.white)
-                .cornerRadius(15)
+                .cornerRadius(30)
             }
         }
     }
