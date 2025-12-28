@@ -2,6 +2,11 @@ import SwiftUI
 
 struct SchedulePicker: View {
   @EnvironmentObject var themeManager: ThemeManager
+  @Environment(\.colorScheme) private var colorScheme
+
+  var theme: AppTheme {
+      ThemeManager.shared.currentTheme(for: colorScheme)
+  }
 
   @Binding var schedule: BlockedProfileSchedule
   @Binding var isPresented: Bool
@@ -283,6 +288,8 @@ struct SchedulePicker: View {
         }
       }
       .onAppear(perform: loadFromBinding)
+      .scrollContentBackground(.hidden)
+      .background(theme.backgroundGradient)
     }
   }
 

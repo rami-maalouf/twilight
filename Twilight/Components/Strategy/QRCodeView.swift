@@ -6,6 +6,11 @@ import UIKit
 struct QRCodeView: View {
   @EnvironmentObject var themeManager: ThemeManager
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.colorScheme) private var colorScheme
+
+  var theme: AppTheme {
+      ThemeManager.shared.currentTheme(for: colorScheme)
+  }
 
   let url: String
   let profileName: String
@@ -78,6 +83,7 @@ struct QRCodeView: View {
       .onAppear {
         generateQRCode(from: url)
       }
+      .background(theme.backgroundGradient.ignoresSafeArea())
     }
   }
 

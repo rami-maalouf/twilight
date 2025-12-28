@@ -5,6 +5,12 @@ struct AppPicker: View {
   let stateUpdateTimer = Timer.publish(every: 1, on: .main, in: .common)
     .autoconnect()
 
+  @Environment(\.colorScheme) private var colorScheme
+
+  var theme: AppTheme {
+      ThemeManager.shared.currentTheme(for: colorScheme)
+  }
+
   @Binding var selection: FamilyActivitySelection
   @Binding var isPresented: Bool
 
@@ -177,6 +183,7 @@ struct AppPicker: View {
           "You have selected more than 50 apps and sites. This can lead to issues due to Apple's hard limit of 50."
         )
       }
+      .background(theme.backgroundGradient.ignoresSafeArea())
     }
   }
 }

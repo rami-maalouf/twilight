@@ -3,8 +3,13 @@ import SwiftUI
 struct EmergencyView: View {
   @Environment(\.modelContext) private var context
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.colorScheme) private var colorScheme
 
   @EnvironmentObject var strategyManager: StrategyManager
+
+  var theme: AppTheme {
+      ThemeManager.shared.currentTheme(for: colorScheme)
+  }
 
   private var emergencyUnblocksRemaining: Int { strategyManager.getRemainingEmergencyUnblocks() }
   private var hasRemaining: Bool { strategyManager.getRemainingEmergencyUnblocks() > 0 }
@@ -20,6 +25,7 @@ struct EmergencyView: View {
       }
       .padding()
     }
+    .background(theme.backgroundGradient.ignoresSafeArea())
     .onAppear {
       strategyManager.checkAndResetEmergencyUnblocks()
     }

@@ -11,6 +11,11 @@ let DONATE_URL = "https://ko-fi.com/ramimaalouf"
 struct SupportView: View {
   @EnvironmentObject var donationManager: TipManager
   @EnvironmentObject var themeManager: ThemeManager
+  @Environment(\.colorScheme) private var colorScheme
+
+  var theme: AppTheme {
+      ThemeManager.shared.currentTheme(for: colorScheme)
+  }
 
   @State private var stampScale: CGFloat = 0.1
   @State private var stampRotation: Double = 0
@@ -59,6 +64,7 @@ struct SupportView: View {
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: 30, height: 30)
+            .foregroundColor(theme.textPrimary)
         }
         Link(destination: URL(string: INSTAGRAM_URL)!) {
           Image("Instagram")
@@ -104,6 +110,8 @@ struct SupportView: View {
       .fadeInSlide(delay: 0.6)
     }
     .padding(.horizontal, 20)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(theme.backgroundGradient.ignoresSafeArea())
   }
 }
 

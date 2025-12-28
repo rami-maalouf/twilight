@@ -4,22 +4,27 @@ import SwiftUI
 struct SleepLogsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    
+    @Environment(\.colorScheme) private var colorScheme
+
+    var theme: AppTheme {
+        ThemeManager.shared.currentTheme(for: colorScheme)
+    }
+
     // We filter by the active sleep profile
     var profile: BlockedProfiles
-    
+
     // Sort by start time descending
     @Query(sort: \BlockedProfileSession.startTime, order: .reverse)
     private var allSessions: [BlockedProfileSession]
-    
+
     // Filtered list
     var sessions: [BlockedProfileSession] {
         allSessions.filter { $0.blockedProfile.id == profile.id && $0.endTime != nil }
     }
-    
+
     @State private var sessionToEdit: BlockedProfileSession?
     @State private var showingAddSheet = false
-    
+
     var body: some View {
         NavigationStack {
             List {
@@ -30,7 +35,7 @@ struct SleepLogsView: View {
                                 Text(session.startTime, format: .dateTime.weekday().day().month())
                                     .font(.headline)
                                     .foregroundColor(.primary)
-                                
+
                                 HStack(spacing: 4) {
                                     Text(session.startTime, style: .time)
                                     Text("→")
@@ -41,9 +46,9 @@ struct SleepLogsView: View {
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
                             }
-                            
+
                             Spacer()
-                            
+
                             if let end = session.endTime {
                                 let duration = end.timeIntervalSince(session.startTime)
                                 Text(formatDuration(duration))
@@ -80,15 +85,16 @@ struct SleepLogsView: View {
             .sheet(isPresented: $showingAddSheet) {
                 SleepSessionEditorView(session: nil, profile: profile)
             }
+            .scrollContentBackground(.hidden)
+            .background(theme.backgroundGradient)
         }
-        // Force the list background to be standard group
     }
-    
+
     private func delete(_ session: BlockedProfileSession) {
         context.delete(session)
         try? context.save()
     }
-    
+
     func formatDuration(_ interval: TimeInterval) -> String {
         let h = Int(interval) / 3600
         let m = (Int(interval) % 3600) / 60

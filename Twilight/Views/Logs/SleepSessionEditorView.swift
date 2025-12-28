@@ -4,6 +4,11 @@ import SwiftData
 struct SleepSessionEditorView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+
+    var theme: AppTheme {
+        ThemeManager.shared.currentTheme(for: colorScheme)
+    }
 
     // If nil, we are creating a new one
     var existingSession: BlockedProfileSession?
@@ -80,7 +85,7 @@ struct SleepSessionEditorView: View {
                     DatePicker("Date", selection: $sessionDay, displayedComponents: .date)
                         .datePickerStyle(.graphical)
                         .padding()
-                        .background(Color(UIColor.secondarySystemGroupedBackground))
+                        .background(.thinMaterial)
                         .cornerRadius(15)
                         .padding(.horizontal)
                         .onChange(of: sessionDay) { _, newDay in
@@ -105,7 +110,7 @@ struct SleepSessionEditorView: View {
                         )
                         .padding(.vertical, 20)
                     }
-                    .background(Color(UIColor.secondarySystemGroupedBackground))
+                    .background(.thinMaterial)
                     .cornerRadius(15)
                     .padding(.horizontal)
 
@@ -142,13 +147,14 @@ struct SleepSessionEditorView: View {
                         .frame(maxWidth: .infinity)
                     }
                     .padding()
-                    .background(Color(UIColor.secondarySystemGroupedBackground))
+                    .background(.thinMaterial)
                     .cornerRadius(15)
                     .padding(.horizontal)
                 }
                 .padding(.top)
             }
-            .background(Color(UIColor.systemGroupedBackground))
+            .scrollContentBackground(.hidden)
+            .background(theme.backgroundGradient)
             .navigationTitle(existingSession == nil ? "Log Sleep" : "Edit Log")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

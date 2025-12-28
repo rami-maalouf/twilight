@@ -2,6 +2,11 @@ import SwiftUI
 
 struct DomainPicker: View {
   @EnvironmentObject var themeManager: ThemeManager
+  @Environment(\.colorScheme) private var colorScheme
+
+  var theme: AppTheme {
+      ThemeManager.shared.currentTheme(for: colorScheme)
+  }
 
   @Binding var domains: [String]
   @Binding var isPresented: Bool
@@ -96,6 +101,8 @@ struct DomainPicker: View {
       } message: {
         Text(errorMessage)
       }
+      .scrollContentBackground(.hidden)
+      .background(theme.backgroundGradient)
     }
   }
 

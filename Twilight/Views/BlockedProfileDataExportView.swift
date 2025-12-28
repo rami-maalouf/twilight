@@ -3,6 +3,11 @@ import SwiftUI
 
 struct BlockedProfileDataExportView: View {
   @EnvironmentObject var themeManager: ThemeManager
+  @Environment(\.colorScheme) private var colorScheme
+
+  var theme: AppTheme {
+      ThemeManager.shared.currentTheme(for: colorScheme)
+  }
 
   @Environment(\.modelContext) private var context
 
@@ -88,6 +93,8 @@ struct BlockedProfileDataExportView: View {
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
       }
+      .scrollContentBackground(.hidden)
+      .background(theme.backgroundGradient)
       .navigationTitle("Export Data")
       .navigationBarTitleDisplayMode(.inline)
       .fileExporter(
