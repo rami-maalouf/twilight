@@ -15,7 +15,9 @@ struct SleepDashboardView: View {
     @State private var viewMode: ViewMode = .week
     @State private var showingSettings = false
     @State private var showingLogs = false
+    @State private var showingMetricsInfo = false
     @State private var chartData: [DailySleepData] = []
+    @State private var currentStreak: Int = 0
     @State private var currentGreeting: String = ""
 
     enum ViewMode: String, CaseIterable, Identifiable {
@@ -100,13 +102,22 @@ struct SleepDashboardView: View {
                         }
                         .padding(.horizontal)
 
-                        // History Section
+                            // Analytics Section
                         VStack(alignment: .leading, spacing: 16) {
                             HStack {
-                                Text("History")
-                                    .font(.title2)
-                                    .bold()
-                                    .foregroundColor(theme.textPrimary)
+                                HStack(spacing: 6) {
+                                    Text("Analytics")
+                                        .font(.title2)
+                                        .bold()
+                                        .foregroundColor(theme.textPrimary)
+
+                                    Button(action: { showingMetricsInfo = true }) {
+                                        Image(systemName: "info.circle")
+                                            .font(.subheadline)
+                                            .foregroundColor(theme.textSecondary)
+                                    }
+                                }
+
                                 Spacer()
                                 Picker("View Mode", selection: $viewMode) {
                                     ForEach(ViewMode.allCases) { mode in
@@ -244,11 +255,16 @@ struct SleepDashboardView: View {
                                 HStack {
                                     VStack(alignment: .leading) {
                                         if let session = lastSleepSession {
-                                            Text("Last Night's Sleep")
-                                                .font(.headline)
-                                                .foregroundColor(
-                                                    theme.textPrimary
-                                                )
+                                            HStack(alignment: .center, spacing: 8) {
+                                                Text("Last Night's Sleep")
+                                                    .font(.headline)
+                                                    .foregroundColor(theme.textPrimary)
+
+                                                if currentStreak > 0 {
+                                                    StreakIndicatorView(streak: currentStreak)
+                                                }
+                                            }
+
                                             Text(
                                                 "\(SleepDataUtils.formatDuration(session.duration))"
                                             )
@@ -362,6 +378,11 @@ struct SleepDashboardView: View {
                     SleepLogsView(profile: profile)
                 }
             }
+            .sheet(isPresented: $showingMetricsInfo) {
+                MetricsExplanationView()
+                    .presentationDetents([.fraction(0.6), .large])
+                    .presentationDragIndicator(.visible)
+            }
             .onAppear {
                 updateGreeting()
             }
@@ -371,6 +392,7 @@ struct SleepDashboardView: View {
     private func updateChartData() {
         guard let profileId = sleepSettings.sleepProfileId else {
             chartData = []
+            currentStreak = 0
             return
         }
 
@@ -381,6 +403,9 @@ struct SleepDashboardView: View {
 
         // Process into DailySleepData
         chartData = SleepDataUtils.process(sessions: profileSessions)
+
+        // Calculate streak
+        currentStreak = SleepDataUtils.calculateStreak(sessions: profileSessions)
     }
 
     private func updateGreeting() {
@@ -419,6 +444,53 @@ struct StatView: View {
                 .foregroundColor(theme.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)  // Allow shrinking
+        }
+    }
+}
+
+struct StreakIndicatorView: View {
+    let streak: Int
+    @State private var isAnimating = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "flame.fill")
+                .font(.system(size: 18)) // Larger flame
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [.yellow, .orange, .red],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .shadow(color: .orange.opacity(0.6), radius: isAnimating ? 8 : 4, x: 0, y: 0)
+                .scaleEffect(isAnimating ? 1.1 : 1.0)
+                .opacity(isAnimating ? 1.0 : 0.8)
+                .animation(
+                    Animation.easeInOut(duration: 1.5).repeatForever(autoreverses: true),
+                    value: isAnimating
+                )
+
+            Text("\(streak)")
+                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .foregroundColor(.primary)
+
+            // Text("day streak")
+            //     .font(.system(size: 12, weight: .medium))
+            //     .foregroundColor(.secondary)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            Capsule()
+                .fill(Color.orange.opacity(0.1)) // Subtle highlight background
+                .overlay(
+                    Capsule()
+                        .stroke(Color.orange.opacity(0.2), lineWidth: 1)
+                )
+        )
+        .onAppear {
+            isAnimating = true
         }
     }
 }
