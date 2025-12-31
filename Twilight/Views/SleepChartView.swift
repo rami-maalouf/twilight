@@ -62,9 +62,37 @@ struct SleepChartView: View {
                 optimalWakeTime: optimalWakeTime
             )
 
+            // Pre-calculate optimal values for collision detection
+            let optSleepOffset = SleepDataUtils.calculateTimeOffset(for: optimalSleepTime).map { -$0 }
+            let optWakeOffset = SleepDataUtils.calculateTimeOffset(for: optimalWakeTime).map { -$0 }
+
+            let optDuration: Double? = {
+                guard let s = optimalSleepTime, let w = optimalWakeTime else { return nil }
+                let calendar = Calendar.current
+                let sHour = Double(calendar.component(.hour, from: s)) + Double(calendar.component(.minute, from: s))/60.0
+                let wHour = Double(calendar.component(.hour, from: w)) + Double(calendar.component(.minute, from: w))/60.0
+                let rawDiff = wHour - sHour
+                return rawDiff < 0 ? rawDiff + 24 : rawDiff
+            }()
+
+            let collisionThreshold = 31.0 / 60.0 // 31 minutes in hours
+
+            let durationValues = [0.0, 4.0, 8.0, 12.0]
+
+            // Calculate explicit time axis values (every 2 hours) to allow collision detection
+            // Domain is [-maxY ... -minY] aka [bottom ... top]
+            // We want integer hours divisible by 2
+            let top = -minY
+            let bottom = -maxY
+            let startHour = Int(ceil(bottom))
+            let endHour = Int(floor(top))
+            let timeValues: [Double] = (startHour...endHour).compactMap { hour in
+                return hour.isMultiple(of: 2) ? Double(hour) : nil
+            }
+
             Chart {
                 // 1. Duration Line (Background)
-                DurationChartContent(minY: minY, maxY: maxY)
+                DurationChartContent(minY: minY, maxY: maxY, optimalDuration: optDuration)
 
                 // 2. Sleep Bars & Optimal Lines (Foreground)
                 SleepBarsContent(minY: minY, maxY: maxY)
@@ -76,38 +104,43 @@ struct SleepChartView: View {
                         .lineStyle(StrokeStyle(lineWidth: 2))
                 }
             }
-            // Invert Y-Axis so 18:00 is at Top
-            // Domain: [-Max ... -Min] (Padded)
-            .chartYScale(domain: -maxY...(-minY))
+            .chartYScale(domain: bottom...top)
             .chartXSelection(value: $selectedDay)
             .chartYAxis {
-                // Right Axis: Time (Existing)
-                AxisMarks(position: .trailing, values: .automatic(desiredCount: 5)) { value in
+                // Right Axis: Time
+                AxisMarks(position: .trailing, values: timeValues) { value in
                     AxisGridLine()
                     if let val = value.as(Double.self) {
-                        let label = SleepDataUtils.formatTimeLabel(offset: -val)
-                        AxisValueLabel(label)
-                            .font(.system(size: 12))
+                        // Hide label if it clashes with optimal sleep or wake times
+                        let clashSleep = optSleepOffset != nil && abs(val - optSleepOffset!) < collisionThreshold
+                        let clashWake = optWakeOffset != nil && abs(val - optWakeOffset!) < collisionThreshold
+
+                        if !clashSleep && !clashWake {
+                            let label = SleepDataUtils.formatTimeLabel(offset: -val)
+                            AxisValueLabel(label)
+                                .font(.system(size: 12))
+                                .foregroundStyle(themeManager.themeColor)
+                        }
                     }
                 }
 
                 // Left Axis: Duration (0-12h)
-                // We need to map 0, 4, 8, 12 hours to Chart Y values.
-                // 0h -> -maxY (Bottom)
-                // 12h -> -minY (Top)
-                let top = -minY
-                let bottom = -maxY
                 let range = top - bottom
-                let durationSteps = [0.0, 4.0, 8.0, 12.0]
-                let mappedValues = durationSteps.map { bottom + ($0 / 12.0) * range }
+                let mappedValues = durationValues.map { bottom + ($0 / 12.0) * range }
 
                 AxisMarks(position: .leading, values: mappedValues) { value in
                     if let val = value.as(Double.self),
                        let index = mappedValues.firstIndex(of: val) {
-                        let originalHour = durationSteps[index]
-                        AxisValueLabel("\(Int(originalHour))h")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(.gray)
+                        let originalHour = durationValues[index]
+
+                        // Hide label if it clashes with optimal duration
+                        let clashDuration = optDuration != nil && abs(originalHour - optDuration!) < collisionThreshold
+
+                        if !clashDuration {
+                            AxisValueLabel("\(Int(originalHour))h")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(.gray)
+                        }
                     }
                 }
             }
@@ -132,10 +165,7 @@ struct SleepChartView: View {
                     if let selected = selectedDay,
                        let selectedData = chartData.first(where: { $0.dayLabel == selected }),
                        let selectedIndex = chartData.firstIndex(where: { $0.dayLabel == selected }) {
-                        // Get previous day data if available
                         let previousData = selectedIndex > 0 ? chartData[selectedIndex - 1] : nil
-
-                        // Center the popover in the chart
                         SleepDataPopover(
                             data: selectedData,
                             previousData: previousData,
@@ -155,10 +185,7 @@ struct SleepChartView: View {
                 RoundedRectangle(cornerRadius: 20)
                     .stroke(
                         LinearGradient(
-                            colors: [
-                                .white.opacity(0.4),
-                                .white.opacity(0.1)
-                            ],
+                            colors: [.white.opacity(0.4), .white.opacity(0.1)],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
                         ),
@@ -173,32 +200,21 @@ struct SleepChartView: View {
     // MARK: - Sub-Components
 
     @ChartContentBuilder
-    func DurationChartContent(minY: Double, maxY: Double) -> some ChartContent {
-        // Optimal Duration Reference Line
-        if let start = SleepDataUtils.calculateTimeOffset(for: optimalSleepTime),
-           let end = SleepDataUtils.calculateTimeOffset(for: optimalWakeTime) {
-
-            let calendar = Calendar.current
-            let sDate = optimalSleepTime ?? Date()
-            let wDate = optimalWakeTime ?? Date()
-            let sHour = Double(calendar.component(.hour, from: sDate)) + Double(calendar.component(.minute, from: sDate))/60
-            let wHour = Double(calendar.component(.hour, from: wDate)) + Double(calendar.component(.minute, from: wDate))/60
-
-            let rawDiff = wHour - sHour
-            let optimalDuration = rawDiff < 0 ? rawDiff + 24 : rawDiff
-
+    func DurationChartContent(minY: Double, maxY: Double, optimalDuration: Double?) -> some ChartContent {
+        if let optimalDuration = optimalDuration {
             let top = -minY
             let bottom = -maxY
             let range = top - bottom
             let normalizedY = bottom + (optimalDuration / 12.0) * range
 
             RuleMark(y: .value("Optimal Duration", normalizedY))
-                .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 5]))
-                .foregroundStyle(.gray.opacity(0.5))
+                .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
+                .foregroundStyle(.gray.opacity(0.8))
                 .annotation(position: .leading) {
                     Text("\(String(format: "%.1f", optimalDuration))h")
-                        .font(.caption2)
+                        .font(.caption2.bold())
                         .foregroundStyle(.gray)
+                        .padding(.trailing, 2)
                 }
         }
 
@@ -231,15 +247,27 @@ struct SleepChartView: View {
         // Optimal Sleep Time Line (Indigo)
         if let sleepOffset = SleepDataUtils.calculateTimeOffset(for: optimalSleepTime) {
             RuleMark(y: .value("Optimal Sleep", -sleepOffset))
-                .lineStyle(StrokeStyle(lineWidth: 2, dash: [5]))
+                .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
                 .foregroundStyle(.indigo)
+                .annotation(position: .trailing) {
+                    Text(optimalSleepTime?.formatted(date: .omitted, time: .shortened) ?? "")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.indigo)
+                        .padding(.leading, 2)
+                }
         }
 
         // Optimal Wake Time Line (Orange)
         if let wakeOffset = SleepDataUtils.calculateTimeOffset(for: optimalWakeTime) {
             RuleMark(y: .value("Optimal Wake", -wakeOffset))
-                .lineStyle(StrokeStyle(lineWidth: 2, dash: [5]))
+                .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
                 .foregroundStyle(.orange)
+                .annotation(position: .trailing) {
+                    Text(optimalWakeTime?.formatted(date: .omitted, time: .shortened) ?? "")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.orange)
+                        .padding(.leading, 2)
+                }
         }
 
         ForEach(chartData) { data in
@@ -376,7 +404,7 @@ struct SleepDataPopover: View {
                     Text("\(formattedTime) \(direction)")
                         .font(.system(size: 11, weight: .medium))
                 }
-                .foregroundColor(absMin <= 15 ? .green : (absMin <= 30 ? .yellow : color))
+                .foregroundColor(absMin <= 15 ? .green : (absMin <= 31 ? .yellow : color))
             }
         }
     }
