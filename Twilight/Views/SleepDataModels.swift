@@ -61,28 +61,28 @@ struct SleepDataUtils {
         let calendar = Calendar.current
 
         // Define the 7-day window ending on the last session's date
-        // "Night of" -> we prioritize the start time's day.
-        let anchorDate = calendar.startOfDay(for: lastSession.startTime)
+        // Industry standard: use wake date (sleepDate) for session attribution
+        let anchorDate = lastSession.sleepDate
 
         // Generate last 7 days (k=6 down to 0)
         for i in (0..<7).reversed() {
             guard let targetDate = calendar.date(byAdding: .day, value: -i, to: anchorDate) else { continue }
 
-            // Find existing session for this day (matching start day)
+            // Find existing session for this day (matching wake date)
             // We take the FIRST matching session found for that day.
             // (Assuming one sleep per day, or we prioritize the first one started that night)
-            if let session = validSessions.first(where: { calendar.isDate($0.startTime, inSameDayAs: targetDate) }),
+            if let session = validSessions.first(where: { $0.sleepDate == targetDate }),
                let end = session.endTime,
                let startOffset = calculateTimeOffset(for: session.startTime),
                let endOffset = calculateTimeOffset(for: end) {
 
                 let duration = end.timeIntervalSince(session.startTime)
-                let weekday = calendar.component(.weekday, from: session.startTime)
+                let weekday = calendar.component(.weekday, from: session.sleepDate)
                 let dayLabel = calendar.shortWeekdaySymbols[weekday - 1]
 
                 data.append(DailySleepData(
                     dayLabel: dayLabel,
-                    date: session.startTime,
+                    date: session.sleepDate,
                     startOffset: startOffset,
                     endOffset: endOffset,
                     duration: duration
@@ -220,12 +220,12 @@ struct SleepDataUtils {
 
     static func calculateStreak(sessions: [BlockedProfileSession]) -> Int {
         let calendar = Calendar.current
-        let sortedSessions = sessions.sorted { $0.startTime > $1.startTime }
+        let sortedSessions = sessions.sorted { $0.sleepDate > $1.sleepDate }
 
-        // Get unique days that have at least one session
+        // Get unique days that have at least one session (by wake date)
         var trackedDays = Set<Date>()
         for session in sortedSessions {
-            let day = calendar.startOfDay(for: session.startTime)
+            let day = session.sleepDate
             trackedDays.insert(day)
         }
 

@@ -117,7 +117,7 @@ class SleepInsightsViewModel: ObservableObject {
         var expectedDate = calendar.startOfDay(for: Date())
 
         for session in sortedSessions {
-            let sessionDate = calendar.startOfDay(for: session.startTime)
+            let sessionDate = session.sleepDate
 
             // Check if this session is for today or yesterday (overnight sleep)
             let daysDiff = calendar.dateComponents([.day], from: sessionDate, to: expectedDate).day ?? 0
@@ -145,7 +145,7 @@ class SleepInsightsViewModel: ObservableObject {
         var dayTotals: [Int: (total: Double, count: Int)] = [:]
 
         for session in allSessions {
-            let weekday = calendar.component(.weekday, from: session.startTime)
+            let weekday = calendar.component(.weekday, from: session.sleepDate)
             let current = dayTotals[weekday] ?? (0, 0)
             dayTotals[weekday] = (current.total + session.duration, current.count + 1)
         }
@@ -167,7 +167,7 @@ class SleepInsightsViewModel: ObservableObject {
         var weekendCount = 0
 
         for session in allSessions {
-            let weekday = calendar.component(.weekday, from: session.startTime)
+            let weekday = calendar.component(.weekday, from: session.sleepDate)
             if weekday == 1 || weekday == 7 { // Sunday or Saturday
                 weekendTotal += session.duration
                 weekendCount += 1
@@ -196,7 +196,7 @@ class SleepInsightsViewModel: ObservableObject {
             }
 
             let session = allSessions.first { session in
-                calendar.isDate(session.startTime, inSameDayAs: targetDate)
+                session.sleepDate == targetDate
             }
 
             let durationHours = (session?.duration ?? 0) / 3600.0
@@ -225,7 +225,7 @@ class SleepInsightsViewModel: ObservableObject {
 
             // Get sessions in the 7-day window ending on targetDate
             let windowSessions = allSessions.filter { session in
-                let sessionDate = calendar.startOfDay(for: session.startTime)
+                let sessionDate = session.sleepDate
                 return sessionDate >= windowStart && sessionDate <= targetDate
             }
 
@@ -331,7 +331,7 @@ class SleepInsightsViewModel: ObservableObject {
         guard let cutoffDate = calendar.date(byAdding: .day, value: -days, to: Date()) else {
             return []
         }
-        return allSessions.filter { $0.startTime >= cutoffDate }
+        return allSessions.filter { $0.sleepDate >= cutoffDate }
     }
 
     private func calculateOptimalDuration() -> TimeInterval {

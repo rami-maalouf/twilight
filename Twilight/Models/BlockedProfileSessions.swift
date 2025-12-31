@@ -44,6 +44,16 @@ class BlockedProfileSession {
     return duration >= BlockedProfileSession.minimumDuration
   }
 
+  /// The canonical date this sleep session belongs to (based on wake time)
+  /// Industry standard: sleep sessions are attributed to the day you wake up
+  var sleepDate: Date {
+    guard let endTime = endTime else {
+      // If still active, estimate wake date as tomorrow (session in progress)
+      return Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: 1, to: startTime) ?? startTime)
+    }
+    return Calendar.current.startOfDay(for: endTime)
+  }
+
   init(
     tag: String,
     blockedProfile: BlockedProfiles,

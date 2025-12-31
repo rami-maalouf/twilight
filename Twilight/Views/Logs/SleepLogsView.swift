@@ -32,7 +32,7 @@ struct SleepLogsView: View {
                     Button(action: { sessionToEdit = session }) {
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(session.startTime, format: .dateTime.weekday().day().month())
+                                Text(session.sleepDate, format: .dateTime.weekday().day().month())
                                     .font(.headline)
                                     .foregroundColor(.primary)
 

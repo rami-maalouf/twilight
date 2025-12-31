@@ -17,7 +17,8 @@ struct SleepSessionEditorView: View {
     @State private var sleepDate: Date
     @State private var wakeDate: Date
 
-    // We maintain a "Base Date" for the session start day
+    // The canonical "sleep date" is based on wake time (industry standard)
+    // This picker selects which day the user woke up on
     @State private var sessionDay: Date
 
     init(session: BlockedProfileSession?, profile: BlockedProfiles) {
@@ -27,53 +28,50 @@ struct SleepSessionEditorView: View {
         if let session = session {
             _sleepDate = State(initialValue: session.startTime)
             _wakeDate = State(initialValue: session.endTime ?? Date())
-            _sessionDay = State(initialValue: session.startTime)
+            // Session day is based on wake time (the canonical sleep date)
+            _sessionDay = State(initialValue: Calendar.current.startOfDay(for: session.endTime ?? Date()))
         } else {
             // Default to optimal schedule relative to "last night"
             let now = Date()
             let calendar = Calendar.current
 
-            // Reference day is usually "yesterday" for the start of sleep
-            let yesterday = calendar.date(byAdding: .day, value: -1, to: now)!
-            let today = now
+            // Wake date is today (we are logging last night's sleep)
+            let today = calendar.startOfDay(for: now)
 
             // Fetch optimal settings
-            let settings = SleepSettings.shared
+            var sleepHour = 22
+            var sleepMinute = 0
+            var wakeHour = 7
+            var wakeMinute = 0
 
-            // Extract components from optimal settings (stored as dates on 2000-01-01 usually)
-            // If they are nil, fallback to 22:00 / 07:00
-            var startComponents = DateComponents(hour: 22, minute: 0)
-            var endComponents = DateComponents(hour: 7, minute: 0)
-
-            // Support both optional and non-optional properties without optional binding errors
-            let optSleepDate: Date? = {
-                // If these properties are optional, use them directly; if not, wrap into optional
-                // We attempt to access and treat as optional via a closure to avoid compile-time errors
-                return (SleepSettings.shared.optimalSleepTime as Date?)
-            }()
-            let optWakeDate: Date? = {
-                return (SleepSettings.shared.optimalWakeTime as Date?)
-            }()
-
-            if let optSleep = optSleepDate {
-                startComponents = calendar.dateComponents([.hour, .minute], from: optSleep)
+            if let optSleep = SleepSettings.shared.optimalSleepTime as Date? {
+                sleepHour = calendar.component(.hour, from: optSleep)
+                sleepMinute = calendar.component(.minute, from: optSleep)
             }
-            if let optWake = optWakeDate {
-                endComponents = calendar.dateComponents([.hour, .minute], from: optWake)
+            if let optWake = SleepSettings.shared.optimalWakeTime as Date? {
+                wakeHour = calendar.component(.hour, from: optWake)
+                wakeMinute = calendar.component(.minute, from: optWake)
             }
 
-            // Apply to yesterday/today
-            // Start time is on "yesterday" date
-            let start = calendar.date(bySettingHour: startComponents.hour!, minute: startComponents.minute!, second: 0, of: yesterday) ?? now
+            // Wake time is on "today"
+            let end = calendar.date(bySettingHour: wakeHour, minute: wakeMinute, second: 0, of: today) ?? now
 
-            // End time is on "today" date (usually)
-            // But if end hour > start hour (nap?), it might be same day.
-            // Standard sleep is overnight.
-            let end = calendar.date(bySettingHour: endComponents.hour!, minute: endComponents.minute!, second: 0, of: today) ?? now
+            // Sleep time: if before noon (0-11), it's same day as wake (post-midnight sleep)
+            // If noon or later (12-23), it's previous day (pre-midnight sleep)
+            let sleepDay: Date
+            if sleepHour < 12 {
+                // Post-midnight sleep (e.g., 12:30 AM) - same day as wake
+                sleepDay = today
+            } else {
+                // Pre-midnight sleep (e.g., 10 PM) - previous day
+                sleepDay = calendar.date(byAdding: .day, value: -1, to: today) ?? today
+            }
+            let start = calendar.date(bySettingHour: sleepHour, minute: sleepMinute, second: 0, of: sleepDay) ?? now
 
             _sleepDate = State(initialValue: start)
             _wakeDate = State(initialValue: end)
-            _sessionDay = State(initialValue: start)
+            // Session day is when you wake up (industry standard)
+            _sessionDay = State(initialValue: today)
         }
     }
 
@@ -81,8 +79,8 @@ struct SleepSessionEditorView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 30) {
-                    // Date Picker (The "Day" of the sleep)
-                    DatePicker("Date", selection: $sessionDay, displayedComponents: .date)
+                    // Date Picker (The day you woke up - canonical sleep date)
+                    DatePicker("Wake Date", selection: $sessionDay, displayedComponents: .date)
                         .datePickerStyle(.graphical)
                         .padding()
                         .background(.thinMaterial)
@@ -109,6 +107,12 @@ struct SleepSessionEditorView: View {
                             size: 260
                         )
                         .padding(.vertical, 20)
+                        .onChange(of: sleepDate) { _, _ in
+                            syncSleepDateWithWakeDate()
+                        }
+                        .onChange(of: wakeDate) { _, _ in
+                            syncSleepDateWithWakeDate()
+                        }
                     }
                     .background(.thinMaterial)
                     .cornerRadius(15)
@@ -169,21 +173,50 @@ struct SleepSessionEditorView: View {
         }
     }
 
-    // Propagate day change to the Start/End times
+    /// Synchronizes the sleep date to be properly connected to wake date.
+    /// Rule: Sleep time before noon (12-23h) = previous day, after midnight (0-11h) = same day as wake
+    func syncSleepDateWithWakeDate() {
+        let cal = Calendar.current
+        let sleepHour = cal.component(.hour, from: sleepDate)
+        let sleepMinute = cal.component(.minute, from: sleepDate)
+
+        // Get the wake day (the canonical session day)
+        let wakeDay = cal.startOfDay(for: wakeDate)
+
+        // Determine which day the sleep time should be on
+        let sleepDay: Date
+        if sleepHour < 12 {
+            // Post-midnight sleep (0:00 - 11:59) - same day as wake
+            sleepDay = wakeDay
+        } else {
+            // Pre-midnight sleep (12:00 - 23:59) - previous day
+            sleepDay = cal.date(byAdding: .day, value: -1, to: wakeDay) ?? wakeDay
+        }
+
+        // Update sleep date to the correct day (keeping time components)
+        if let newSleep = cal.date(bySettingHour: sleepHour, minute: sleepMinute, second: 0, of: sleepDay) {
+            // Only update if the day changed (avoid infinite loop from onChange)
+            if cal.startOfDay(for: sleepDate) != cal.startOfDay(for: newSleep) {
+                sleepDate = newSleep
+            }
+        }
+    }
+
+    // Propagate day change - adjusts times when user picks a new wake day
     func updateDatesRequestingNewDay(_ newDay: Date) {
         let cal = Calendar.current
 
         // 1. Capture current duration to preserve it
         let currentDuration = wakeDate.timeIntervalSince(sleepDate)
 
-        // 2. Update Sleep Date to the new day
-        let sleepComps = cal.dateComponents([.hour, .minute], from: sleepDate)
-        if let newSleep = cal.date(bySettingHour: sleepComps.hour!, minute: sleepComps.minute!, second: 0, of: newDay) {
-            sleepDate = newSleep
+        // 2. Update Wake Date to the new day (keeping same time)
+        let wakeComps = cal.dateComponents([.hour, .minute], from: wakeDate)
+        if let newWake = cal.date(bySettingHour: wakeComps.hour!, minute: wakeComps.minute!, second: 0, of: newDay) {
+            wakeDate = newWake
         }
 
-        // 3. Update Wake Date relative to the NEW sleep date to maintain duration
-        wakeDate = sleepDate.addingTimeInterval(currentDuration)
+        // 3. Sync sleep date to be properly connected to the new wake date
+        syncSleepDateWithWakeDate()
     }
 
     func save() {
