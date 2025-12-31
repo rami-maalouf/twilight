@@ -65,7 +65,7 @@ struct SupportView: View {
             .renderingMode(.template)
             .resizable()
             .aspectRatio(contentMode: .fit)
-            .frame(width: 30, height: 30)
+            .frame(width: 34, height: 34)
             .foregroundColor(theme.textPrimary)
         }
         .simultaneousGesture(TapGesture().onEnded {

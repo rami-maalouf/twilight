@@ -588,7 +588,7 @@ struct BlockedProfileView: View {
                                     .renderingMode(.template)
                                     .resizable()
                                     .aspectRatio(contentMode: .fit)
-                                    .frame(width: 24, height: 24)
+                                    .frame(width: 28, height: 28)
                                     .foregroundColor(theme.textPrimary)
                                 Text("Follow us on LinkedIn")
                                 Spacer()

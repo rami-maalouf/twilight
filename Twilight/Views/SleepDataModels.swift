@@ -12,6 +12,7 @@ struct DailySleepData: Identifiable {
 }
 
 // MARK: - Sleep Data Utilities
+@MainActor
 struct SleepDataUtils {
     static let baseHour = 18.0
 
