@@ -1,4 +1,5 @@
 import SwiftUI
+import TelemetryDeck
 
 // MARK: - Step 1: Welcome
 struct WelcomeStepView: View {
@@ -72,6 +73,9 @@ struct WelcomeStepView: View {
                         .foregroundColor(.white)
                         .cornerRadius(30)
                 }
+                .simultaneousGesture(TapGesture().onEnded {
+                    Analytics.track("Onboarding.Welcome.GetStarted.Tapped")
+                })
                 .padding(.horizontal)
                 .padding(.bottom, 30)
                 .opacity(showButton ? 1 : 0)
@@ -80,6 +84,7 @@ struct WelcomeStepView: View {
         }
         .navigationBarHidden(true)
         .onAppear {
+            Analytics.track("Onboarding.Welcome.Viewed")
             startEntranceAnimation()
         }
     }

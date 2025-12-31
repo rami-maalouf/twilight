@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import TelemetryDeck
 
 struct SleepSessionEditorView: View {
     @Environment(\.modelContext) private var modelContext
@@ -163,11 +164,23 @@ struct SleepSessionEditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") {
+                        Analytics.track("Logs.SessionEditor.Cancelled")
+                        dismiss()
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
-                        .bold()
+                    Button("Save") {
+                        save()
+                    }
+                    .bold()
+                }
+            }
+            .onAppear {
+                if existingSession == nil {
+                    Analytics.track("Logs.SessionEditor.NewSession.Viewed")
+                } else {
+                    Analytics.track("Logs.SessionEditor.EditSession.Viewed")
                 }
             }
         }
@@ -252,10 +265,12 @@ struct SleepSessionEditorView: View {
         }
 
         if let session = existingSession {
+            Analytics.track("Logs.SessionEditor.EditSession.Saved")
             session.startTime = sleepDate
             session.endTime = wakeDate
             // Tag?
         } else {
+            Analytics.track("Logs.SessionEditor.NewSession.Saved")
             let session = BlockedProfileSession(
                 tag: "Manual Log",
                 blockedProfile: profile

@@ -1,4 +1,5 @@
 import SwiftUI
+import TelemetryDeck
 
 // MARK: - Step 3: Notification Permission
 struct NotificationPermissionStepView: View {
@@ -117,8 +118,14 @@ struct NotificationPermissionStepView: View {
                             .foregroundColor(.black)
                             .cornerRadius(30)
                         }
+                        .simultaneousGesture(TapGesture().onEnded {
+                            Analytics.track("Onboarding.Notifications.Continue.Tapped")
+                        })
                     } else {
-                        Button(action: onRequestPermission) {
+                        Button(action: {
+                            Analytics.track("Onboarding.Notifications.TurnOn.Tapped")
+                            onRequestPermission()
+                        }) {
                             Text("Turn on Notifications")
                                 .font(.headline)
                                 .frame(maxWidth: .infinity)
@@ -132,6 +139,9 @@ struct NotificationPermissionStepView: View {
                             Text("Maybe later")
                                 .foregroundColor(theme.textSecondary)
                         }
+                        .simultaneousGesture(TapGesture().onEnded {
+                            Analytics.track("Onboarding.Notifications.MaybeLater.Tapped")
+                        })
                     }
                 }
                 .padding(.horizontal)
@@ -141,6 +151,9 @@ struct NotificationPermissionStepView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(theme.backgroundGradient, for: .navigationBar)
         .toolbarColorScheme(colorScheme, for: .navigationBar)
+        .onAppear {
+            Analytics.track("Onboarding.Notifications.Viewed")
+        }
     }
 
     private func featureRow(

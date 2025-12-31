@@ -1,4 +1,5 @@
 import SwiftUI
+import TelemetryDeck
 
 // MARK: - Step 4: NFC Setup
 struct NFCSetupStepView: View {
@@ -67,7 +68,10 @@ struct NFCSetupStepView: View {
 
                 // Actions at bottom
                 VStack(spacing: 16) {
-                    Button(action: onWrite) {
+                    Button(action: {
+                        Analytics.track("Onboarding.NFCSetup.WriteTag.Tapped")
+                        onWrite()
+                    }) {
                         HStack {
                             Image(systemName: scannedTag != nil ? "checkmark.circle.fill" : "wave.3.right")
                                 .font(.title3)
@@ -82,7 +86,10 @@ struct NFCSetupStepView: View {
                     }
 
                     if scannedTag != nil {
-                        Button(action: onFinish) {
+                        Button(action: {
+                            Analytics.track("Onboarding.NFCSetup.Continue.Tapped")
+                            onFinish()
+                        }) {
                             Text("Continue")
                                 .font(.headline)
                                 .frame(maxWidth: .infinity)
@@ -92,7 +99,10 @@ struct NFCSetupStepView: View {
                                 .cornerRadius(30)
                         }
                     } else {
-                        Button(action: onSkip) {
+                        Button(action: {
+                            Analytics.track("Onboarding.NFCSetup.Skip.Tapped")
+                            onSkip()
+                        }) {
                             Text("I'll use the app instead")
                                 .font(.subheadline)
                                 .foregroundColor(theme.textSecondary)
@@ -106,6 +116,9 @@ struct NFCSetupStepView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(theme.backgroundGradient, for: .navigationBar)
         .toolbarColorScheme(colorScheme, for: .navigationBar)
+        .onAppear {
+            Analytics.track("Onboarding.NFCSetup.Viewed")
+        }
     }
 }
 

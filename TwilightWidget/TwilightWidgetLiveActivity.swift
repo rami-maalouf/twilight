@@ -51,8 +51,8 @@ struct TwilightWidgetLiveActivity: Widget {
               .font(.headline)
               .fontWeight(.bold)
               .foregroundColor(.primary)
-            Image(systemName: "hourglass")
-              .foregroundColor(.purple)
+            Image(systemName: "moon.fill")
+              .foregroundColor(Color(red: 0, green: 212/255, blue: 1))
           }
 
           Text(context.attributes.name)
@@ -101,8 +101,8 @@ struct TwilightWidgetLiveActivity: Widget {
         DynamicIslandExpandedRegion(.center) {
           VStack(spacing: 8) {
             HStack(spacing: 6) {
-              Image(systemName: "hourglass")
-                .foregroundColor(.purple)
+              Image(systemName: "moon.fill")
+                .foregroundColor(Color(red: 0, green: 212/255, blue: 1))
               Text(context.attributes.name)
                 .font(.headline)
                 .fontWeight(.medium)
@@ -141,22 +141,18 @@ struct TwilightWidgetLiveActivity: Widget {
         }
       } compactLeading: {
         // Compact leading state
-        Image(systemName: "hourglass")
-          .foregroundColor(.purple)
+        Image(systemName: "moon.fill")
+          .foregroundColor(Color(red: 0, green: 212/255, blue: 1))
       } compactTrailing: {
         // Compact trailing state
-        Text(
-          context.attributes.name
-        )
-        .font(.caption)
-        .fontWeight(.semibold)
+        Text("😴")
       } minimal: {
         // Minimal state
-        Image(systemName: "hourglass")
-          .foregroundColor(.purple)
+        Image(systemName: "moon.fill")
+          .foregroundColor(Color(red: 0, green: 212/255, blue: 1))
       }
       .widgetURL(URL(string: "https://twilight.orbitlabs.studio"))
-      .keylineTint(Color.purple)
+      .keylineTint(Color(red: 0, green: 212/255, blue: 1))
     }
   }
 }

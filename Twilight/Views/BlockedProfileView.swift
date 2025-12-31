@@ -2,6 +2,7 @@ import FamilyControls
 import Foundation
 import SwiftData
 import SwiftUI
+import TelemetryDeck
 
 // Alert identifier for managing multiple alerts
 struct AlertIdentifier: Identifiable {
@@ -572,6 +573,9 @@ struct BlockedProfileView: View {
                                     .foregroundColor(.secondary)
                             }
                         }
+                        .simultaneousGesture(TapGesture().onEnded {
+                            Analytics.track("Settings.Community.Discord.Tapped")
+                        })
                         .foregroundColor(theme.textPrimary)
 
                         Link(
@@ -593,6 +597,9 @@ struct BlockedProfileView: View {
                                     .foregroundColor(.secondary)
                             }
                         }
+                        .simultaneousGesture(TapGesture().onEnded {
+                            Analytics.track("Settings.Community.LinkedIn.Tapped")
+                        })
                         .foregroundColor(theme.textPrimary)
 
                         Link(destination: URL(string: INSTAGRAM_URL)!) {
@@ -610,6 +617,9 @@ struct BlockedProfileView: View {
                                     .foregroundColor(.secondary)
                             }
                         }
+                        .simultaneousGesture(TapGesture().onEnded {
+                            Analytics.track("Settings.Community.Instagram.Tapped")
+                        })
                         .foregroundColor(theme.textPrimary)
                     } header: {
                         Text("Community")
@@ -618,12 +628,14 @@ struct BlockedProfileView: View {
                     }
                     Section("Development") {
                         Button("Restart Onboarding") {
+                            Analytics.track("Settings.Development.RestartOnboarding.Tapped")
                             SleepSettings.shared.isOnboarded = false
                             dismiss()
                         }
                         .foregroundColor(.red)
 
                         Button("Reset Sleep Data") {
+                            Analytics.track("Settings.Development.ResetSleepData.Tapped")
                             if let sessions = profile?.sessions {
                                 for session in sessions {
                                     modelContext.delete(session)

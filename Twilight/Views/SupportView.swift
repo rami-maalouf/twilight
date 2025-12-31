@@ -1,4 +1,5 @@
 import SwiftUI
+import TelemetryDeck
 
 // let THREADS_URL = "https://www.threads.com/@psycho.baller"
 let TWITTER_URL = "https://x.com/rami__maalouf"
@@ -67,30 +68,45 @@ struct SupportView: View {
             .frame(width: 30, height: 30)
             .foregroundColor(theme.textPrimary)
         }
+        .simultaneousGesture(TapGesture().onEnded {
+            Analytics.track("Support.Social.LinkedIn.Tapped")
+        })
         Link(destination: URL(string: INSTAGRAM_URL)!) {
           Image("Instagram")
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: 30, height: 30)
         }
+        .simultaneousGesture(TapGesture().onEnded {
+            Analytics.track("Support.Social.Instagram.Tapped")
+        })
         Link(destination: URL(string: YOUTUBE_URL)!) {
           Image("YouTube")
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: 30, height: 30)
         }
+        .simultaneousGesture(TapGesture().onEnded {
+            Analytics.track("Support.Social.YouTube.Tapped")
+        })
         Link(destination: URL(string: TWITTER_URL)!) {
           Image("Twitter")
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: 30, height: 30)
         }
+        .simultaneousGesture(TapGesture().onEnded {
+            Analytics.track("Support.Social.Twitter.Tapped")
+        })
         Link(destination: URL(string: GITHUB_URL)!) {
           Image("GitHub")
             .resizable()
             .aspectRatio(contentMode: .fit)
             .frame(width: 30, height: 30)
         }
+        .simultaneousGesture(TapGesture().onEnded {
+            Analytics.track("Support.Social.GitHub.Tapped")
+        })
       }
       .fadeInSlide(delay: 0.5)
 
@@ -104,6 +120,7 @@ struct SupportView: View {
         isLoading: donationManager.loadingTip,
         action: {
           if !donationManager.hasPurchasedTip {
+            Analytics.track("Support.Donate.Tapped")
             donationManager.tip()
           }
         }
@@ -113,6 +130,9 @@ struct SupportView: View {
     .padding(.horizontal, 20)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(theme.backgroundGradient.ignoresSafeArea())
+    .onAppear {
+        Analytics.track("Support.Viewed")
+    }
   }
 }
 

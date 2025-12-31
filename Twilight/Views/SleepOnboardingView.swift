@@ -1,6 +1,7 @@
 import FamilyControls
 import SwiftData
 import SwiftUI
+import TelemetryDeck
 import UserNotifications
 
 struct SleepOnboardingView: View {
@@ -63,6 +64,7 @@ struct SleepOnboardingView: View {
                     let url =
                         "https://twilight.orbitlabs.studio/profile/\(profileId.uuidString)"
                     nfcWriter.writeURL(url) { tagId in
+                        Analytics.track("Onboarding.NFCSetup.WriteTag.Success")
                         withAnimation { scannedTag = tagId }
                     }
                 },
@@ -93,6 +95,11 @@ struct SleepOnboardingView: View {
     }
 
     func finishOnboarding(nfcTagId: String? = nil) {
+        // Track onboarding completion
+        Analytics.track("Onboarding.Completed", with: [
+            "nfcTagWritten": nfcTagId != nil ? "true" : "false"
+        ])
+
         // Check if a sleep profile already exists - reuse it to preserve sleep data
         if let existingProfileId = SleepSettings.shared.sleepProfileId {
             // Profile already exists, just mark onboarding complete

@@ -1,0 +1,9 @@
+import TelemetryDeck
+
+/// Centralized analytics tracking helper for TelemetryDeck
+struct Analytics {
+    /// Track an event with optional parameters
+    static func track(_ event: String, with parameters: [String: String] = [:]) {
+        TelemetryDeck.signal(event, parameters: parameters)
+    }
+}

@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import TelemetryDeck
 
 struct SleepLogsView: View {
     @Environment(\.modelContext) private var context
@@ -61,8 +62,12 @@ struct SleepLogsView: View {
                             }
                         }
                     }
+                    .simultaneousGesture(TapGesture().onEnded {
+                        Analytics.track("Logs.EditSession.Tapped")
+                    })
                     .swipeActions {
                         Button("Delete", role: .destructive) {
+                            Analytics.track("Logs.DeleteSession.Completed")
                             delete(session)
                         }
                     }
@@ -71,7 +76,10 @@ struct SleepLogsView: View {
             .navigationTitle("Sleep Logs")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: { showingAddSheet = true }) {
+                    Button(action: {
+                        Analytics.track("Logs.AddSession.Tapped")
+                        showingAddSheet = true
+                    }) {
                         Image(systemName: "plus")
                     }
                 }
@@ -87,6 +95,9 @@ struct SleepLogsView: View {
             }
             .scrollContentBackground(.hidden)
             .background(theme.backgroundGradient)
+        }
+        .onAppear {
+            Analytics.track("Logs.Viewed")
         }
     }
 

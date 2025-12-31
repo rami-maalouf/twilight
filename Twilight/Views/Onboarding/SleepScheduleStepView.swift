@@ -1,4 +1,5 @@
 import SwiftUI
+import TelemetryDeck
 
 // MARK: - Step 2: Sleep Schedule
 struct SleepScheduleStepView: View {
@@ -51,6 +52,12 @@ struct SleepScheduleStepView: View {
                 )
                 .opacity(showPicker ? 1 : 0)
                 .scaleEffect(showPicker ? 1 : 0.9)
+                .onChange(of: sleepTime) { _, _ in
+                    Analytics.track("Onboarding.SleepSchedule.SleepTime.Changed")
+                }
+                .onChange(of: wakeTime) { _, _ in
+                    Analytics.track("Onboarding.SleepSchedule.WakeTime.Changed")
+                }
 
                 // Time labels below the picker
                 HStack(spacing: 40) {
@@ -85,6 +92,9 @@ struct SleepScheduleStepView: View {
                     .foregroundColor(.white)
                     .cornerRadius(30)
                 }
+                .simultaneousGesture(TapGesture().onEnded {
+                    Analytics.track("Onboarding.SleepSchedule.Continue.Tapped")
+                })
                 .padding(.horizontal)
                 .padding(.bottom, 30)
                 .opacity(showButton ? 1 : 0)
@@ -95,6 +105,7 @@ struct SleepScheduleStepView: View {
         .toolbarBackground(theme.backgroundGradient, for: .navigationBar)
         .toolbarColorScheme(colorScheme, for: .navigationBar)
         .onAppear {
+            Analytics.track("Onboarding.SleepSchedule.Viewed")
             startEntranceAnimations()
         }
     }
