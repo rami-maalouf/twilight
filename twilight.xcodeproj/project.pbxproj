@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		254DEB662F03B7C3000249F1 /* TelemetryDeck in Frameworks */ = {isa = PBXBuildFile; productRef = 254DEB652F03B7C3000249F1 /* TelemetryDeck */; };
 		8017130B2DE6C78C00B77FE1 /* DeviceActivity.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 80DBF6132CB776D100EEA8A6 /* DeviceActivity.framework */; };
 		803989B32CCC06D600E87F57 /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 803989B22CCC06D600E87F57 /* StoreKit.framework */; };
 		808A3C4C2E4ACD18002A7812 /* ManagedSettings.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 808A3C4B2E4ACD18002A7812 /* ManagedSettings.framework */; };
@@ -200,6 +201,7 @@
 			files = (
 				80F674AB2D6185510056977F /* CodeScanner in Frameworks */,
 				803989B32CCC06D600E87F57 /* StoreKit.framework in Frameworks */,
+				254DEB662F03B7C3000249F1 /* TelemetryDeck in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -321,6 +323,7 @@
 			name = twilight;
 			packageProductDependencies = (
 				80F674AA2D6185510056977F /* CodeScanner */,
+				254DEB652F03B7C3000249F1 /* TelemetryDeck */,
 			);
 			productName = twilight;
 			productReference = 801B20952CB363A10073E9E2 /* twilight.app */;
@@ -453,6 +456,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				8021D2462D61837E00A92114 /* XCRemoteSwiftPackageReference "CodeScanner" */,
+				254DEB642F03B7C3000249F1 /* XCRemoteSwiftPackageReference "SwiftSDK" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 801B20962CB363A10073E9E2 /* Products */;
@@ -1142,6 +1146,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		254DEB642F03B7C3000249F1 /* XCRemoteSwiftPackageReference "SwiftSDK" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/TelemetryDeck/SwiftSDK";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.11.0;
+			};
+		};
 		8021D2462D61837E00A92114 /* XCRemoteSwiftPackageReference "CodeScanner" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/twostraws/CodeScanner";
@@ -1153,6 +1165,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		254DEB652F03B7C3000249F1 /* TelemetryDeck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 254DEB642F03B7C3000249F1 /* XCRemoteSwiftPackageReference "SwiftSDK" */;
+			productName = TelemetryDeck;
+		};
 		80F674AA2D6185510056977F /* CodeScanner */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 8021D2462D61837E00A92114 /* XCRemoteSwiftPackageReference "CodeScanner" */;

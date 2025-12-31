@@ -9,6 +9,7 @@ import AppIntents
 import BackgroundTasks
 import SwiftData
 import SwiftUI
+import TelemetryDeck
 
 private let container: ModelContainer = {
   do {
@@ -36,6 +37,10 @@ struct TwilightApp: App {
   @StateObject private var sleepSettings = SleepSettings.shared
 
   init() {
+    // Initialize TelemetryDeck
+    let config = TelemetryDeck.Config(appID: "61CF9319-4B5B-4589-814F-79102A9E9163")
+    TelemetryDeck.initialize(config: config)
+
     TimersUtil.registerBackgroundTasks()
 
     // Schedule wind-down reminder notification on launch
