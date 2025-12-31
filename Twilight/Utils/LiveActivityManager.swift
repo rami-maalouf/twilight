@@ -78,7 +78,7 @@ class LiveActivityManager: ObservableObject {
     }
 
     // Create and start the activity
-    let profileName = session.blockedProfile.name
+    let profileName = "Rejuvenating..."//session.blockedProfile.name
     let message = FocusMessages.getRandomMessage()
     let attributes = TwilightWidgetAttributes(name: profileName, message: message)
     let contentState = TwilightWidgetAttributes.ContentState(
