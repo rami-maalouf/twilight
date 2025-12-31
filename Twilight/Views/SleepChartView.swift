@@ -87,7 +87,7 @@ struct SleepChartView: View {
             let startHour = Int(ceil(bottom))
             let endHour = Int(floor(top))
             let timeValues: [Double] = (startHour...endHour).compactMap { hour in
-                return hour.isMultiple(of: 2) ? Double(hour) : nil
+                return hour.isMultiple(of: 4) ? Double(hour) : nil
             }
 
             Chart {
