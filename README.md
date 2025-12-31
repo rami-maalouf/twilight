@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="./Twilight/Assets.xcassets/AppIcon.appiconset/AppIcon~ios-marketing.png" width="250" style="border-radius: 40px;">
+  <img src="./Twilight/logo.icon/Assets/icon-1766714509825.png" width="250" style="border-radius: 40px;">
 </p>
-
+<!--
 <p align="center">
 <a href="https://ko-fi.com/ramimaalouf" target="_blank"><img src="https://cdn.ko-fi.com/cdn/kofi-button.png?v=3" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
-</p>
+</p> -->
 
 <h1 align="center"><a href="https://testflight.apple.com/join/Zj1W3kmf">Twilight</a></h1>
 

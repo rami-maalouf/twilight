@@ -18,6 +18,7 @@ struct SleepDashboardView: View {
     @State private var showingMetricsInfo = false
     @State private var chartData: [DailySleepData] = []
     @State private var currentStreak: Int = 0
+    @State private var durationChangePercent: Double? = nil
     @State private var currentGreeting: String = ""
 
     enum ViewMode: String, CaseIterable, Identifiable {
@@ -265,13 +266,27 @@ struct SleepDashboardView: View {
                                                 }
                                             }
 
-                                            Text(
-                                                "\(SleepDataUtils.formatDuration(session.duration))"
-                                            )
-                                            .font(
-                                                .system(size: 34, weight: .bold)
-                                            )
-                                            .foregroundColor(theme.textPrimary)
+                                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                                Text(
+                                                    "\(SleepDataUtils.formatDuration(session.duration))"
+                                                )
+                                                .font(
+                                                    .system(size: 34, weight: .bold)
+                                                )
+                                                .foregroundColor(theme.textPrimary)
+
+                                                // Day-over-day change indicator
+                                                if let change = durationChangePercent {
+                                                    let isPositive = change >= 0
+                                                    HStack(spacing: 2) {
+                                                        Image(systemName: isPositive ? "arrow.up.right" : "arrow.down.right")
+                                                            .font(.system(size: 12, weight: .bold))
+                                                        Text("\(abs(Int(change)))%")
+                                                            .font(.system(size: 14, weight: .semibold))
+                                                    }
+                                                    .foregroundColor(isPositive ? .green : .red)
+                                                }
+                                            }
                                         } else {
                                             VStack(
                                                 alignment: .leading,
@@ -393,6 +408,7 @@ struct SleepDashboardView: View {
         guard let profileId = sleepSettings.sleepProfileId else {
             chartData = []
             currentStreak = 0
+            durationChangePercent = nil
             return
         }
 
@@ -406,6 +422,19 @@ struct SleepDashboardView: View {
 
         // Calculate streak
         currentStreak = SleepDataUtils.calculateStreak(sessions: profileSessions)
+
+        // Calculate day-over-day duration change
+        if chartData.count >= 2 {
+            let today = chartData[chartData.count - 1]
+            let yesterday = chartData[chartData.count - 2]
+            if yesterday.duration > 0 {
+                durationChangePercent = ((today.duration - yesterday.duration) / yesterday.duration) * 100
+            } else {
+                durationChangePercent = nil
+            }
+        } else {
+            durationChangePercent = nil
+        }
     }
 
     private func updateGreeting() {
