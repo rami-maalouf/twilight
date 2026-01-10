@@ -94,7 +94,7 @@ struct SleepChartView: View {
                 // 1. Duration Line (Background)
                 DurationChartContent(minY: minY, maxY: maxY, optimalDuration: optDuration)
 
-                // 2. Sleep Bars & Optimal Lines (Foreground)
+                // 2. Sleep Bars & Optimal Lidisablenes (Foreground)
                 SleepBarsContent(minY: minY, maxY: maxY)
 
                 // Selection indicator line only

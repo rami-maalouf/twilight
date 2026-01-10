@@ -38,8 +38,10 @@ struct TwilightApp: App {
 
   init() {
     // Initialize TelemetryDeck
+    #if !DEBUG
     let config = TelemetryDeck.Config(appID: "61CF9319-4B5B-4589-814F-79102A9E9163")
     TelemetryDeck.initialize(config: config)
+    #endif
 
     TimersUtil.registerBackgroundTasks()
 
@@ -101,7 +103,9 @@ struct TwilightApp: App {
         guard let currentSleepProfileId = sleepSettings.sleepProfileId,
               profileId == currentSleepProfileId.uuidString else {
             print("NFC tag profile ID (\(profileId)) does not match current sleep profile ID (\(sleepSettings.sleepProfileId?.uuidString ?? "nil")). Ignoring.")
+            #if !DEBUG
             TelemetryDeck.signal("NFC.Tag.RejectedOutdated")
+            #endif
             startegyManager.errorMessage = "This NFC tag is outdated. Please update it by rewriting the tag in the app settings."
             navigationManager.profileId = nil
             return
