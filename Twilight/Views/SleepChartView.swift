@@ -1,11 +1,20 @@
 import SwiftUI
 import Charts
 
+struct SleepChartInsight: Identifiable {
+    var id: String { title }
+    let title: String
+    let value: String
+    let subtitle: String
+    let tint: Color
+}
+
 struct SleepChartView: View {
     @EnvironmentObject var themeManager: ThemeManager
     let chartData: [DailySleepData]
     let optimalSleepTime: Date?
     let optimalWakeTime: Date?
+    let insightItems: [SleepChartInsight] = []
 
     @State private var selectedDay: String?
 
@@ -97,98 +106,108 @@ struct SleepChartView: View {
                 return hour.isMultiple(of: 4) ? Double(hour) : nil
             }
 
-            Chart {
-                // 1. Duration Line (Background)
-                DurationChartContent(
-                    minY: minY,
-                    maxY: maxY,
-                    optimalDuration: optDuration
-                )
-
-                // 2. Sleep Bars & Optimal Lidisablenes (Foreground)
-                SleepBarsContent(minY: minY, maxY: maxY)
-
-                // Selection indicator line only
-                if let selected = selectedDay {
-                    RuleMark(x: .value("Selected", selected))
-                        .foregroundStyle(Color.white.opacity(0.3))
-                        .lineStyle(StrokeStyle(lineWidth: 2))
-                }
-            }
-            .chartYScale(domain: bottom...top)
-            .chartXSelection(value: $selectedDay)
-            .chartYAxis {
-                // Right Axis: Time
-                AxisMarks(position: .trailing, values: timeValues) { value in
-                    AxisGridLine()
-                    if let val = value.as(Double.self) {
-                        // Hide label if it clashes with optimal sleep or wake times
-                        let clashSleep = optSleepOffset != nil && abs(val - optSleepOffset!) < collisionThreshold
-                        let clashWake = optWakeOffset != nil && abs(val - optWakeOffset!) < collisionThreshold
-
-                        if !clashSleep && !clashWake {
-                            let label = SleepDataUtils.formatTimeLabel(offset: -val)
-                            AxisValueLabel(label)
-                                .font(.system(size: 12))
-                                .foregroundStyle(themeManager.themeColor)
+            VStack(alignment: .leading, spacing: 12) {
+                if !insightItems.isEmpty {
+                    HStack(spacing: 8) {
+                        ForEach(insightItems) { item in
+                            SleepChartInsightPill(item: item)
                         }
                     }
                 }
 
-                // Left Axis: Duration (0-12h)
-                let range = top - bottom
-                let mappedValues = durationValues.map { bottom + ($0 / 12.0) * range }
+                Chart {
+                    // 1. Duration Line (Background)
+                    DurationChartContent(
+                        minY: minY,
+                        maxY: maxY,
+                        optimalDuration: optDuration
+                    )
 
-                AxisMarks(position: .leading, values: mappedValues) { value in
-                    if let val = value.as(Double.self),
-                       let index = mappedValues.firstIndex(of: val) {
-                        let originalHour = durationValues[index]
+                    // 2. Sleep Bars & Optimal Lidisablenes (Foreground)
+                    SleepBarsContent(minY: minY, maxY: maxY)
 
-                        // Hide label if it clashes with optimal duration
-                        let clashDuration = optDuration != nil && abs(originalHour - optDuration!) < collisionThreshold
-
-                        if !clashDuration {
-                            AxisValueLabel("\(Int(originalHour))h")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(.gray)
-                        }
+                    // Selection indicator line only
+                    if let selected = selectedDay {
+                        RuleMark(x: .value("Selected", selected))
+                            .foregroundStyle(Color.white.opacity(0.3))
+                            .lineStyle(StrokeStyle(lineWidth: 2))
                     }
                 }
-            }
-            .chartXAxis {
-                AxisMarks { value in
-                    if let day = value.as(String.self),
-                       let data = chartData.first(where: { $0.dayLabel == day }) {
-                        AxisValueLabel {
-                            VStack(spacing: 2) {
-                                Text(day)
+                .chartYScale(domain: bottom...top)
+                .chartXSelection(value: $selectedDay)
+                .chartYAxis {
+                    // Right Axis: Time
+                    AxisMarks(position: .trailing, values: timeValues) { value in
+                        AxisGridLine()
+                        if let val = value.as(Double.self) {
+                            // Hide label if it clashes with optimal sleep or wake times
+                            let clashSleep = optSleepOffset != nil && abs(val - optSleepOffset!) < collisionThreshold
+                            let clashWake = optWakeOffset != nil && abs(val - optWakeOffset!) < collisionThreshold
+
+                            if !clashSleep && !clashWake {
+                                let label = SleepDataUtils.formatTimeLabel(offset: -val)
+                                AxisValueLabel(label)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(themeManager.themeColor)
+                            }
+                        }
+                    }
+
+                    // Left Axis: Duration (0-12h)
+                    let range = top - bottom
+                    let mappedValues = durationValues.map { bottom + ($0 / 12.0) * range }
+
+                    AxisMarks(position: .leading, values: mappedValues) { value in
+                        if let val = value.as(Double.self),
+                           let index = mappedValues.firstIndex(of: val) {
+                            let originalHour = durationValues[index]
+
+                            // Hide label if it clashes with optimal duration
+                            let clashDuration = optDuration != nil && abs(originalHour - optDuration!) < collisionThreshold
+
+                            if !clashDuration {
+                                AxisValueLabel("\(Int(originalHour))h")
                                     .font(.system(size: 12, weight: .bold))
-                                Text("\(SleepDataUtils.formatDurationShort(data.duration))h")
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.gray)
                             }
                         }
                     }
                 }
-            }
-            .chartOverlay { proxy in
-                GeometryReader { geo in
-                    if let selected = selectedDay,
-                       let selectedData = chartData.first(where: { $0.dayLabel == selected }),
-                       let selectedIndex = chartData.firstIndex(where: { $0.dayLabel == selected }) {
-                        let previousData = selectedIndex > 0 ? chartData[selectedIndex - 1] : nil
-                        SleepDataPopover(
-                            data: selectedData,
-                            previousData: previousData,
-                            optimalSleepTime: optimalSleepTime,
-                            optimalWakeTime: optimalWakeTime,
-                            themeColor: themeManager.themeColor
-                        )
-                        .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                .chartXAxis {
+                    AxisMarks { value in
+                        if let day = value.as(String.self),
+                           let data = chartData.first(where: { $0.dayLabel == day }) {
+                            AxisValueLabel {
+                                VStack(spacing: 2) {
+                                    Text(day)
+                                        .font(.system(size: 12, weight: .bold))
+                                    Text("\(SleepDataUtils.formatDurationShort(data.duration))h")
+                                        .font(.system(size: 10, weight: .medium))
+                                        .foregroundColor(.secondary)
+                                }
+                            }
+                        }
                     }
                 }
+                .chartOverlay { proxy in
+                    GeometryReader { geo in
+                        if let selected = selectedDay,
+                           let selectedData = chartData.first(where: { $0.dayLabel == selected }),
+                           let selectedIndex = chartData.firstIndex(where: { $0.dayLabel == selected }) {
+                            let previousData = selectedIndex > 0 ? chartData[selectedIndex - 1] : nil
+                            SleepDataPopover(
+                                data: selectedData,
+                                previousData: previousData,
+                                optimalSleepTime: optimalSleepTime,
+                                optimalWakeTime: optimalWakeTime,
+                                themeColor: themeManager.themeColor
+                            )
+                            .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                        }
+                    }
+                }
+                .frame(height: insightItems.isEmpty ? 300 : 255)
             }
-            .frame(height: 300)
             .padding()
             .background(.thinMaterial)
             .cornerRadius(20)
@@ -298,6 +317,37 @@ struct SleepChartView: View {
             .foregroundStyle(themeManager.themeColor.opacity(0.7))
             .cornerRadius(4)
         }
+    }
+}
+
+private struct SleepChartInsightPill: View {
+    let item: SleepChartInsight
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(item.title.uppercased())
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Text(item.value)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(item.tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Text(item.subtitle)
+                .font(.caption2)
+                .foregroundColor(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 

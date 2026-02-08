@@ -474,18 +474,29 @@ private struct HomeMovingAverageCard: View {
     }
 
     private var chartDomain: ClosedRange<Double> {
-        let values = plottedSeries.compactMap(\.movingAverageHours) + [targetDurationHours]
-        guard let minValue = values.min(), let maxValue = values.max() else {
+        let dataValues = plottedSeries.compactMap(\.movingAverageHours)
+        guard let dataMin = dataValues.min(), let dataMax = dataValues.max() else {
             return 6...9
         }
 
-        var lower = max(0, minValue - 0.8)
-        var upper = min(12, maxValue + 0.8)
+        // Keep the line readable while minimizing dead space above/below the trend.
+        let dataRange = max(0.01, dataMax - dataMin)
+        let padding = max(0.18, dataRange * 0.12)
 
-        if upper - lower < 1.4 {
+        var lower = max(0, dataMin - padding)
+        var upper = min(12, dataMax + padding)
+
+        // Ensure the target line is still visible without adding large empty margins.
+        if targetDurationHours < lower {
+            lower = max(0, targetDurationHours - 0.14)
+        } else if targetDurationHours > upper {
+            upper = min(12, targetDurationHours + 0.14)
+        }
+
+        if upper - lower < 0.9 {
             let midpoint = (upper + lower) / 2.0
-            lower = max(0, midpoint - 0.7)
-            upper = min(12, midpoint + 0.7)
+            lower = max(0, midpoint - 0.45)
+            upper = min(12, midpoint + 0.45)
         }
 
         return lower...upper

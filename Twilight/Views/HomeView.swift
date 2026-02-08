@@ -6,6 +6,7 @@ struct HomeView: View {
   @Environment(\.modelContext) private var context
   @EnvironmentObject var requestAuthorizer: RequestAuthorizer
   @EnvironmentObject var strategyManager: StrategyManager
+  @EnvironmentObject var themeManager: ThemeManager
   @Query private var profiles: [BlockedProfiles]
 
   @ObservedObject var sleepSettings = SleepSettings.shared
@@ -95,6 +96,7 @@ struct HomeView: View {
                       }
                   }
               }
+              .tint(themeManager.themeColor)
           }
       }
       .onAppear {
@@ -165,4 +167,5 @@ private struct MissingSleepProfileView: View {
   HomeView()
     .environmentObject(RequestAuthorizer())
     .environmentObject(StrategyManager())
+    .environmentObject(ThemeManager.shared)
 }
