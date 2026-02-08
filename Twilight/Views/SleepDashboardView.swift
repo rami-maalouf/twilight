@@ -24,7 +24,7 @@ struct SleepDashboardView: View {
 
     enum ViewMode: String, CaseIterable, Identifiable {
         case week = "Week"
-        case month = "Month"
+        case movingAverage = "7-Night Avg"
 
         var id: String { self.rawValue }
     }
@@ -114,7 +114,7 @@ struct SleepDashboardView: View {
                                     }
                                 }
                                 .pickerStyle(.segmented)
-                                .frame(width: 150)
+                                .frame(width: 210)
                             }
                             .padding(.horizontal)
 
@@ -185,25 +185,12 @@ struct SleepDashboardView: View {
                                     optimalWakeTime: sleepSettings
                                         .optimalWakeTime
                                 )
-
+                            } else {
                                 HomeMovingAverageCard(
                                     series: movingAverageSeries,
                                     targetDurationHours: movingAverageTargetHours,
                                     theme: theme
                                 )
-
-                            } else {
-                                // Month / Calendar View
-                                // Reuse existing blocked sessions habit tracker
-                                BlockedSessionsHabitTracker(
-                                    sessions: sessions.filter {
-                                        // Filter only for sleep profile sessions if possible, or all sessions
-                                        $0.blockedProfile.id
-                                            == sleepSettings.sleepProfileId
-                                            && $0.isValidSession
-                                    }
-                                )
-                                .padding(.horizontal)
                             }
                         }
 
@@ -517,6 +504,57 @@ private struct HomeMovingAverageCard: View {
         return "\(prefix)\(String(format: "%.1f", delta))h vs 7d ago"
     }
 
+    private var weekDeltaHours: Double? {
+        guard
+            let latest = latestPoint?.movingAverageHours,
+            let previous = weekAgoPoint?.movingAverageHours
+        else { return nil }
+        return latest - previous
+    }
+
+    private var latestTargetDeltaHours: Double? {
+        guard let latest = latestPoint?.movingAverageHours else { return nil }
+        return latest - targetDurationHours
+    }
+
+    private var rangeHours: (Double, Double)? {
+        let values = plottedSeries.compactMap(\.movingAverageHours)
+        guard let minValue = values.min(), let maxValue = values.max() else {
+            return nil
+        }
+        return (minValue, maxValue)
+    }
+
+    private var rangeText: String {
+        guard let rangeHours else { return "-" }
+        return "\(String(format: "%.1f", rangeHours.0))-\(String(format: "%.1f", rangeHours.1))h"
+    }
+
+    private var trendDirectionText: String {
+        guard let delta = weekDeltaHours else { return "Need >14 nights" }
+        if delta > 0.05 { return "Improving" }
+        if delta < -0.05 { return "Declining" }
+        return "Stable"
+    }
+
+    private var trendColor: Color {
+        guard let delta = weekDeltaHours else { return theme.textSecondary }
+        if delta > 0.05 { return .green }
+        if delta < -0.05 { return .red }
+        return .orange
+    }
+
+    private var targetDirectionText: String {
+        guard let delta = latestTargetDeltaHours else { return "-" }
+        if delta >= 0 { return "Above target" }
+        return "Below target"
+    }
+
+    private var targetDeltaColor: Color {
+        guard let delta = latestTargetDeltaHours else { return theme.textSecondary }
+        return delta >= 0 ? .green : .orange
+    }
+
     private func nearestPoint(to date: Date?) -> SleepMovingAveragePoint? {
         guard let date else { return nil }
         return plottedSeries.min(by: {
@@ -527,6 +565,12 @@ private struct HomeMovingAverageCard: View {
     private func formatHours(_ value: Double?) -> String {
         guard let value else { return "-" }
         return "\(String(format: "%.1f", value))h"
+    }
+
+    private func formatSignedHours(_ value: Double?) -> String {
+        guard let value else { return "-" }
+        let prefix = value >= 0 ? "+" : ""
+        return "\(prefix)\(String(format: "%.1f", value))h"
     }
 
     var body: some View {
@@ -550,6 +594,29 @@ private struct HomeMovingAverageCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 24)
             } else {
+                HStack(spacing: 8) {
+                    MovingAverageInsightPill(
+                        title: "vs 7d ago",
+                        value: formatSignedHours(weekDeltaHours),
+                        subtitle: trendDirectionText,
+                        tint: trendColor
+                    )
+
+                    MovingAverageInsightPill(
+                        title: "vs target",
+                        value: formatSignedHours(latestTargetDeltaHours),
+                        subtitle: targetDirectionText,
+                        tint: targetDeltaColor
+                    )
+
+                    MovingAverageInsightPill(
+                        title: "range",
+                        value: rangeText,
+                        subtitle: "selected span",
+                        tint: theme.actionPrimary
+                    )
+                }
+
                 Chart {
                     ForEach(plottedSeries) { point in
                         if let hours = point.movingAverageHours {
@@ -621,9 +688,20 @@ private struct HomeMovingAverageCard: View {
                     Spacer()
 
                     if let selected = selectedPoint?.movingAverageHours {
-                        Text("Avg \(formatHours(selected))")
-                            .font(.caption.weight(.semibold))
-                            .foregroundColor(theme.textPrimary)
+                        HStack(spacing: 6) {
+                            Text("Avg \(formatHours(selected))")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(theme.textPrimary)
+
+                            let delta = selected - targetDurationHours
+                            Text("•")
+                                .font(.caption)
+                                .foregroundColor(theme.textSecondary)
+
+                            Text("\(formatSignedHours(delta)) vs target")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(delta >= 0 ? .green : .orange)
+                        }
                     }
                 }
 
@@ -648,6 +726,40 @@ private struct HomeMovingAverageCard: View {
         )
         .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: 5)
         .padding(.horizontal)
+    }
+}
+
+private struct MovingAverageInsightPill: View {
+    let title: String
+    let value: String
+    let subtitle: String
+    let tint: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title.uppercased())
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Text(value)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Text(subtitle)
+                .font(.caption2)
+                .foregroundColor(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
