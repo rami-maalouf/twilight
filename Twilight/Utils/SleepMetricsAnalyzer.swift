@@ -138,7 +138,22 @@ struct SleepMetricsAnalyzer {
         else {
             return records
         }
-        return records.filter { $0.date >= startDate }
+
+        guard !records.isEmpty else { return [] }
+
+        var low = 0
+        var high = records.count
+        while low < high {
+            let mid = (low + high) / 2
+            if records[mid].date < startDate {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+
+        guard low < records.count else { return [] }
+        return Array(records[low...])
     }
 
     func averageDuration(_ records: [SleepNightRecord]) -> Double? {
@@ -211,22 +226,7 @@ struct SleepMetricsAnalyzer {
     }
 
     func scheduleAccuracyScore(_ records: [SleepNightRecord]) -> Int {
-        guard
-            !records.isEmpty,
-            let sleepTarget = targetSleepOffset,
-            let wakeTarget = targetWakeOffset
-        else {
-            return 0
-        }
-
-        let totalDeviation = records.reduce(0.0) { partial, record in
-            partial
-                + abs(record.bedtimeOffset - sleepTarget)
-                + abs(record.wakeOffset - wakeTarget)
-        }
-
-        let averageDeviation = totalDeviation / Double(records.count * 2)
-        return max(0, 100 - Int(averageDeviation * 30.0))
+        scheduleAccuracyScoreInCollection(records)
     }
 
     func regularityScore(_ records: [SleepNightRecord]) -> Int {
@@ -267,18 +267,31 @@ struct SleepMetricsAnalyzer {
         _ records: [SleepNightRecord],
         window: Int = 7
     ) -> [SleepMovingAveragePoint] {
-        records.indices.map { index in
-            let startIndex = max(0, index - window + 1)
-            let slice = Array(records[startIndex...index])
-            let movingAverage: Double? =
-                slice.count >= window ? average(slice.map(\.durationHours)) : nil
+        guard !records.isEmpty else { return [] }
 
-            return SleepMovingAveragePoint(
-                date: records[index].date,
-                durationHours: records[index].durationHours,
-                movingAverageHours: movingAverage
+        var result: [SleepMovingAveragePoint] = []
+        result.reserveCapacity(records.count)
+
+        var rollingSum = 0.0
+        for index in records.indices {
+            rollingSum += records[index].durationHours
+            if index >= window {
+                rollingSum -= records[index - window].durationHours
+            }
+
+            let movingAverage: Double? =
+                index + 1 >= window ? (rollingSum / Double(window)) : nil
+
+            result.append(
+                SleepMovingAveragePoint(
+                    date: records[index].date,
+                    durationHours: records[index].durationHours,
+                    movingAverageHours: movingAverage
+                )
             )
         }
+
+        return result
     }
 
     func rollingConsistencySeries(
@@ -295,13 +308,11 @@ struct SleepMetricsAnalyzer {
                 )
             }
 
-            let startIndex = max(0, index - window + 1)
-            let slice = Array(records[startIndex...index])
-            let sleepConsistency = consistencyScore(
-                values: slice.map(\.bedtimeOffset)
-            )
-            let wakeConsistency = consistencyScore(values: slice.map(\.wakeOffset))
-            let scheduleAccuracy = scheduleAccuracyScore(slice)
+            let startIndex = index - window + 1
+            let slice = records[startIndex...index]
+            let sleepConsistency = consistencyScore(records: slice, keyPath: \.bedtimeOffset)
+            let wakeConsistency = consistencyScore(records: slice, keyPath: \.wakeOffset)
+            let scheduleAccuracy = scheduleAccuracyScoreInCollection(slice)
 
             return SleepConsistencyPoint(
                 date: records[index].date,
@@ -348,37 +359,34 @@ struct SleepMetricsAnalyzer {
     }
 
     func durationBuckets(_ records: [SleepNightRecord]) -> [SleepDurationBucket] {
+        let labels = ["<5h", "5-6h", "6-7h", "7-8h", "8-9h", "9h+"]
         guard !records.isEmpty else {
-            return [
-                SleepDurationBucket(label: "<5h", count: 0, share: 0),
-                SleepDurationBucket(label: "5-6h", count: 0, share: 0),
-                SleepDurationBucket(label: "6-7h", count: 0, share: 0),
-                SleepDurationBucket(label: "7-8h", count: 0, share: 0),
-                SleepDurationBucket(label: "8-9h", count: 0, share: 0),
-                SleepDurationBucket(label: "9h+", count: 0, share: 0),
-            ]
+            return labels.map { SleepDurationBucket(label: $0, count: 0, share: 0) }
         }
 
-        let ranges: [(label: String, min: Double, max: Double)] = [
-            ("<5h", 0, 5),
-            ("5-6h", 5, 6),
-            ("6-7h", 6, 7),
-            ("7-8h", 7, 8),
-            ("8-9h", 8, 9),
-            ("9h+", 9, 100),
-        ]
+        var counts = Array(repeating: 0, count: labels.count)
+        for record in records {
+            let duration = record.durationHours
+            switch duration {
+            case ..<5:
+                counts[0] += 1
+            case ..<6:
+                counts[1] += 1
+            case ..<7:
+                counts[2] += 1
+            case ..<8:
+                counts[3] += 1
+            case ..<9:
+                counts[4] += 1
+            default:
+                counts[5] += 1
+            }
+        }
 
-        return ranges.map { bucket in
-            let count = records.filter { record in
-                record.durationHours >= bucket.min
-                    && record.durationHours < bucket.max
-            }.count
+        return labels.enumerated().map { index, label in
+            let count = counts[index]
             let share = Double(count) / Double(records.count)
-            return SleepDurationBucket(
-                label: bucket.label,
-                count: count,
-                share: share
-            )
+            return SleepDurationBucket(label: label, count: count, share: share)
         }
     }
 
@@ -509,6 +517,47 @@ struct SleepMetricsAnalyzer {
             / Double(values.count)
         let stdDev = sqrt(variance)
         return max(0, 100 - Int(stdDev * 40))
+    }
+
+    private func consistencyScore<C: Collection>(
+        records: C,
+        keyPath: KeyPath<SleepNightRecord, Double>
+    ) -> Int where C.Element == SleepNightRecord {
+        guard !records.isEmpty else { return 0 }
+
+        let count = Double(records.count)
+        let sum = records.reduce(0.0) { partial, record in
+            partial + record[keyPath: keyPath]
+        }
+        let mean = sum / count
+
+        let variance = records.reduce(0.0) { partial, record in
+            let delta = record[keyPath: keyPath] - mean
+            return partial + (delta * delta)
+        } / count
+
+        let stdDev = sqrt(variance)
+        return max(0, 100 - Int(stdDev * 40))
+    }
+
+    private func scheduleAccuracyScoreInCollection<C: Collection>(_ records: C) -> Int
+    where C.Element == SleepNightRecord {
+        guard
+            !records.isEmpty,
+            let sleepTarget = targetSleepOffset,
+            let wakeTarget = targetWakeOffset
+        else {
+            return 0
+        }
+
+        let totalDeviation = records.reduce(0.0) { partial, record in
+            partial
+                + abs(record.bedtimeOffset - sleepTarget)
+                + abs(record.wakeOffset - wakeTarget)
+        }
+
+        let averageDeviation = totalDeviation / Double(records.count * 2)
+        return max(0, 100 - Int(averageDeviation * 30.0))
     }
 
     private func average(_ values: [Double]) -> Double? {

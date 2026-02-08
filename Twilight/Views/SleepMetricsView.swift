@@ -7,6 +7,14 @@ struct SleepMetricsView: View {
 
     let profile: BlockedProfiles
 
+    @State private var analyzer: SleepMetricsAnalyzer
+    @State private var rangeRecords: [SleepNightRecord]
+    @State private var movingAverageSeries: [SleepMovingAveragePoint]
+    @State private var consistencySeries: [SleepConsistencyPoint]
+    @State private var debtSeries: [SleepDebtPoint]
+    @State private var weekdayAverages: [SleepWeekdayAverage]
+    @State private var durationBuckets: [SleepDurationBucket]
+
     @State private var selectedRange: SleepMetricsRange = .ninetyDays
     @State private var showingMetricsGuide = false
     @State private var showingTimingSheet = false
@@ -20,36 +28,24 @@ struct SleepMetricsView: View {
         ThemeManager.shared.currentTheme(for: colorScheme)
     }
 
-    private var analyzer: SleepMetricsAnalyzer {
-        SleepMetricsAnalyzer(
+    init(profile: BlockedProfiles) {
+        self.profile = profile
+
+        let settings = SleepSettings.shared
+        let initialAnalyzer = SleepMetricsAnalyzer(
             sessions: profile.sessions,
-            optimalSleepTime: sleepSettings.optimalSleepTime,
-            optimalWakeTime: sleepSettings.optimalWakeTime
+            optimalSleepTime: settings.optimalSleepTime,
+            optimalWakeTime: settings.optimalWakeTime
         )
-    }
+        let initialRecords = initialAnalyzer.records(in: .ninetyDays)
 
-    private var rangeRecords: [SleepNightRecord] {
-        analyzer.records(in: selectedRange)
-    }
-
-    private var movingAverageSeries: [SleepMovingAveragePoint] {
-        analyzer.movingAverageSeries(rangeRecords, window: 7)
-    }
-
-    private var consistencySeries: [SleepConsistencyPoint] {
-        analyzer.rollingConsistencySeries(rangeRecords, window: 14)
-    }
-
-    private var debtSeries: [SleepDebtPoint] {
-        analyzer.cumulativeDebtSeries(rangeRecords)
-    }
-
-    private var weekdayAverages: [SleepWeekdayAverage] {
-        analyzer.weekdayAverages(rangeRecords)
-    }
-
-    private var durationBuckets: [SleepDurationBucket] {
-        analyzer.durationBuckets(rangeRecords)
+        _analyzer = State(initialValue: initialAnalyzer)
+        _rangeRecords = State(initialValue: initialRecords)
+        _movingAverageSeries = State(initialValue: initialAnalyzer.movingAverageSeries(initialRecords, window: 7))
+        _consistencySeries = State(initialValue: initialAnalyzer.rollingConsistencySeries(initialRecords, window: 14))
+        _debtSeries = State(initialValue: initialAnalyzer.cumulativeDebtSeries(initialRecords))
+        _weekdayAverages = State(initialValue: initialAnalyzer.weekdayAverages(initialRecords))
+        _durationBuckets = State(initialValue: initialAnalyzer.durationBuckets(initialRecords))
     }
 
     private var bedtimeRegularityPoints: [RegularityLinePoint] {
@@ -201,7 +197,7 @@ struct SleepMetricsView: View {
                     .ignoresSafeArea()
 
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
+                    LazyVStack(alignment: .leading, spacing: 20) {
                         Text(
                             "Long-range sleep intelligence from your full history: momentum, regularity, recovery, and behavior patterns."
                         )
@@ -710,13 +706,26 @@ struct SleepMetricsView: View {
                     .accessibilityLabel("Metrics Guide")
                 }
             }
-            .onChange(of: selectedRange) { _ in
+            .onChange(of: selectedRange) {
                 selectedCompositeDate = nil
                 selectedRegularityDate = nil
                 selectedDebtDate = nil
+                refreshDerivedData()
             }
-            .onChange(of: selectedRegularityFilter) { _ in
+            .onChange(of: selectedRegularityFilter) {
                 selectedRegularityDate = nil
+            }
+            .onChange(of: profile.sessions.count) {
+                refreshDerivedData()
+            }
+            .onChange(of: sleepSettings.optimalSleepTime) {
+                refreshDerivedData()
+            }
+            .onChange(of: sleepSettings.optimalWakeTime) {
+                refreshDerivedData()
+            }
+            .onAppear {
+                refreshDerivedData()
             }
             .sheet(isPresented: $showingTimingSheet) {
                 SleepTimingTimelineSheet(
@@ -953,6 +962,55 @@ struct SleepMetricsView: View {
         return Int(avg.rounded())
     }
 
+    private func refreshDerivedData() {
+        let updatedAnalyzer = SleepMetricsAnalyzer(
+            sessions: profile.sessions,
+            optimalSleepTime: sleepSettings.optimalSleepTime,
+            optimalWakeTime: sleepSettings.optimalWakeTime
+        )
+        analyzer = updatedAnalyzer
+
+        let updatedRecords = updatedAnalyzer.records(in: selectedRange)
+        rangeRecords = updatedRecords
+        movingAverageSeries = updatedAnalyzer.movingAverageSeries(updatedRecords, window: 7)
+        consistencySeries = updatedAnalyzer.rollingConsistencySeries(updatedRecords, window: 14)
+        debtSeries = updatedAnalyzer.cumulativeDebtSeries(updatedRecords)
+        weekdayAverages = updatedAnalyzer.weekdayAverages(updatedRecords)
+        durationBuckets = updatedAnalyzer.durationBuckets(updatedRecords)
+    }
+
+    private func nearestIndex<T>(
+        in sortedPoints: [T],
+        to date: Date,
+        date keyPath: KeyPath<T, Date>
+    ) -> Int? {
+        guard !sortedPoints.isEmpty else { return nil }
+
+        var low = 0
+        var high = sortedPoints.count
+
+        while low < high {
+            let mid = (low + high) / 2
+            if sortedPoints[mid][keyPath: keyPath] < date {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+
+        if low == 0 { return 0 }
+        if low >= sortedPoints.count { return sortedPoints.count - 1 }
+
+        let previousIndex = low - 1
+        let previousDate = sortedPoints[previousIndex][keyPath: keyPath]
+        let nextDate = sortedPoints[low][keyPath: keyPath]
+
+        let previousDistance = abs(previousDate.timeIntervalSince(date))
+        let nextDistance = abs(nextDate.timeIntervalSince(date))
+
+        return previousDistance <= nextDistance ? previousIndex : low
+    }
+
     private func nearestRegularityPoint(to date: Date?) -> SleepConsistencyPoint? {
         guard let date else { return nil }
 
@@ -962,23 +1020,26 @@ struct SleepMetricsView: View {
             }
         }
 
-        return visible.min(by: {
-            abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
-        })
+        guard let index = nearestIndex(in: visible, to: date, date: \.date) else {
+            return nil
+        }
+        return visible[index]
     }
 
     private func nearestCompositePoint(to date: Date?) -> SleepCompositePoint? {
         guard let date else { return nil }
-        return compositeRegularitySeries.min(by: {
-            abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
-        })
+        guard let index = nearestIndex(in: compositeRegularitySeries, to: date, date: \.date) else {
+            return nil
+        }
+        return compositeRegularitySeries[index]
     }
 
     private func nearestDebtPoint(to date: Date?) -> SleepDebtPoint? {
         guard let date else { return nil }
-        return debtSeries.min(by: {
-            abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
-        })
+        guard let index = nearestIndex(in: debtSeries, to: date, date: \.date) else {
+            return nil
+        }
+        return debtSeries[index]
     }
 
     private func averageDuration(forWeekdays weekdays: Set<Int>) -> Double? {
@@ -1203,38 +1264,31 @@ private struct SleepTimingTimelineSheet: View {
     let profile: BlockedProfiles
     let initialRange: SleepMetricsRange
 
+    @State private var analyzer: SleepMetricsAnalyzer
+    @State private var records: [SleepNightRecord]
+    @State private var timingPoints: [SleepTimingPoint]
     @State private var selectedRange: SleepMetricsRange
 
     init(profile: BlockedProfiles, initialRange: SleepMetricsRange) {
         self.profile = profile
         self.initialRange = initialRange
+
+        let settings = SleepSettings.shared
+        let initialAnalyzer = SleepMetricsAnalyzer(
+            sessions: profile.sessions,
+            optimalSleepTime: settings.optimalSleepTime,
+            optimalWakeTime: settings.optimalWakeTime
+        )
+        let initialRecords = initialAnalyzer.records(in: initialRange)
+
+        _analyzer = State(initialValue: initialAnalyzer)
+        _records = State(initialValue: initialRecords)
+        _timingPoints = State(initialValue: Self.makeTimingPoints(from: initialRecords))
         _selectedRange = State(initialValue: initialRange)
     }
 
     private var theme: AppTheme {
         ThemeManager.shared.currentTheme(for: colorScheme)
-    }
-
-    private var analyzer: SleepMetricsAnalyzer {
-        SleepMetricsAnalyzer(
-            sessions: profile.sessions,
-            optimalSleepTime: sleepSettings.optimalSleepTime,
-            optimalWakeTime: sleepSettings.optimalWakeTime
-        )
-    }
-
-    private var records: [SleepNightRecord] {
-        analyzer.records(in: selectedRange)
-    }
-
-    private var timingPoints: [SleepTimingPoint] {
-        records.map { record in
-            SleepTimingPoint(
-                date: record.date,
-                bedtimeOffset: record.bedtimeOffset,
-                wakeOffset: record.wakeOffset
-            )
-        }
     }
 
     private var timingDomain: ClosedRange<Double> {
@@ -1252,6 +1306,29 @@ private struct SleepTimingTimelineSheet: View {
 
     private var chartHeight: CGFloat {
         max(360, CGFloat(timingPoints.count) * 24)
+    }
+
+    private static func makeTimingPoints(from records: [SleepNightRecord]) -> [SleepTimingPoint] {
+        records.map { record in
+            SleepTimingPoint(
+                date: record.date,
+                bedtimeOffset: record.bedtimeOffset,
+                wakeOffset: record.wakeOffset
+            )
+        }
+    }
+
+    private func refreshData() {
+        let updatedAnalyzer = SleepMetricsAnalyzer(
+            sessions: profile.sessions,
+            optimalSleepTime: sleepSettings.optimalSleepTime,
+            optimalWakeTime: sleepSettings.optimalWakeTime
+        )
+        analyzer = updatedAnalyzer
+
+        let updatedRecords = updatedAnalyzer.records(in: selectedRange)
+        records = updatedRecords
+        timingPoints = Self.makeTimingPoints(from: updatedRecords)
     }
 
     private func formatTimelineTime(_ offset: Double, includeMinutes: Bool) -> String {
@@ -1384,6 +1461,21 @@ private struct SleepTimingTimelineSheet: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }
+            }
+            .onChange(of: selectedRange) {
+                refreshData()
+            }
+            .onChange(of: profile.sessions.count) {
+                refreshData()
+            }
+            .onChange(of: sleepSettings.optimalSleepTime) {
+                refreshData()
+            }
+            .onChange(of: sleepSettings.optimalWakeTime) {
+                refreshData()
+            }
+            .onAppear {
+                refreshData()
             }
         }
     }
