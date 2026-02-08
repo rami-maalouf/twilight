@@ -118,12 +118,27 @@ struct BlockedProfileView: View {
         profile != nil
     }
 
+    enum PresentationStyle {
+        case sheet
+        case screen
+    }
+
+    private var isSheetPresentation: Bool {
+        presentationStyle == .sheet
+    }
+
     private var isBlocking: Bool {
         strategyManager.activeSession?.isActive ?? false
     }
 
-    init(profile: BlockedProfiles? = nil) {
+    private let presentationStyle: PresentationStyle
+
+    init(
+        profile: BlockedProfiles? = nil,
+        presentationStyle: PresentationStyle = .sheet
+    ) {
         self.profile = profile
+        self.presentationStyle = presentationStyle
         _name = State(initialValue: profile?.name ?? "")
         _selectedActivity = State(
             initialValue: profile?.selectedActivity ?? FamilyActivitySelection()
@@ -630,7 +645,7 @@ struct BlockedProfileView: View {
                         Button("Restart Onboarding") {
                             Analytics.track("Settings.Development.RestartOnboarding.Tapped")
                             SleepSettings.shared.isOnboarded = false
-                            dismiss()
+                            dismissIfNeeded()
                         }
                         .foregroundColor(.red)
 
@@ -683,11 +698,13 @@ struct BlockedProfileView: View {
             // }
             .navigationTitle(isEditing ? "Sleep Settings" : "New Sleep Profile")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: { dismiss() }) {
-                        Image(systemName: "xmark")
+                if isSheetPresentation {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(action: { dismiss() }) {
+                            Image(systemName: "xmark")
+                        }
+                        .accessibilityLabel("Cancel")
                     }
-                    .accessibilityLabel("Cancel")
                 }
 
                 if isEditing, let validProfile = profile {
@@ -829,7 +846,7 @@ struct BlockedProfileView: View {
                         ),
                         primaryButton: .cancel(),
                         secondaryButton: .destructive(Text("Delete")) {
-                            dismiss()
+                            dismissIfNeeded()
                             if let profileToDelete = profile {
                                 do {
                                     try BlockedProfiles.deleteProfile(
@@ -926,12 +943,18 @@ struct BlockedProfileView: View {
                 DeviceActivityCenterUtil.scheduleTimerActivity(for: newProfile)
             }
 
-            dismiss()
+            dismissIfNeeded()
         } catch {
             alertIdentifier = AlertIdentifier(
                 id: .error,
                 errorMessage: error.localizedDescription
             )
+        }
+    }
+
+    private func dismissIfNeeded() {
+        if isSheetPresentation {
+            dismiss()
         }
     }
 }

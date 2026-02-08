@@ -1,3 +1,4 @@
+import Charts
 import SwiftData
 import SwiftUI
 
@@ -13,10 +14,10 @@ struct SleepDashboardView: View {
         var sessions: [BlockedProfileSession]
 
     @State private var viewMode: ViewMode = .week
-    @State private var showingSettings = false
-    @State private var showingLogs = false
     @State private var showingMetricsInfo = false
     @State private var chartData: [DailySleepData] = []
+    @State private var movingAverageSeries: [SleepMovingAveragePoint] = []
+    @State private var movingAverageTargetHours: Double = 8.0
     @State private var currentStreak: Int = 0
     @State private var durationChangePercent: Double? = nil
     @State private var currentGreeting: String = ""
@@ -87,19 +88,6 @@ struct SleepDashboardView: View {
                                     .foregroundColor(theme.textSecondary)
                             }
                             Spacer()
-
-                            Button(action: { showingLogs = true }) {
-                                Image(systemName: "list.bullet.clipboard")
-                                    .font(.title2)
-                                    .foregroundColor(theme.textPrimary)
-                            }
-                            .padding(.trailing, 8)
-
-                            Button(action: { showingSettings = true }) {
-                                Image(systemName: "gear")
-                                    .font(.title2)
-                                    .foregroundColor(theme.textPrimary)
-                            }
                         }
                         .padding(.horizontal)
 
@@ -197,12 +185,12 @@ struct SleepDashboardView: View {
                                     optimalWakeTime: sleepSettings
                                         .optimalWakeTime
                                 )
-                                .onAppear {
-                                    updateChartData()
-                                }
-                                .onChange(of: sessions) { _ in
-                                    updateChartData()
-                                }
+
+                                HomeMovingAverageCard(
+                                    series: movingAverageSeries,
+                                    targetDurationHours: movingAverageTargetHours,
+                                    theme: theme
+                                )
 
                             } else {
                                 // Month / Calendar View
@@ -381,24 +369,17 @@ struct SleepDashboardView: View {
                     .padding(.top)
                 }
             }  // End ZStack
-            .sheet(isPresented: $showingSettings) {
-                if let profile = sleepProfile {
-                    BlockedProfileView(profile: profile)
-                } else {
-                    Text("Error: No Sleep Profile Found")
-                }
-            }
-            .sheet(isPresented: $showingLogs) {
-                if let profile = sleepProfile {
-                    SleepLogsView(profile: profile)
-                }
-            }
             .sheet(isPresented: $showingMetricsInfo) {
                 MetricsExplanationView()
                     .presentationDetents([.fraction(0.6), .large])
                     .presentationDragIndicator(.visible)
             }
             .onAppear {
+                updateGreeting()
+                updateChartData()
+            }
+            .onChange(of: sessions) { _ in
+                updateChartData()
                 updateGreeting()
             }
         }
@@ -407,6 +388,8 @@ struct SleepDashboardView: View {
     private func updateChartData() {
         guard let profileId = sleepSettings.sleepProfileId else {
             chartData = []
+            movingAverageSeries = []
+            movingAverageTargetHours = 8.0
             currentStreak = 0
             durationChangePercent = nil
             return
@@ -419,6 +402,18 @@ struct SleepDashboardView: View {
 
         // Process into DailySleepData
         chartData = SleepDataUtils.process(sessions: profileSessions)
+
+        let metricsAnalyzer = SleepMetricsAnalyzer(
+            sessions: profileSessions,
+            optimalSleepTime: sleepSettings.optimalSleepTime,
+            optimalWakeTime: sleepSettings.optimalWakeTime
+        )
+        movingAverageTargetHours = metricsAnalyzer.targetDurationHours
+        movingAverageSeries = Array(
+            metricsAnalyzer
+                .movingAverageSeries(metricsAnalyzer.records(in: .all), window: 7)
+                .suffix(90)
+        )
 
         // Calculate streak
         currentStreak = SleepDataUtils.calculateStreak(sessions: profileSessions)
@@ -452,6 +447,207 @@ struct SleepDashboardView: View {
             optimalWakeTime: sleepSettings.optimalWakeTime,
             isSleeping: isSleeping
         )
+    }
+}
+
+private struct HomeMovingAverageCard: View {
+    let series: [SleepMovingAveragePoint]
+    let targetDurationHours: Double
+    let theme: AppTheme
+
+    @State private var selectedDate: Date?
+
+    private var plottedSeries: [SleepMovingAveragePoint] {
+        series.filter { $0.movingAverageHours != nil }
+    }
+
+    private var latestPoint: SleepMovingAveragePoint? {
+        plottedSeries.last
+    }
+
+    private var weekAgoPoint: SleepMovingAveragePoint? {
+        guard plottedSeries.count > 7 else { return nil }
+        return plottedSeries[plottedSeries.count - 8]
+    }
+
+    private var selectedPoint: SleepMovingAveragePoint? {
+        nearestPoint(to: selectedDate) ?? latestPoint
+    }
+
+    private var selectionBinding: Binding<Date?> {
+        Binding {
+            selectedDate
+        } set: { newValue in
+            guard let newValue else {
+                selectedDate = nil
+                return
+            }
+            selectedDate = nearestPoint(to: newValue)?.date
+        }
+    }
+
+    private var chartDomain: ClosedRange<Double> {
+        let values = plottedSeries.compactMap(\.movingAverageHours) + [targetDurationHours]
+        guard let minValue = values.min(), let maxValue = values.max() else {
+            return 6...9
+        }
+
+        var lower = max(0, minValue - 0.8)
+        var upper = min(12, maxValue + 0.8)
+
+        if upper - lower < 1.4 {
+            let midpoint = (upper + lower) / 2.0
+            lower = max(0, midpoint - 0.7)
+            upper = min(12, midpoint + 0.7)
+        }
+
+        return lower...upper
+    }
+
+    private var weekTrendText: String {
+        guard
+            let latest = latestPoint?.movingAverageHours,
+            let previous = weekAgoPoint?.movingAverageHours
+        else {
+            return "-"
+        }
+
+        let delta = latest - previous
+        let prefix = delta >= 0 ? "+" : ""
+        return "\(prefix)\(String(format: "%.1f", delta))h vs 7d ago"
+    }
+
+    private func nearestPoint(to date: Date?) -> SleepMovingAveragePoint? {
+        guard let date else { return nil }
+        return plottedSeries.min(by: {
+            abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
+        })
+    }
+
+    private func formatHours(_ value: Double?) -> String {
+        guard let value else { return "-" }
+        return "\(String(format: "%.1f", value))h"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("7-Night Moving Average")
+                    .font(.headline)
+                    .foregroundColor(theme.textPrimary)
+
+                Spacer()
+
+                Text(formatHours(latestPoint?.movingAverageHours))
+                    .font(.headline.weight(.semibold))
+                    .foregroundColor(theme.actionPrimary)
+            }
+
+            if plottedSeries.isEmpty {
+                Text("Track at least 7 nights to unlock your rolling average trend.")
+                    .font(.subheadline)
+                    .foregroundColor(theme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 24)
+            } else {
+                Chart {
+                    ForEach(plottedSeries) { point in
+                        if let hours = point.movingAverageHours {
+                            AreaMark(
+                                x: .value("Date", point.date, unit: .day),
+                                yStart: .value("Baseline", chartDomain.lowerBound),
+                                yEnd: .value("7-night average", hours)
+                            )
+                            .foregroundStyle(theme.actionPrimary.opacity(0.2))
+
+                            LineMark(
+                                x: .value("Date", point.date, unit: .day),
+                                y: .value("7-night average", hours)
+                            )
+                            .foregroundStyle(theme.actionPrimary)
+                            .lineStyle(StrokeStyle(lineWidth: 3))
+                            .interpolationMethod(.catmullRom)
+                        }
+                    }
+
+                    RuleMark(y: .value("Target", targetDurationHours))
+                        .foregroundStyle(.gray.opacity(0.8))
+                        .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
+
+                    if let selected = selectedPoint,
+                        let selectedHours = selected.movingAverageHours
+                    {
+                        RuleMark(x: .value("Selected", selected.date, unit: .day))
+                            .foregroundStyle(.white.opacity(0.4))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+
+                        PointMark(
+                            x: .value("Date", selected.date, unit: .day),
+                            y: .value("7-night average", selectedHours)
+                        )
+                        .foregroundStyle(.white)
+                        .symbolSize(56)
+                    }
+                }
+                .chartXSelection(value: selectionBinding)
+                .chartYScale(domain: chartDomain)
+                .chartYAxis {
+                    AxisMarks(position: .leading) { value in
+                        if let hours = value.as(Double.self) {
+                            AxisValueLabel("\(String(format: "%.1f", hours))h")
+                        }
+                    }
+                }
+                .chartXAxis {
+                    AxisMarks(values: .automatic(desiredCount: 5)) { value in
+                        AxisValueLabel(format: .dateTime.month().day())
+                    }
+                }
+                .chartPlotStyle { plotArea in
+                    plotArea.clipped()
+                }
+                .frame(height: 220)
+
+                HStack {
+                    Text(
+                        selectedPoint?.date.formatted(
+                            date: .abbreviated,
+                            time: .omitted
+                        ) ?? "Latest"
+                    )
+                    .font(.caption)
+                    .foregroundColor(theme.textSecondary)
+
+                    Spacer()
+
+                    if let selected = selectedPoint?.movingAverageHours {
+                        Text("Avg \(formatHours(selected))")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(theme.textPrimary)
+                    }
+                }
+
+                Text(weekTrendText)
+                    .font(.caption)
+                    .foregroundColor(theme.textSecondary)
+            }
+        }
+        .padding()
+        .background(.thinMaterial)
+        .cornerRadius(20)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(
+                    LinearGradient(
+                        colors: [.white.opacity(0.4), .white.opacity(0.1)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+        )
+        .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: 5)
+        .padding(.horizontal)
     }
 }
 

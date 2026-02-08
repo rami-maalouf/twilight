@@ -13,6 +13,7 @@ struct SleepLogsView: View {
 
     // We filter by the active sleep profile
     var profile: BlockedProfiles
+    var showsDoneButton: Bool = true
 
     // Sort by start time descending
     @Query(sort: \BlockedProfileSession.startTime, order: .reverse)
@@ -83,8 +84,10 @@ struct SleepLogsView: View {
                         Image(systemName: "plus")
                     }
                 }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Done") { dismiss() }
+                if showsDoneButton {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Done") { dismiss() }
+                    }
                 }
             }
             .sheet(item: $sessionToEdit) { session in

@@ -1,0 +1,523 @@
+import Foundation
+
+enum SleepMetricsRange: String, CaseIterable, Identifiable {
+    case thirtyDays = "30D"
+    case ninetyDays = "90D"
+    case oneYear = "1Y"
+    case all = "All"
+
+    var id: String { rawValue }
+
+    var days: Int? {
+        switch self {
+        case .thirtyDays:
+            return 30
+        case .ninetyDays:
+            return 90
+        case .oneYear:
+            return 365
+        case .all:
+            return nil
+        }
+    }
+}
+
+struct SleepNightRecord: Identifiable {
+    var id: Date { date }
+    let date: Date
+    let durationHours: Double
+    let bedtimeOffset: Double
+    let wakeOffset: Double
+    let midpointOffset: Double
+}
+
+struct SleepMovingAveragePoint: Identifiable {
+    var id: Date { date }
+    let date: Date
+    let durationHours: Double
+    let movingAverageHours: Double?
+}
+
+struct SleepConsistencyPoint: Identifiable {
+    var id: Date { date }
+    let date: Date
+    let sleepConsistency: Int?
+    let wakeConsistency: Int?
+    let scheduleAccuracy: Int?
+}
+
+struct SleepDebtPoint: Identifiable {
+    var id: Date { date }
+    let date: Date
+    let cumulativeHours: Double
+}
+
+struct SleepWeekdayAverage: Identifiable {
+    var id: Int { weekday }
+    let weekday: Int
+    let dayName: String
+    let averageHours: Double
+    let nights: Int
+}
+
+struct SleepDurationBucket: Identifiable {
+    var id: String { label }
+    let label: String
+    let count: Int
+    let share: Double
+}
+
+@MainActor
+struct SleepMetricsAnalyzer {
+    private let calendar = Calendar.current
+
+    let records: [SleepNightRecord]
+    let targetDurationHours: Double
+    let targetSleepOffset: Double?
+    let targetWakeOffset: Double?
+
+    init(
+        sessions: [BlockedProfileSession],
+        optimalSleepTime: Date?,
+        optimalWakeTime: Date?
+    ) {
+        let canonical = Self.canonicalSessions(from: sessions)
+        self.records = canonical.compactMap { session in
+            guard
+                let endTime = session.endTime,
+                let bedtimeOffset = SleepDataUtils.calculateTimeOffset(
+                    for: session.startTime
+                ),
+                let wakeOffset = SleepDataUtils.calculateTimeOffset(for: endTime)
+            else {
+                return nil
+            }
+
+            let durationHours = max(0, session.duration / 3600.0)
+            return SleepNightRecord(
+                date: session.sleepDate,
+                durationHours: durationHours,
+                bedtimeOffset: bedtimeOffset,
+                wakeOffset: wakeOffset,
+                midpointOffset: bedtimeOffset + (durationHours / 2.0)
+            )
+        }
+
+        self.targetDurationHours = Self.goalDurationHours(
+            optimalSleepTime: optimalSleepTime,
+            optimalWakeTime: optimalWakeTime
+        )
+        self.targetSleepOffset = SleepDataUtils.calculateTimeOffset(
+            for: optimalSleepTime
+        )
+        self.targetWakeOffset = SleepDataUtils.calculateTimeOffset(
+            for: optimalWakeTime
+        )
+    }
+
+    var firstTrackedDate: Date? {
+        records.first?.date
+    }
+
+    var dataRangeDays: Int {
+        guard let first = firstTrackedDate else { return 0 }
+        let today = calendar.startOfDay(for: Date())
+        return (calendar.dateComponents([.day], from: first, to: today).day ?? 0) + 1
+    }
+
+    func records(in range: SleepMetricsRange, relativeTo referenceDate: Date = Date())
+        -> [SleepNightRecord]
+    {
+        guard let days = range.days else { return records }
+        guard
+            let startDate = calendar.date(
+                byAdding: .day,
+                value: -(days - 1),
+                to: calendar.startOfDay(for: referenceDate)
+            )
+        else {
+            return records
+        }
+        return records.filter { $0.date >= startDate }
+    }
+
+    func averageDuration(_ records: [SleepNightRecord]) -> Double? {
+        average(records.map(\.durationHours))
+    }
+
+    func medianDuration(_ records: [SleepNightRecord]) -> Double? {
+        let values = records.map(\.durationHours).sorted()
+        guard !values.isEmpty else { return nil }
+        if values.count.isMultiple(of: 2) {
+            let left = values[(values.count / 2) - 1]
+            let right = values[values.count / 2]
+            return (left + right) / 2.0
+        }
+        return values[values.count / 2]
+    }
+
+    func trackingCoverage(
+        _ records: [SleepNightRecord],
+        in range: SleepMetricsRange
+    ) -> Int {
+        guard !records.isEmpty else { return 0 }
+
+        let denominator: Double
+        if let rangeDays = range.days {
+            denominator = Double(max(1, rangeDays))
+        } else {
+            denominator = Double(max(1, dataRangeDays))
+        }
+
+        let ratio = Double(records.count) / denominator
+        return Int((min(max(ratio, 0), 1) * 100).rounded())
+    }
+
+    func goalHitRate(
+        _ records: [SleepNightRecord],
+        toleranceHours: Double = 0.75
+    ) -> Int {
+        guard !records.isEmpty else { return 0 }
+        let hits = records.filter {
+            abs($0.durationHours - targetDurationHours) <= toleranceHours
+        }.count
+        return Int((Double(hits) / Double(records.count) * 100).rounded())
+    }
+
+    func durationTrendPercent(
+        _ records: [SleepNightRecord],
+        window: Int = 7
+    ) -> Double? {
+        guard records.count >= window * 2 else { return nil }
+        let current = Array(records.suffix(window))
+        let previous = Array(records.dropLast(window).suffix(window))
+        guard
+            let currentAvg = average(current.map(\.durationHours)),
+            let previousAvg = average(previous.map(\.durationHours)),
+            previousAvg > 0
+        else {
+            return nil
+        }
+
+        return ((currentAvg - previousAvg) / previousAvg) * 100.0
+    }
+
+    func sleepConsistencyScore(_ records: [SleepNightRecord]) -> Int {
+        consistencyScore(values: records.map(\.bedtimeOffset))
+    }
+
+    func wakeConsistencyScore(_ records: [SleepNightRecord]) -> Int {
+        consistencyScore(values: records.map(\.wakeOffset))
+    }
+
+    func scheduleAccuracyScore(_ records: [SleepNightRecord]) -> Int {
+        guard
+            !records.isEmpty,
+            let sleepTarget = targetSleepOffset,
+            let wakeTarget = targetWakeOffset
+        else {
+            return 0
+        }
+
+        let totalDeviation = records.reduce(0.0) { partial, record in
+            partial
+                + abs(record.bedtimeOffset - sleepTarget)
+                + abs(record.wakeOffset - wakeTarget)
+        }
+
+        let averageDeviation = totalDeviation / Double(records.count * 2)
+        return max(0, 100 - Int(averageDeviation * 30.0))
+    }
+
+    func regularityScore(_ records: [SleepNightRecord]) -> Int {
+        let bedtime = sleepConsistencyScore(records)
+        let wake = wakeConsistencyScore(records)
+        return (bedtime + wake) / 2
+    }
+
+    func socialJetlagHours(_ records: [SleepNightRecord]) -> Double? {
+        guard !records.isEmpty else { return nil }
+
+        let weekends = records.filter { record in
+            let weekday = calendar.component(.weekday, from: record.date)
+            return weekday == 1 || weekday == 7
+        }
+        let weekdays = records.filter { record in
+            let weekday = calendar.component(.weekday, from: record.date)
+            return weekday >= 2 && weekday <= 6
+        }
+
+        guard
+            let weekendMidpoint = average(weekends.map(\.midpointOffset)),
+            let weekdayMidpoint = average(weekdays.map(\.midpointOffset))
+        else {
+            return nil
+        }
+
+        return wrappedHourDifference(weekendMidpoint, weekdayMidpoint)
+    }
+
+    func cumulativeDebtHours(_ records: [SleepNightRecord]) -> Double {
+        records.reduce(0.0) { partial, record in
+            partial + (record.durationHours - targetDurationHours)
+        }
+    }
+
+    func movingAverageSeries(
+        _ records: [SleepNightRecord],
+        window: Int = 7
+    ) -> [SleepMovingAveragePoint] {
+        records.indices.map { index in
+            let startIndex = max(0, index - window + 1)
+            let slice = Array(records[startIndex...index])
+            let movingAverage: Double? =
+                slice.count >= window ? average(slice.map(\.durationHours)) : nil
+
+            return SleepMovingAveragePoint(
+                date: records[index].date,
+                durationHours: records[index].durationHours,
+                movingAverageHours: movingAverage
+            )
+        }
+    }
+
+    func rollingConsistencySeries(
+        _ records: [SleepNightRecord],
+        window: Int = 14
+    ) -> [SleepConsistencyPoint] {
+        records.indices.map { index in
+            guard index + 1 >= window else {
+                return SleepConsistencyPoint(
+                    date: records[index].date,
+                    sleepConsistency: nil,
+                    wakeConsistency: nil,
+                    scheduleAccuracy: nil
+                )
+            }
+
+            let startIndex = max(0, index - window + 1)
+            let slice = Array(records[startIndex...index])
+            let sleepConsistency = consistencyScore(
+                values: slice.map(\.bedtimeOffset)
+            )
+            let wakeConsistency = consistencyScore(values: slice.map(\.wakeOffset))
+            let scheduleAccuracy = scheduleAccuracyScore(slice)
+
+            return SleepConsistencyPoint(
+                date: records[index].date,
+                sleepConsistency: sleepConsistency,
+                wakeConsistency: wakeConsistency,
+                scheduleAccuracy: scheduleAccuracy
+            )
+        }
+    }
+
+    func cumulativeDebtSeries(_ records: [SleepNightRecord]) -> [SleepDebtPoint] {
+        var running = 0.0
+        return records.map { record in
+            running += (record.durationHours - targetDurationHours)
+            return SleepDebtPoint(date: record.date, cumulativeHours: running)
+        }
+    }
+
+    func weekdayAverages(_ records: [SleepNightRecord]) -> [SleepWeekdayAverage] {
+        var totals: [Int: (duration: Double, nights: Int)] = [:]
+
+        for record in records {
+            let weekday = calendar.component(.weekday, from: record.date)
+            let current = totals[weekday] ?? (0, 0)
+            totals[weekday] = (
+                duration: current.duration + record.durationHours,
+                nights: current.nights + 1
+            )
+        }
+
+        return (1...7).map { weekday in
+            let entry = totals[weekday]
+            let nights = entry?.nights ?? 0
+            let average =
+                nights > 0 ? (entry?.duration ?? 0) / Double(nights) : 0
+
+            return SleepWeekdayAverage(
+                weekday: weekday,
+                dayName: calendar.shortWeekdaySymbols[weekday - 1],
+                averageHours: average,
+                nights: nights
+            )
+        }
+    }
+
+    func durationBuckets(_ records: [SleepNightRecord]) -> [SleepDurationBucket] {
+        guard !records.isEmpty else {
+            return [
+                SleepDurationBucket(label: "<5h", count: 0, share: 0),
+                SleepDurationBucket(label: "5-6h", count: 0, share: 0),
+                SleepDurationBucket(label: "6-7h", count: 0, share: 0),
+                SleepDurationBucket(label: "7-8h", count: 0, share: 0),
+                SleepDurationBucket(label: "8-9h", count: 0, share: 0),
+                SleepDurationBucket(label: "9h+", count: 0, share: 0),
+            ]
+        }
+
+        let ranges: [(label: String, min: Double, max: Double)] = [
+            ("<5h", 0, 5),
+            ("5-6h", 5, 6),
+            ("6-7h", 6, 7),
+            ("7-8h", 7, 8),
+            ("8-9h", 8, 9),
+            ("9h+", 9, 100),
+        ]
+
+        return ranges.map { bucket in
+            let count = records.filter { record in
+                record.durationHours >= bucket.min
+                    && record.durationHours < bucket.max
+            }.count
+            let share = Double(count) / Double(records.count)
+            return SleepDurationBucket(
+                label: bucket.label,
+                count: count,
+                share: share
+            )
+        }
+    }
+
+    func currentStreak() -> Int {
+        let trackedDays = Set(records.map(\.date))
+        let today = calendar.startOfDay(for: Date())
+
+        var currentDay = today
+        if !trackedDays.contains(today) {
+            guard
+                let yesterday = calendar.date(
+                    byAdding: .day,
+                    value: -1,
+                    to: today
+                ),
+                trackedDays.contains(yesterday)
+            else {
+                return 0
+            }
+            currentDay = yesterday
+        }
+
+        var streak = 0
+        while trackedDays.contains(currentDay) {
+            streak += 1
+            guard
+                let previous = calendar.date(
+                    byAdding: .day,
+                    value: -1,
+                    to: currentDay
+                )
+            else {
+                break
+            }
+            currentDay = previous
+        }
+
+        return streak
+    }
+
+    func longestStreak() -> Int {
+        guard !records.isEmpty else { return 0 }
+        let uniqueDates = Array(Set(records.map(\.date))).sorted()
+
+        var longest = 1
+        var current = 1
+
+        for index in 1..<uniqueDates.count {
+            let previous = uniqueDates[index - 1]
+            let currentDate = uniqueDates[index]
+            let dayDiff = calendar.dateComponents(
+                [.day],
+                from: previous,
+                to: currentDate
+            ).day ?? 0
+
+            if dayDiff == 1 {
+                current += 1
+                longest = max(longest, current)
+            } else {
+                current = 1
+            }
+        }
+
+        return longest
+    }
+
+    private static func canonicalSessions(
+        from sessions: [BlockedProfileSession]
+    ) -> [BlockedProfileSession] {
+        let valid = sessions
+            .filter { $0.endTime != nil && $0.isValidSession }
+            .sorted { $0.startTime < $1.startTime }
+
+        var bestSessionByDate: [Date: BlockedProfileSession] = [:]
+
+        for session in valid {
+            let date = session.sleepDate
+            if let existing = bestSessionByDate[date] {
+                if session.duration > existing.duration {
+                    bestSessionByDate[date] = session
+                }
+            } else {
+                bestSessionByDate[date] = session
+            }
+        }
+
+        return bestSessionByDate.values.sorted { $0.sleepDate < $1.sleepDate }
+    }
+
+    private static func goalDurationHours(
+        optimalSleepTime: Date?,
+        optimalWakeTime: Date?
+    ) -> Double {
+        guard
+            let optimalSleepTime,
+            let optimalWakeTime
+        else {
+            return 8.0
+        }
+
+        let calendar = Calendar.current
+        let sleepComponents = calendar.dateComponents(
+            [.hour, .minute],
+            from: optimalSleepTime
+        )
+        let wakeComponents = calendar.dateComponents(
+            [.hour, .minute],
+            from: optimalWakeTime
+        )
+
+        let sleepHour = Double(sleepComponents.hour ?? 22)
+            + Double(sleepComponents.minute ?? 0) / 60.0
+        let wakeHour = Double(wakeComponents.hour ?? 7)
+            + Double(wakeComponents.minute ?? 0) / 60.0
+
+        var duration = wakeHour - sleepHour
+        if duration < 0 {
+            duration += 24
+        }
+        return duration
+    }
+
+    private func consistencyScore(values: [Double]) -> Int {
+        guard !values.isEmpty else { return 0 }
+        let mean = values.reduce(0.0, +) / Double(values.count)
+        let variance = values.map { pow($0 - mean, 2.0) }.reduce(0.0, +)
+            / Double(values.count)
+        let stdDev = sqrt(variance)
+        return max(0, 100 - Int(stdDev * 40))
+    }
+
+    private func average(_ values: [Double]) -> Double? {
+        guard !values.isEmpty else { return nil }
+        return values.reduce(0.0, +) / Double(values.count)
+    }
+
+    private func wrappedHourDifference(_ lhs: Double, _ rhs: Double) -> Double {
+        let raw = abs(lhs - rhs).truncatingRemainder(dividingBy: 24)
+        return min(raw, 24 - raw)
+    }
+}

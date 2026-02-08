@@ -9,6 +9,13 @@ struct SleepChartView: View {
 
     @State private var selectedDay: String?
 
+    private func normalizedDurationY(hours: Double, minY: Double, maxY: Double) -> Double {
+        let top = -minY
+        let bottom = -maxY
+        let range = top - bottom
+        return bottom + (hours / 12.0) * range
+    }
+
     var body: some View {
         if chartData.isEmpty {
             // Empty State
@@ -92,7 +99,11 @@ struct SleepChartView: View {
 
             Chart {
                 // 1. Duration Line (Background)
-                DurationChartContent(minY: minY, maxY: maxY, optimalDuration: optDuration)
+                DurationChartContent(
+                    minY: minY,
+                    maxY: maxY,
+                    optimalDuration: optDuration
+                )
 
                 // 2. Sleep Bars & Optimal Lidisablenes (Foreground)
                 SleepBarsContent(minY: minY, maxY: maxY)
@@ -152,8 +163,8 @@ struct SleepChartView: View {
                             VStack(spacing: 2) {
                                 Text(day)
                                     .font(.system(size: 12, weight: .bold))
-                                Text(SleepDataUtils.formatDurationShort(data.duration))
-                                    .font(.system(size: 11))
+                                Text("\(SleepDataUtils.formatDurationShort(data.duration))h")
+                                    .font(.system(size: 10, weight: .medium))
                                     .foregroundColor(.secondary)
                             }
                         }
@@ -200,12 +211,17 @@ struct SleepChartView: View {
     // MARK: - Sub-Components
 
     @ChartContentBuilder
-    func DurationChartContent(minY: Double, maxY: Double, optimalDuration: Double?) -> some ChartContent {
+    func DurationChartContent(
+        minY: Double,
+        maxY: Double,
+        optimalDuration: Double?
+    ) -> some ChartContent {
         if let optimalDuration = optimalDuration {
-            let top = -minY
-            let bottom = -maxY
-            let range = top - bottom
-            let normalizedY = bottom + (optimalDuration / 12.0) * range
+            let normalizedY = normalizedDurationY(
+                hours: optimalDuration,
+                minY: minY,
+                maxY: maxY
+            )
 
             RuleMark(y: .value("Optimal Duration", normalizedY))
                 .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
@@ -220,10 +236,11 @@ struct SleepChartView: View {
 
         ForEach(chartData) { data in
             let durationHours = data.duration / 3600.0
-            let top = -minY
-            let bottom = -maxY
-            let range = top - bottom
-            let normalizedY = bottom + (durationHours / 12.0) * range
+            let normalizedY = normalizedDurationY(
+                hours: durationHours,
+                minY: minY,
+                maxY: maxY
+            )
 
             LineMark(
                 x: .value("Day", data.dayLabel),
@@ -239,6 +256,7 @@ struct SleepChartView: View {
             )
             .foregroundStyle(.gray)
             .symbolSize(30)
+
         }
     }
 
