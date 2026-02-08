@@ -55,6 +55,46 @@ struct SleepDashboardView: View {
         ThemeManager.shared.currentTheme(for: colorScheme)
     }
 
+    private var weeklyInsightItems: [SleepChartInsight] {
+        let avg = SleepDataUtils.formatAvgDuration(
+            SleepDataUtils.calculateAverageDuration(for: chartData)
+        )
+        let sleepConsistency = SleepDataUtils.calculateSleepConsistency(data: chartData)
+        let wakeConsistency = SleepDataUtils.calculateWakeConsistency(data: chartData)
+        let accuracy = SleepDataUtils.calculateAccuracy(
+            data: chartData,
+            optimalSleepTime: sleepSettings.optimalSleepTime,
+            optimalWakeTime: sleepSettings.optimalWakeTime
+        )
+
+        return [
+            SleepChartInsight(
+                title: "avg sleep",
+                value: "\(avg.hours)h \(avg.minutes)m",
+                subtitle: "last 7 nights",
+                tint: theme.actionPrimary
+            ),
+            SleepChartInsight(
+                title: "sleep cons.",
+                value: "\(sleepConsistency)%",
+                subtitle: "bedtime rhythm",
+                tint: .indigo
+            ),
+            SleepChartInsight(
+                title: "wake cons.",
+                value: "\(wakeConsistency)%",
+                subtitle: "wake rhythm",
+                tint: .orange
+            ),
+            SleepChartInsight(
+                title: "accuracy",
+                value: "\(accuracy)%",
+                subtitle: "target match",
+                tint: .green
+            ),
+        ]
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -67,7 +107,7 @@ struct SleepDashboardView: View {
                     .ignoresSafeArea()
 
                 ScrollView {
-                    VStack(spacing: 30) {
+                    VStack(spacing: 16) {
                         // Header
                         HStack {
                             VStack(alignment: .leading) {
@@ -118,64 +158,6 @@ struct SleepDashboardView: View {
                             }
                             .padding(.horizontal)
 
-                            // Statistics Section (Average, Sleep Cons., Wake Cons., Accuracy)
-                            HStack(spacing: 8) {
-                                // 1. Average Sleep
-                                let avgString =
-                                    SleepDataUtils.formatAvgDuration(
-                                        SleepDataUtils.calculateAverageDuration(
-                                            for: chartData
-                                        )
-                                    )
-                                StatView(
-                                    title: "AVG. SLEEP",
-                                    value:
-                                        "\(avgString.hours)h \(avgString.minutes)m",
-                                    theme: theme
-                                )
-                                .frame(maxWidth: .infinity, alignment: .leading)
-
-                                // 2. Sleep Consistency
-                                let sleepCons =
-                                    SleepDataUtils.calculateSleepConsistency(
-                                        data: chartData
-                                    )
-                                StatView(
-                                    title: "SLEEP CONS.",
-                                    value: "\(sleepCons)%",
-                                    theme: theme
-                                )
-                                .frame(maxWidth: .infinity, alignment: .leading)
-
-                                // 3. Wake Consistency
-                                let wakeCons =
-                                    SleepDataUtils.calculateWakeConsistency(
-                                        data: chartData
-                                    )
-                                StatView(
-                                    title: "WAKE CONS.",
-                                    value: "\(wakeCons)%",
-                                    theme: theme
-                                )
-                                .frame(maxWidth: .infinity, alignment: .leading)
-
-                                // 4. Accuracy
-                                let accuracy = SleepDataUtils.calculateAccuracy(
-                                    data: chartData,
-                                    optimalSleepTime: sleepSettings
-                                        .optimalSleepTime,
-                                    optimalWakeTime: sleepSettings
-                                        .optimalWakeTime
-                                )
-                                StatView(
-                                    title: "ACCURACY",
-                                    value: "\(accuracy)%",
-                                    theme: theme
-                                )
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .padding(.horizontal)
-
                             if viewMode == .week {
                                 // Separated Chart Component
                                 SleepChartView(
@@ -183,7 +165,8 @@ struct SleepDashboardView: View {
                                     optimalSleepTime: sleepSettings
                                         .optimalSleepTime,
                                     optimalWakeTime: sleepSettings
-                                        .optimalWakeTime
+                                        .optimalWakeTime,
+                                    insightItems: weeklyInsightItems
                                 )
                             } else {
                                 HomeMovingAverageCard(

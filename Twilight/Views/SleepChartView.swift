@@ -14,9 +14,21 @@ struct SleepChartView: View {
     let chartData: [DailySleepData]
     let optimalSleepTime: Date?
     let optimalWakeTime: Date?
-    let insightItems: [SleepChartInsight] = []
+    let insightItems: [SleepChartInsight]
 
     @State private var selectedDay: String?
+
+    init(
+        chartData: [DailySleepData],
+        optimalSleepTime: Date?,
+        optimalWakeTime: Date?,
+        insightItems: [SleepChartInsight] = []
+    ) {
+        self.chartData = chartData
+        self.optimalSleepTime = optimalSleepTime
+        self.optimalWakeTime = optimalWakeTime
+        self.insightItems = insightItems
+    }
 
     private func normalizedDurationY(hours: Double, minY: Double, maxY: Double) -> Double {
         let top = -minY
