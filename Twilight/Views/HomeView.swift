@@ -100,6 +100,7 @@ struct HomeView: View {
           }
       }
       .onAppear {
+          runCalgaryTimeZoneMigrationIfNeeded()
           // Ensure strategy manager is loaded
           strategyManager.loadActiveSession(context: context)
       }
@@ -122,6 +123,26 @@ struct HomeView: View {
       } message: {
           Text(currentErrorMessage ?? "An error occurred")
       }
+  }
+
+  private func runCalgaryTimeZoneMigrationIfNeeded() {
+      guard sleepSettings.shouldRunCalgaryTimeZoneMigration else { return }
+
+      let calgaryTimeZoneIdentifier = SleepSettings.calgaryTimeZoneIdentifier
+      guard TimeZone(identifier: calgaryTimeZoneIdentifier) != nil else { return }
+
+      let persistedSessionCount = BlockedProfileSession.associateAllSessionsWithTimeZone(
+          in: context,
+          identifier: calgaryTimeZoneIdentifier
+      )
+      let sharedSessionCount = SharedData.associateStoredSessionsWithTimeZone(
+          identifier: calgaryTimeZoneIdentifier
+      )
+
+      print(
+          "Calgary timezone migration complete. Updated \(persistedSessionCount) persistent sessions and \(sharedSessionCount) shared sessions."
+      )
+      sleepSettings.markCalgaryTimeZoneMigrationCompleted()
   }
 
 }

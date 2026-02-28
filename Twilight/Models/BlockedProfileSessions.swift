@@ -265,6 +265,30 @@ class BlockedProfileSession {
     return sessions.filter { $0.isValidSession }
   }
 
+  @discardableResult
+  static func associateAllSessionsWithTimeZone(
+    in context: ModelContext,
+    identifier: String
+  ) -> Int {
+    guard TimeZone(identifier: identifier) != nil else { return 0 }
+
+    let descriptor = FetchDescriptor<BlockedProfileSession>()
+    guard let sessions = try? context.fetch(descriptor), !sessions.isEmpty else {
+      return 0
+    }
+
+    for session in sessions {
+      session.startTimeZoneIdentifier = identifier
+      session.endTimeZoneIdentifier = session.endTime == nil ? nil : identifier
+      session.breakStartTimeZoneIdentifier =
+        session.breakStartTime == nil ? nil : identifier
+      session.breakEndTimeZoneIdentifier = session.breakEndTime == nil ? nil : identifier
+    }
+
+    try? context.save()
+    return sessions.count
+  }
+
   private func resolvedTimeZone(_ identifier: String?) -> TimeZone? {
     guard let identifier else { return nil }
     return TimeZone(identifier: identifier)
