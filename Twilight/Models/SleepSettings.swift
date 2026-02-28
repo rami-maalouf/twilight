@@ -2,7 +2,6 @@ import Foundation
 
 final class SleepSettings: ObservableObject {
     static let shared = SleepSettings()
-    static let calgaryTimeZoneIdentifier = "America/Edmonton"
 
     private let kOptimalSleepTime = "optimalSleepTime"
     private let kOptimalWakeTime = "optimalWakeTime"
@@ -11,8 +10,6 @@ final class SleepSettings: ObservableObject {
     private let kSleepProfileId = "sleepProfileId"
     private let kIsOnboarded = "isOnboarded"
     private let kWindDownReminderEnabled = "windDownReminderEnabled"
-    private let kCalgaryTimeZoneMigrationVersion = "calgaryTimeZoneMigrationVersion"
-    private let calgaryTimeZoneMigrationVersion = 1
 
     @Published var isOnboarded: Bool {
         didSet {
@@ -52,11 +49,6 @@ final class SleepSettings: ObservableObject {
         set {
             UserDefaults.standard.set(newValue?.uuidString, forKey: kSleepProfileId)
         }
-    }
-
-    var shouldRunCalgaryTimeZoneMigration: Bool {
-        UserDefaults.standard.integer(forKey: kCalgaryTimeZoneMigrationVersion)
-            < calgaryTimeZoneMigrationVersion
     }
 
     /// Wind-down reminder 3 hours before sleep - defaults to true
@@ -114,12 +106,5 @@ final class SleepSettings: ObservableObject {
         let hour = clamped / 60
         let minute = clamped % 60
         return Calendar.current.date(from: DateComponents(hour: hour, minute: minute)) ?? Date()
-    }
-
-    func markCalgaryTimeZoneMigrationCompleted() {
-        UserDefaults.standard.set(
-            calgaryTimeZoneMigrationVersion,
-            forKey: kCalgaryTimeZoneMigrationVersion
-        )
     }
 }

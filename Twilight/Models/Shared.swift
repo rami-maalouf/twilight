@@ -188,42 +188,4 @@ enum SharedData {
     activeSharedSession?.endTime = date
     activeSharedSession?.endTimeZoneIdentifier = timeZoneIdentifier
   }
-
-  @discardableResult
-  static func associateStoredSessionsWithTimeZone(identifier: String) -> Int {
-    guard TimeZone(identifier: identifier) != nil else { return 0 }
-
-    var updatedCount = 0
-
-    if let activeSession = activeSharedSession {
-      activeSharedSession = associatedSnapshot(
-        activeSession,
-        withTimeZoneIdentifier: identifier
-      )
-      updatedCount += 1
-    }
-
-    if !completedSessionsInSchedular.isEmpty {
-      completedSessionsInSchedular = completedSessionsInSchedular.map { snapshot in
-        associatedSnapshot(snapshot, withTimeZoneIdentifier: identifier)
-      }
-      updatedCount += completedSessionsInSchedular.count
-    }
-
-    return updatedCount
-  }
-
-  private static func associatedSnapshot(
-    _ snapshot: SessionSnapshot,
-    withTimeZoneIdentifier identifier: String
-  ) -> SessionSnapshot {
-    var updatedSnapshot = snapshot
-    updatedSnapshot.startTimeZoneIdentifier = identifier
-    updatedSnapshot.endTimeZoneIdentifier = snapshot.endTime == nil ? nil : identifier
-    updatedSnapshot.breakStartTimeZoneIdentifier =
-      snapshot.breakStartTime == nil ? nil : identifier
-    updatedSnapshot.breakEndTimeZoneIdentifier =
-      snapshot.breakEndTime == nil ? nil : identifier
-    return updatedSnapshot
-  }
 }
