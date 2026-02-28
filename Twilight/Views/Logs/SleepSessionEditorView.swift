@@ -288,7 +288,6 @@ struct SleepSessionEditorView: View {
             session.endTime = persistedWakeDate
             session.startTimeZoneIdentifier = startTimeZone.identifier
             session.endTimeZoneIdentifier = endTimeZone.identifier
-            session.hasCapturedTimeZone = true
             // Tag?
         } else {
             Analytics.track("Logs.SessionEditor.NewSession.Saved")
@@ -300,7 +299,6 @@ struct SleepSessionEditorView: View {
             session.endTime = persistedWakeDate
             session.startTimeZoneIdentifier = startTimeZone.identifier
             session.endTimeZoneIdentifier = endTimeZone.identifier
-            session.hasCapturedTimeZone = true
             modelContext.insert(session)
         }
 

@@ -18,7 +18,6 @@ class BlockedProfileSession {
   var endTimeZoneIdentifier: String?
   var breakStartTimeZoneIdentifier: String?
   var breakEndTimeZoneIdentifier: String?
-  var hasCapturedTimeZone: Bool = false
 
   var forceStarted: Bool = false
 
@@ -64,30 +63,10 @@ class BlockedProfileSession {
   }
 
   var startTimeZone: TimeZone {
-    if hasCapturedTimeZone,
-      let timeZone = resolvedTimeZone(startTimeZoneIdentifier)
-    {
-      return timeZone
-    }
-
-    if let legacyTimeZone = SleepSettings.shared.legacySessionTimeZone {
-      return legacyTimeZone
-    }
-
     return resolvedTimeZone(startTimeZoneIdentifier) ?? .current
   }
 
   var endTimeZone: TimeZone {
-    if hasCapturedTimeZone,
-      let timeZone = resolvedTimeZone(endTimeZoneIdentifier)
-    {
-      return timeZone
-    }
-
-    if let legacyTimeZone = SleepSettings.shared.legacySessionTimeZone {
-      return legacyTimeZone
-    }
-
     return resolvedTimeZone(endTimeZoneIdentifier) ?? startTimeZone
   }
 
@@ -109,7 +88,6 @@ class BlockedProfileSession {
     self.blockedProfile = blockedProfile
     self.startTime = Date()
     self.startTimeZoneIdentifier = TimeZone.current.identifier
-    self.hasCapturedTimeZone = true
     self.forceStarted = forceStarted
 
     // Add this session to the profile's sessions array
@@ -126,7 +104,6 @@ class BlockedProfileSession {
     )
     self.breakStartTime = breakStartTime
     self.breakStartTimeZoneIdentifier = breakTimeZoneIdentifier
-    self.hasCapturedTimeZone = true
   }
 
   func endBreak() {
@@ -139,7 +116,6 @@ class BlockedProfileSession {
     )
     self.breakEndTime = breakEndTime
     self.breakEndTimeZoneIdentifier = breakTimeZoneIdentifier
-    self.hasCapturedTimeZone = true
   }
 
   func endSession() {
@@ -153,7 +129,6 @@ class BlockedProfileSession {
     )
     self.endTime = endTime
     self.endTimeZoneIdentifier = endTimeZoneIdentifier
-    self.hasCapturedTimeZone = true
 
     SharedData.flushActiveSession()
   }
@@ -171,7 +146,6 @@ class BlockedProfileSession {
       endTimeZoneIdentifier: endTime.map { _ in endTimeZone.identifier },
       breakStartTimeZoneIdentifier: breakStartTimeZoneIdentifier,
       breakEndTimeZoneIdentifier: breakEndTimeZoneIdentifier,
-      hasCapturedTimeZone: hasCapturedTimeZone,
       forceStarted: forceStarted
     )
   }
@@ -237,9 +211,6 @@ class BlockedProfileSession {
       if let breakEndTimeZoneIdentifier = snapshot.breakEndTimeZoneIdentifier {
         existingSession.breakEndTimeZoneIdentifier = breakEndTimeZoneIdentifier
       }
-      if snapshot.hasCapturedTimeZone {
-        existingSession.hasCapturedTimeZone = true
-      }
       existingSession.forceStarted = snapshot.forceStarted
 
       // manually save to ensure changes are persisted
@@ -263,7 +234,6 @@ class BlockedProfileSession {
     newSession.endTimeZoneIdentifier = snapshot.endTimeZoneIdentifier
     newSession.breakStartTimeZoneIdentifier = snapshot.breakStartTimeZoneIdentifier
     newSession.breakEndTimeZoneIdentifier = snapshot.breakEndTimeZoneIdentifier
-    newSession.hasCapturedTimeZone = snapshot.hasCapturedTimeZone
 
     // Let auto-save handle inserts
     context.insert(newSession)
@@ -293,39 +263,6 @@ class BlockedProfileSession {
 
     // Filter out sessions shorter than minimum duration (5 minutes)
     return sessions.filter { $0.isValidSession }
-  }
-
-  @discardableResult
-  static func applyLegacyTimeZoneRepair(
-    in context: ModelContext,
-    withTimeZoneIdentifier identifier: String
-  ) -> Int {
-    guard TimeZone(identifier: identifier) != nil else { return 0 }
-
-    let descriptor = FetchDescriptor<BlockedProfileSession>(
-      predicate: #Predicate { $0.hasCapturedTimeZone == false }
-    )
-
-    guard let sessions = try? context.fetch(descriptor), !sessions.isEmpty else {
-      return 0
-    }
-
-    for session in sessions {
-      session.startTimeZoneIdentifier = identifier
-      if session.endTime != nil {
-        session.endTimeZoneIdentifier = identifier
-      }
-      if session.breakStartTime != nil {
-        session.breakStartTimeZoneIdentifier = identifier
-      }
-      if session.breakEndTime != nil {
-        session.breakEndTimeZoneIdentifier = identifier
-      }
-      session.hasCapturedTimeZone = true
-    }
-
-    try? context.save()
-    return sessions.count
   }
 
   private func resolvedTimeZone(_ identifier: String?) -> TimeZone? {

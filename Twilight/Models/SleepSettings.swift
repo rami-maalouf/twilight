@@ -1,5 +1,4 @@
 import Foundation
-import SwiftData
 
 final class SleepSettings: ObservableObject {
     static let shared = SleepSettings()
@@ -11,9 +10,6 @@ final class SleepSettings: ObservableObject {
     private let kSleepProfileId = "sleepProfileId"
     private let kIsOnboarded = "isOnboarded"
     private let kWindDownReminderEnabled = "windDownReminderEnabled"
-    private let kLegacySessionTimeZoneIdentifier = "legacySessionTimeZoneIdentifier"
-    private let kLegacySessionTimeZoneRepairVersion = "legacySessionTimeZoneRepairVersion"
-    private let legacySessionTimeZoneRepairVersion = 1
 
     @Published var isOnboarded: Bool {
         didSet {
@@ -55,25 +51,6 @@ final class SleepSettings: ObservableObject {
         }
     }
 
-    var legacySessionTimeZoneIdentifier: String? {
-        get {
-            UserDefaults.standard.string(forKey: kLegacySessionTimeZoneIdentifier)
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: kLegacySessionTimeZoneIdentifier)
-        }
-    }
-
-    var legacySessionTimeZone: TimeZone? {
-        guard let identifier = legacySessionTimeZoneIdentifier else { return nil }
-        return TimeZone(identifier: identifier)
-    }
-
-    var shouldRunLegacySessionTimeZoneRepair: Bool {
-        UserDefaults.standard.integer(forKey: kLegacySessionTimeZoneRepairVersion)
-            < legacySessionTimeZoneRepairVersion
-    }
-
     /// Wind-down reminder 3 hours before sleep - defaults to true
     var windDownReminderEnabled: Bool {
         get {
@@ -103,38 +80,6 @@ final class SleepSettings: ObservableObject {
         }
     }
 
-    /// Resolves and caches a legacy timezone for sessions recorded before explicit capture existed.
-    func resolveLegacySessionTimeZoneIfNeeded(from sessions: [BlockedProfileSession]) {
-        guard legacySessionTimeZoneIdentifier == nil else { return }
-
-        let legacySessions = sessions
-            .filter { !$0.hasCapturedTimeZone && $0.endTime != nil && $0.isValidSession }
-            .sorted { $0.startTime > $1.startTime }
-
-        if legacySessions.isEmpty {
-            legacySessionTimeZoneIdentifier = TimeZone.current.identifier
-            return
-        }
-
-        let inferred = inferLegacySessionTimeZoneIdentifier(from: legacySessions)
-        legacySessionTimeZoneIdentifier = inferred ?? TimeZone.current.identifier
-        objectWillChange.send()
-    }
-
-    func markLegacySessionTimeZoneRepairCompleted() {
-        UserDefaults.standard.set(
-            legacySessionTimeZoneRepairVersion,
-            forKey: kLegacySessionTimeZoneRepairVersion
-        )
-    }
-
-    /// Manual override for support/recovery flows.
-    func overrideLegacySessionTimeZoneIdentifier(_ identifier: String) {
-        legacySessionTimeZoneIdentifier = identifier
-        UserDefaults.standard.set(0, forKey: kLegacySessionTimeZoneRepairVersion)
-        objectWillChange.send()
-    }
-
     private func storedSleepMinutes() -> Int {
         let stored = UserDefaults.standard.object(forKey: kOptimalSleepMinutes) as? Int
         return clampedMinutes(stored ?? (22 * 60))
@@ -161,52 +106,5 @@ final class SleepSettings: ObservableObject {
         let hour = clamped / 60
         let minute = clamped % 60
         return Calendar.current.date(from: DateComponents(hour: hour, minute: minute)) ?? Date()
-    }
-
-    private func inferLegacySessionTimeZoneIdentifier(
-        from sessions: [BlockedProfileSession]
-    ) -> String? {
-        let targetSleepMinutes = minutesFromDate(optimalSleepTime)
-        let targetWakeMinutes = minutesFromDate(optimalWakeTime)
-        let sample = Array(sessions.prefix(120))
-
-        var bestIdentifier: String?
-        var bestScore = Double.greatestFiniteMagnitude
-
-        for identifier in TimeZone.knownTimeZoneIdentifiers {
-            guard let timeZone = TimeZone(identifier: identifier) else { continue }
-
-            var calendar = Calendar.current
-            calendar.timeZone = timeZone
-
-            var score = 0.0
-            for session in sample {
-                guard let endTime = session.endTime else { continue }
-
-                let startMinutes = minuteOfDay(for: session.startTime, calendar: calendar)
-                let wakeMinutes = minuteOfDay(for: endTime, calendar: calendar)
-
-                score += circularMinuteDistance(startMinutes, targetSleepMinutes)
-                score += circularMinuteDistance(wakeMinutes, targetWakeMinutes)
-            }
-
-            if score < bestScore {
-                bestScore = score
-                bestIdentifier = identifier
-            }
-        }
-
-        return bestIdentifier
-    }
-
-    private func minuteOfDay(for date: Date, calendar: Calendar) -> Int {
-        let hour = calendar.component(.hour, from: date)
-        let minute = calendar.component(.minute, from: date)
-        return (hour * 60) + minute
-    }
-
-    private func circularMinuteDistance(_ lhs: Int, _ rhs: Int) -> Double {
-        let raw = abs(lhs - rhs) % (24 * 60)
-        return Double(min(raw, (24 * 60) - raw))
     }
 }

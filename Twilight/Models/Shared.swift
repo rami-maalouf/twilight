@@ -60,7 +60,6 @@ enum SharedData {
     var endTimeZoneIdentifier: String? = nil
     var breakStartTimeZoneIdentifier: String? = nil
     var breakEndTimeZoneIdentifier: String? = nil
-    var hasCapturedTimeZone: Bool = false
 
     var forceStarted: Bool
   }
@@ -133,7 +132,6 @@ enum SharedData {
       blockedProfileId: profileID,
       startTime: Date(),
       startTimeZoneIdentifier: TimeZone.current.identifier,
-      hasCapturedTimeZone: true,
       forceStarted: true)
   }
 
