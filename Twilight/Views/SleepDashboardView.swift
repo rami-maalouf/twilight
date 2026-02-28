@@ -427,8 +427,126 @@ private struct HomeMovingAverageCard: View {
 
     @State private var selectedDate: Date?
 
+    private enum MovingAverageTargetZone: String {
+        case above = "Above Target"
+        case below = "Below Target"
+
+        var tint: Color {
+            switch self {
+            case .above:
+                return .green.opacity(0.22)
+            case .below:
+                return .red.opacity(0.22)
+            }
+        }
+    }
+
+    private struct MovingAverageAreaPoint: Identifiable {
+        let id: String
+        let date: Date
+        let hours: Double
+    }
+
+    private struct MovingAverageAreaSegment: Identifiable {
+        let id: Int
+        let zone: MovingAverageTargetZone
+        let points: [MovingAverageAreaPoint]
+    }
+
     private var plottedSeries: [SleepMovingAveragePoint] {
         series.filter { $0.movingAverageHours != nil }
+    }
+
+    private func targetZone(for hours: Double) -> MovingAverageTargetZone {
+        hours >= targetDurationHours ? .above : .below
+    }
+
+    private var areaSegments: [MovingAverageAreaSegment] {
+        let values: [(date: Date, hours: Double)] = plottedSeries.compactMap { point in
+            guard let hours = point.movingAverageHours else { return nil }
+            return (point.date, hours)
+        }
+
+        guard let first = values.first else { return [] }
+
+        var segments: [MovingAverageAreaSegment] = []
+        var segmentID = 0
+        var activeZone = targetZone(for: first.hours)
+        var activePoints: [MovingAverageAreaPoint] = [
+            MovingAverageAreaPoint(
+                id: "\(segmentID)-0",
+                date: first.date,
+                hours: first.hours
+            )
+        ]
+
+        for index in 1..<values.count {
+            let previous = values[index - 1]
+            let current = values[index]
+
+            let previousZone = targetZone(for: previous.hours)
+            let currentZone = targetZone(for: current.hours)
+
+            if previousZone == currentZone
+                || abs(current.hours - previous.hours) < 0.000_001
+            {
+                activePoints.append(
+                    MovingAverageAreaPoint(
+                        id: "\(segmentID)-\(index)",
+                        date: current.date,
+                        hours: current.hours
+                    )
+                )
+                continue
+            }
+
+            let ratio = (targetDurationHours - previous.hours)
+                / (current.hours - previous.hours)
+            let clampedRatio = min(max(ratio, 0), 1)
+            let crossingDate = previous.date.addingTimeInterval(
+                current.date.timeIntervalSince(previous.date) * clampedRatio
+            )
+
+            let crossingPoint = MovingAverageAreaPoint(
+                id: "\(segmentID)-cross-\(index)",
+                date: crossingDate,
+                hours: targetDurationHours
+            )
+            activePoints.append(crossingPoint)
+
+            segments.append(
+                MovingAverageAreaSegment(
+                    id: segmentID,
+                    zone: activeZone,
+                    points: activePoints
+                )
+            )
+
+            segmentID += 1
+            activeZone = currentZone
+            activePoints = [
+                MovingAverageAreaPoint(
+                    id: "\(segmentID)-cross-\(index)",
+                    date: crossingDate,
+                    hours: targetDurationHours
+                ),
+                MovingAverageAreaPoint(
+                    id: "\(segmentID)-\(index)",
+                    date: current.date,
+                    hours: current.hours
+                ),
+            ]
+        }
+
+        segments.append(
+            MovingAverageAreaSegment(
+                id: segmentID,
+                zone: activeZone,
+                points: activePoints
+            )
+        )
+
+        return segments
     }
 
     private var latestPoint: SleepMovingAveragePoint? {
@@ -612,15 +730,22 @@ private struct HomeMovingAverageCard: View {
                 }
 
                 Chart {
-                    ForEach(plottedSeries) { point in
-                        if let hours = point.movingAverageHours {
+                    ForEach(areaSegments) { segment in
+                        ForEach(segment.points) { point in
                             AreaMark(
                                 x: .value("Date", point.date, unit: .day),
-                                yStart: .value("Baseline", chartDomain.lowerBound),
-                                yEnd: .value("7-night average", hours)
+                                yStart: .value("Target", targetDurationHours),
+                                yEnd: .value("7-night average", point.hours),
+                                series: .value("Segment", segment.id)
                             )
-                            .foregroundStyle(theme.actionPrimary.opacity(0.2))
+                            .foregroundStyle(
+                                by: .value("Target Zone", segment.zone.rawValue)
+                            )
+                        }
+                    }
 
+                    ForEach(plottedSeries) { point in
+                        if let hours = point.movingAverageHours {
                             LineMark(
                                 x: .value("Date", point.date, unit: .day),
                                 y: .value("7-night average", hours)
@@ -651,6 +776,12 @@ private struct HomeMovingAverageCard: View {
                     }
                 }
                 .chartXSelection(value: selectionBinding)
+                .chartForegroundStyleScale([
+                    MovingAverageTargetZone.above.rawValue:
+                        MovingAverageTargetZone.above.tint,
+                    MovingAverageTargetZone.below.rawValue:
+                        MovingAverageTargetZone.below.tint,
+                ])
                 .chartYScale(domain: chartDomain)
                 .chartYAxis {
                     AxisMarks(position: .leading) { value in
