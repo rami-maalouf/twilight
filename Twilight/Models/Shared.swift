@@ -56,6 +56,11 @@ enum SharedData {
     var breakStartTime: Date?
     var breakEndTime: Date?
 
+    var startTimeZoneIdentifier: String? = nil
+    var endTimeZoneIdentifier: String? = nil
+    var breakStartTimeZoneIdentifier: String? = nil
+    var breakEndTimeZoneIdentifier: String? = nil
+
     var forceStarted: Bool
   }
 
@@ -126,6 +131,7 @@ enum SharedData {
       tag: profileID.uuidString,
       blockedProfileId: profileID,
       startTime: Date(),
+      startTimeZoneIdentifier: TimeZone.current.identifier,
       forceStarted: true)
   }
 
@@ -141,6 +147,7 @@ enum SharedData {
     guard var existingScheduledSession = activeSharedSession else { return }
 
     existingScheduledSession.endTime = Date()
+    existingScheduledSession.endTimeZoneIdentifier = TimeZone.current.identifier
     completedSessionsInSchedular.append(existingScheduledSession)
 
     activeSharedSession = nil
@@ -158,15 +165,27 @@ enum SharedData {
     completedSessionsInSchedular = []
   }
 
-  static func setBreakStartTime(date: Date) {
+  static func setBreakStartTime(
+    date: Date,
+    timeZoneIdentifier: String = TimeZone.current.identifier
+  ) {
     activeSharedSession?.breakStartTime = date
+    activeSharedSession?.breakStartTimeZoneIdentifier = timeZoneIdentifier
   }
 
-  static func setBreakEndTime(date: Date) {
+  static func setBreakEndTime(
+    date: Date,
+    timeZoneIdentifier: String = TimeZone.current.identifier
+  ) {
     activeSharedSession?.breakEndTime = date
+    activeSharedSession?.breakEndTimeZoneIdentifier = timeZoneIdentifier
   }
 
-  static func setEndTime(date: Date) {
+  static func setEndTime(
+    date: Date,
+    timeZoneIdentifier: String = TimeZone.current.identifier
+  ) {
     activeSharedSession?.endTime = date
+    activeSharedSession?.endTimeZoneIdentifier = timeZoneIdentifier
   }
 }

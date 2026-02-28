@@ -27,10 +27,19 @@ struct SleepSessionEditorView: View {
         self.profile = profile
 
         if let session = session {
-            _sleepDate = State(initialValue: session.startTime)
-            _wakeDate = State(initialValue: session.endTime ?? Date())
+            let displaySleepDate = Self.pickerDisplayDate(
+                from: session.startTime,
+                sourceTimeZone: session.startTimeZone
+            )
+            let displayWakeDate = Self.pickerDisplayDate(
+                from: session.endTime ?? Date(),
+                sourceTimeZone: session.endTimeZone
+            )
+
+            _sleepDate = State(initialValue: displaySleepDate)
+            _wakeDate = State(initialValue: displayWakeDate)
             // Session day is based on wake time (the canonical sleep date)
-            _sessionDay = State(initialValue: Calendar.current.startOfDay(for: session.endTime ?? Date()))
+            _sessionDay = State(initialValue: Calendar.current.startOfDay(for: displayWakeDate))
         } else {
             // Default to optimal schedule relative to "last night"
             let now = Date()
@@ -219,16 +228,13 @@ struct SleepSessionEditorView: View {
     func updateDatesRequestingNewDay(_ newDay: Date) {
         let cal = Calendar.current
 
-        // 1. Capture current duration to preserve it
-        let currentDuration = wakeDate.timeIntervalSince(sleepDate)
-
-        // 2. Update Wake Date to the new day (keeping same time)
+        // 1. Update Wake Date to the new day (keeping same time)
         let wakeComps = cal.dateComponents([.hour, .minute], from: wakeDate)
         if let newWake = cal.date(bySettingHour: wakeComps.hour!, minute: wakeComps.minute!, second: 0, of: newDay) {
             wakeDate = newWake
         }
 
-        // 3. Sync sleep date to be properly connected to the new wake date
+        // 2. Sync sleep date to be properly connected to the new wake date
         syncSleepDateWithWakeDate()
     }
 
@@ -264,10 +270,24 @@ struct SleepSessionEditorView: View {
             }
         }
 
+        let startTimeZone = existingSession?.startTimeZone ?? .current
+        let endTimeZone = existingSession?.endTimeZone ?? startTimeZone
+
+        let persistedSleepDate = Self.absoluteDate(
+            fromPickerDate: sleepDate,
+            targetTimeZone: startTimeZone
+        )
+        let persistedWakeDate = Self.absoluteDate(
+            fromPickerDate: wakeDate,
+            targetTimeZone: endTimeZone
+        )
+
         if let session = existingSession {
             Analytics.track("Logs.SessionEditor.EditSession.Saved")
-            session.startTime = sleepDate
-            session.endTime = wakeDate
+            session.startTime = persistedSleepDate
+            session.endTime = persistedWakeDate
+            session.startTimeZoneIdentifier = startTimeZone.identifier
+            session.endTimeZoneIdentifier = endTimeZone.identifier
             // Tag?
         } else {
             Analytics.track("Logs.SessionEditor.NewSession.Saved")
@@ -275,13 +295,45 @@ struct SleepSessionEditorView: View {
                 tag: "Manual Log",
                 blockedProfile: profile
             )
-            session.startTime = sleepDate
-            session.endTime = wakeDate
+            session.startTime = persistedSleepDate
+            session.endTime = persistedWakeDate
+            session.startTimeZoneIdentifier = startTimeZone.identifier
+            session.endTimeZoneIdentifier = endTimeZone.identifier
             modelContext.insert(session)
         }
 
         try? modelContext.save()
         dismiss()
+    }
+
+    private static func pickerDisplayDate(
+        from storedDate: Date,
+        sourceTimeZone: TimeZone
+    ) -> Date {
+        var sourceCalendar = Calendar.current
+        sourceCalendar.timeZone = sourceTimeZone
+
+        let components = sourceCalendar.dateComponents(
+            [.year, .month, .day, .hour, .minute],
+            from: storedDate
+        )
+
+        return Calendar.current.date(from: components) ?? storedDate
+    }
+
+    private static func absoluteDate(
+        fromPickerDate pickerDate: Date,
+        targetTimeZone: TimeZone
+    ) -> Date {
+        let pickerComponents = Calendar.current.dateComponents(
+            [.year, .month, .day, .hour, .minute],
+            from: pickerDate
+        )
+
+        var targetCalendar = Calendar.current
+        targetCalendar.timeZone = targetTimeZone
+
+        return targetCalendar.date(from: pickerComponents) ?? pickerDate
     }
 }
 

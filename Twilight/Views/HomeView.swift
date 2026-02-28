@@ -123,6 +123,7 @@ struct HomeView: View {
           Text(currentErrorMessage ?? "An error occurred")
       }
   }
+
 }
 
 private struct MissingSleepProfileView: View {

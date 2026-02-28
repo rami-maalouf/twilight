@@ -59,7 +59,8 @@ struct SleepDataUtils {
         guard let lastSession = validSessions.last else { return [] }
 
         var data: [DailySleepData] = []
-        let calendar = Calendar.current
+        var calendar = Calendar.current
+        calendar.timeZone = lastSession.endTimeZone
 
         // Define the 7-day window ending on the last session's date
         // Industry standard: use wake date (sleepDate) for session attribution
@@ -72,13 +73,21 @@ struct SleepDataUtils {
             // Find existing session for this day (matching wake date)
             // We take the FIRST matching session found for that day.
             // (Assuming one sleep per day, or we prioritize the first one started that night)
-            if let session = validSessions.first(where: { $0.sleepDate == targetDate }),
+            if let session = validSessions.first(where: { calendar.isDate($0.sleepDate, inSameDayAs: targetDate) }),
                let end = session.endTime,
-               let startOffset = calculateTimeOffset(for: session.startTime),
-               let endOffset = calculateTimeOffset(for: end) {
+               let startOffset = calculateTimeOffset(
+                for: session.startTime,
+                timeZone: session.startTimeZone
+               ),
+               let endOffset = calculateTimeOffset(
+                for: end,
+                timeZone: session.endTimeZone
+               ) {
 
                 let duration = end.timeIntervalSince(session.startTime)
-                let weekday = calendar.component(.weekday, from: session.sleepDate)
+                var sessionCalendar = Calendar.current
+                sessionCalendar.timeZone = session.endTimeZone
+                let weekday = sessionCalendar.component(.weekday, from: session.sleepDate)
                 let dayLabel = calendar.shortWeekdaySymbols[weekday - 1]
 
                 data.append(DailySleepData(
@@ -138,9 +147,12 @@ struct SleepDataUtils {
         return (minVal, maxVal)
     }
 
-    static func calculateTimeOffset(for date: Date?) -> Double? {
+    static func calculateTimeOffset(for date: Date?, timeZone: TimeZone? = nil) -> Double? {
         guard let date = date else { return nil }
-        let calendar = Calendar.current
+        var calendar = Calendar.current
+        if let timeZone {
+            calendar.timeZone = timeZone
+        }
         let hour = calendar.component(.hour, from: date)
         let minute = calendar.component(.minute, from: date)
 

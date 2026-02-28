@@ -1,11 +1,12 @@
 import Foundation
-import SwiftData
 
 final class SleepSettings: ObservableObject {
     static let shared = SleepSettings()
 
     private let kOptimalSleepTime = "optimalSleepTime"
     private let kOptimalWakeTime = "optimalWakeTime"
+    private let kOptimalSleepMinutes = "optimalSleepMinutes"
+    private let kOptimalWakeMinutes = "optimalWakeMinutes"
     private let kSleepProfileId = "sleepProfileId"
     private let kIsOnboarded = "isOnboarded"
     private let kWindDownReminderEnabled = "windDownReminderEnabled"
@@ -18,25 +19,25 @@ final class SleepSettings: ObservableObject {
 
     var optimalSleepTime: Date {
         get {
-            guard let data = UserDefaults.standard.object(forKey: kOptimalSleepTime) as? Date else {
-                return Calendar.current.date(from: DateComponents(hour: 22, minute: 0)) ?? Date()
-            }
-            return data
+            return dateFromMinutes(storedSleepMinutes())
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: kOptimalSleepTime)
+            let minutes = minutesFromDate(newValue)
+            UserDefaults.standard.set(minutes, forKey: kOptimalSleepMinutes)
+            // Keep the legacy key populated for compatibility.
+            UserDefaults.standard.set(dateFromMinutes(minutes), forKey: kOptimalSleepTime)
         }
     }
 
     var optimalWakeTime: Date {
         get {
-            guard let data = UserDefaults.standard.object(forKey: kOptimalWakeTime) as? Date else {
-                return Calendar.current.date(from: DateComponents(hour: 7, minute: 0)) ?? Date()
-            }
-            return data
+            return dateFromMinutes(storedWakeMinutes())
         }
         set {
-            UserDefaults.standard.set(newValue, forKey: kOptimalWakeTime)
+            let minutes = minutesFromDate(newValue)
+            UserDefaults.standard.set(minutes, forKey: kOptimalWakeMinutes)
+            // Keep the legacy key populated for compatibility.
+            UserDefaults.standard.set(dateFromMinutes(minutes), forKey: kOptimalWakeTime)
         }
     }
 
@@ -66,5 +67,44 @@ final class SleepSettings: ObservableObject {
 
     private init() {
         self.isOnboarded = UserDefaults.standard.bool(forKey: kIsOnboarded)
+
+        // One-time migration from legacy Date-based storage.
+        if UserDefaults.standard.object(forKey: kOptimalSleepMinutes) == nil,
+           let legacySleep = UserDefaults.standard.object(forKey: kOptimalSleepTime) as? Date {
+            UserDefaults.standard.set(minutesFromDate(legacySleep), forKey: kOptimalSleepMinutes)
+        }
+
+        if UserDefaults.standard.object(forKey: kOptimalWakeMinutes) == nil,
+           let legacyWake = UserDefaults.standard.object(forKey: kOptimalWakeTime) as? Date {
+            UserDefaults.standard.set(minutesFromDate(legacyWake), forKey: kOptimalWakeMinutes)
+        }
+    }
+
+    private func storedSleepMinutes() -> Int {
+        let stored = UserDefaults.standard.object(forKey: kOptimalSleepMinutes) as? Int
+        return clampedMinutes(stored ?? (22 * 60))
+    }
+
+    private func storedWakeMinutes() -> Int {
+        let stored = UserDefaults.standard.object(forKey: kOptimalWakeMinutes) as? Int
+        return clampedMinutes(stored ?? (7 * 60))
+    }
+
+    private func clampedMinutes(_ minutes: Int) -> Int {
+        max(0, min((24 * 60) - 1, minutes))
+    }
+
+    private func minutesFromDate(_ date: Date) -> Int {
+        let calendar = Calendar.current
+        let hour = calendar.component(.hour, from: date)
+        let minute = calendar.component(.minute, from: date)
+        return clampedMinutes((hour * 60) + minute)
+    }
+
+    private func dateFromMinutes(_ minutes: Int) -> Date {
+        let clamped = clampedMinutes(minutes)
+        let hour = clamped / 60
+        let minute = clamped % 60
+        return Calendar.current.date(from: DateComponents(hour: hour, minute: minute)) ?? Date()
     }
 }
