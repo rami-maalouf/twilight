@@ -168,21 +168,23 @@ struct DebugView: View {
     markdown += "- **Session ID:** \(session.id)\n"
     markdown += "- **Tag:** \(session.tag)\n"
     markdown += "- **Is Active:** \(session.isActive ? "Yes" : "No")\n"
-    markdown += "- **Started At:** \(DateFormatters.formatDate(session.startTime))\n"
+    markdown += "- **Started At:** \(DateFormatters.formatDate(session.startTime, timeZone: session.startTimeZone))\n"
 
     if let endTime = session.endTime {
-      markdown += "- **Ended At:** \(DateFormatters.formatDate(endTime))\n"
+      markdown += "- **Ended At:** \(DateFormatters.formatDate(endTime, timeZone: session.endTimeZone))\n"
     }
 
     markdown += "- **Break Available:** \(session.isBreakAvailable ? "Yes" : "No")\n"
     markdown += "- **Break Active:** \(session.isBreakActive ? "Yes" : "No")\n"
 
     if let breakStartTime = session.breakStartTime {
-      markdown += "- **Break Started At:** \(DateFormatters.formatDate(breakStartTime))\n"
+      markdown +=
+        "- **Break Started At:** \(DateFormatters.formatDate(breakStartTime, timeZone: TimeZone(identifier: session.breakStartTimeZoneIdentifier ?? "")))\n"
     }
 
     if let breakEndTime = session.breakEndTime {
-      markdown += "- **Break Ended At:** \(DateFormatters.formatDate(breakEndTime))\n"
+      markdown +=
+        "- **Break Ended At:** \(DateFormatters.formatDate(breakEndTime, timeZone: TimeZone(identifier: session.breakEndTimeZoneIdentifier ?? "")))\n"
     }
 
     markdown += "- **Force Started:** \(session.forceStarted ? "Yes" : "No")\n"

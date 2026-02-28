@@ -145,7 +145,7 @@ class SleepInsightsViewModel: ObservableObject {
         var dayTotals: [Int: (total: Double, count: Int)] = [:]
 
         for session in allSessions {
-            let weekday = calendar.component(.weekday, from: session.sleepDate)
+            let weekday = session.calendarForEndTime.component(.weekday, from: session.sleepDate)
             let current = dayTotals[weekday] ?? (0, 0)
             dayTotals[weekday] = (current.total + session.duration, current.count + 1)
         }
@@ -160,14 +160,13 @@ class SleepInsightsViewModel: ObservableObject {
 
     /// Weekday vs Weekend comparison
     func weekdayVsWeekendComparison() -> (weekdayAvg: Double, weekendAvg: Double) {
-        let calendar = Calendar.current
         var weekdayTotal: Double = 0
         var weekdayCount = 0
         var weekendTotal: Double = 0
         var weekendCount = 0
 
         for session in allSessions {
-            let weekday = calendar.component(.weekday, from: session.sleepDate)
+            let weekday = session.calendarForEndTime.component(.weekday, from: session.sleepDate)
             if weekday == 1 || weekday == 7 { // Sunday or Saturday
                 weekendTotal += session.duration
                 weekendCount += 1
@@ -196,7 +195,7 @@ class SleepInsightsViewModel: ObservableObject {
             }
 
             let session = allSessions.first { session in
-                session.sleepDate == targetDate
+                calendar.isDate(session.sleepDate, inSameDayAs: targetDate)
             }
 
             let durationHours = (session?.duration ?? 0) / 3600.0
@@ -204,8 +203,20 @@ class SleepInsightsViewModel: ObservableObject {
             return DailySleepAggregate(
                 date: targetDate,
                 durationHours: durationHours,
-                bedTimeOffset: SleepDataUtils.calculateTimeOffset(for: session?.startTime),
-                wakeTimeOffset: session?.endTime.flatMap { SleepDataUtils.calculateTimeOffset(for: $0) }
+                bedTimeOffset: session.flatMap {
+                    SleepDataUtils.calculateTimeOffset(
+                        for: $0.startTime,
+                        timeZone: $0.startTimeZone
+                    )
+                },
+                wakeTimeOffset: session.flatMap { tracked in
+                    tracked.endTime.flatMap {
+                        SleepDataUtils.calculateTimeOffset(
+                            for: $0,
+                            timeZone: tracked.endTimeZone
+                        )
+                    }
+                }
             )
         }
     }
@@ -240,13 +251,21 @@ class SleepInsightsViewModel: ObservableObject {
             }
 
             // Calculate sleep time consistency (standard deviation based)
-            let sleepOffsets = windowSessions.compactMap { SleepDataUtils.calculateTimeOffset(for: $0.startTime) }
+            let sleepOffsets = windowSessions.compactMap {
+                SleepDataUtils.calculateTimeOffset(
+                    for: $0.startTime,
+                    timeZone: $0.startTimeZone
+                )
+            }
             let sleepConsistency = calculateConsistencyScore(values: sleepOffsets)
 
             // Calculate wake time consistency
             let wakeOffsets = windowSessions.compactMap { session -> Double? in
                 guard let endTime = session.endTime else { return nil }
-                return SleepDataUtils.calculateTimeOffset(for: endTime)
+                return SleepDataUtils.calculateTimeOffset(
+                    for: endTime,
+                    timeZone: session.endTimeZone
+                )
             }
             let wakeConsistency = calculateConsistencyScore(values: wakeOffsets)
 
@@ -285,12 +304,18 @@ class SleepInsightsViewModel: ObservableObject {
         var count = 0
 
         for session in sessions {
-            if let sleepOffset = SleepDataUtils.calculateTimeOffset(for: session.startTime) {
+            if let sleepOffset = SleepDataUtils.calculateTimeOffset(
+                for: session.startTime,
+                timeZone: session.startTimeZone
+            ) {
                 totalDeviation += abs(sleepOffset - sleepTarget)
                 count += 1
             }
             if let endTime = session.endTime,
-               let wakeOffset = SleepDataUtils.calculateTimeOffset(for: endTime) {
+               let wakeOffset = SleepDataUtils.calculateTimeOffset(
+                for: endTime,
+                timeZone: session.endTimeZone
+               ) {
                 totalDeviation += abs(wakeOffset - wakeTarget)
                 count += 1
             }

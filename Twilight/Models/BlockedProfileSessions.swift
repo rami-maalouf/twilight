@@ -14,6 +14,12 @@ class BlockedProfileSession {
   var breakStartTime: Date?
   var breakEndTime: Date?
 
+  var startTimeZoneIdentifier: String?
+  var endTimeZoneIdentifier: String?
+  var breakStartTimeZoneIdentifier: String?
+  var breakEndTimeZoneIdentifier: String?
+  var hasCapturedTimeZone: Bool = false
+
   var forceStarted: Bool = false
 
   var isActive: Bool {
@@ -47,11 +53,50 @@ class BlockedProfileSession {
   /// The canonical date this sleep session belongs to (based on wake time)
   /// Industry standard: sleep sessions are attributed to the day you wake up
   var sleepDate: Date {
+    let calendar = calendarForEndTime
     guard let endTime = endTime else {
       // If still active, estimate wake date as tomorrow (session in progress)
-      return Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: 1, to: startTime) ?? startTime)
+      return calendar.startOfDay(
+        for: calendar.date(byAdding: .day, value: 1, to: startTime) ?? startTime
+      )
     }
-    return Calendar.current.startOfDay(for: endTime)
+    return calendar.startOfDay(for: endTime)
+  }
+
+  var startTimeZone: TimeZone {
+    if hasCapturedTimeZone,
+      let timeZone = resolvedTimeZone(startTimeZoneIdentifier)
+    {
+      return timeZone
+    }
+
+    if let legacyTimeZone = SleepSettings.shared.legacySessionTimeZone {
+      return legacyTimeZone
+    }
+
+    return resolvedTimeZone(startTimeZoneIdentifier) ?? .current
+  }
+
+  var endTimeZone: TimeZone {
+    if hasCapturedTimeZone,
+      let timeZone = resolvedTimeZone(endTimeZoneIdentifier)
+    {
+      return timeZone
+    }
+
+    if let legacyTimeZone = SleepSettings.shared.legacySessionTimeZone {
+      return legacyTimeZone
+    }
+
+    return resolvedTimeZone(endTimeZoneIdentifier) ?? startTimeZone
+  }
+
+  var calendarForStartTime: Calendar {
+    calendar(in: startTimeZone)
+  }
+
+  var calendarForEndTime: Calendar {
+    calendar(in: endTimeZone)
   }
 
   init(
@@ -63,6 +108,8 @@ class BlockedProfileSession {
     self.tag = tag
     self.blockedProfile = blockedProfile
     self.startTime = Date()
+    self.startTimeZoneIdentifier = TimeZone.current.identifier
+    self.hasCapturedTimeZone = true
     self.forceStarted = forceStarted
 
     // Add this session to the profile's sessions array
@@ -71,24 +118,42 @@ class BlockedProfileSession {
 
   func startBreak() {
     let breakStartTime = Date()
+    let breakTimeZoneIdentifier = TimeZone.current.identifier
 
-    SharedData.setBreakStartTime(date: breakStartTime)
+    SharedData.setBreakStartTime(
+      date: breakStartTime,
+      timeZoneIdentifier: breakTimeZoneIdentifier
+    )
     self.breakStartTime = breakStartTime
+    self.breakStartTimeZoneIdentifier = breakTimeZoneIdentifier
+    self.hasCapturedTimeZone = true
   }
 
   func endBreak() {
     let breakEndTime = Date()
+    let breakTimeZoneIdentifier = TimeZone.current.identifier
 
-    SharedData.setBreakEndTime(date: breakEndTime)
+    SharedData.setBreakEndTime(
+      date: breakEndTime,
+      timeZoneIdentifier: breakTimeZoneIdentifier
+    )
     self.breakEndTime = breakEndTime
+    self.breakEndTimeZoneIdentifier = breakTimeZoneIdentifier
+    self.hasCapturedTimeZone = true
   }
 
   func endSession() {
     let endTime = Date()
+    let endTimeZoneIdentifier = TimeZone.current.identifier
 
     // Set the end time in shared data in case its being saved
-    SharedData.setEndTime(date: endTime)
+    SharedData.setEndTime(
+      date: endTime,
+      timeZoneIdentifier: endTimeZoneIdentifier
+    )
     self.endTime = endTime
+    self.endTimeZoneIdentifier = endTimeZoneIdentifier
+    self.hasCapturedTimeZone = true
 
     SharedData.flushActiveSession()
   }
@@ -102,6 +167,11 @@ class BlockedProfileSession {
       endTime: endTime,
       breakStartTime: breakStartTime,
       breakEndTime: breakEndTime,
+      startTimeZoneIdentifier: startTimeZone.identifier,
+      endTimeZoneIdentifier: endTime.map { _ in endTimeZone.identifier },
+      breakStartTimeZoneIdentifier: breakStartTimeZoneIdentifier,
+      breakEndTimeZoneIdentifier: breakEndTimeZoneIdentifier,
+      hasCapturedTimeZone: hasCapturedTimeZone,
       forceStarted: forceStarted
     )
   }
@@ -155,6 +225,21 @@ class BlockedProfileSession {
       existingSession.endTime = snapshot.endTime
       existingSession.breakStartTime = snapshot.breakStartTime
       existingSession.breakEndTime = snapshot.breakEndTime
+      if let startTimeZoneIdentifier = snapshot.startTimeZoneIdentifier {
+        existingSession.startTimeZoneIdentifier = startTimeZoneIdentifier
+      }
+      if let endTimeZoneIdentifier = snapshot.endTimeZoneIdentifier {
+        existingSession.endTimeZoneIdentifier = endTimeZoneIdentifier
+      }
+      if let breakStartTimeZoneIdentifier = snapshot.breakStartTimeZoneIdentifier {
+        existingSession.breakStartTimeZoneIdentifier = breakStartTimeZoneIdentifier
+      }
+      if let breakEndTimeZoneIdentifier = snapshot.breakEndTimeZoneIdentifier {
+        existingSession.breakEndTimeZoneIdentifier = breakEndTimeZoneIdentifier
+      }
+      if snapshot.hasCapturedTimeZone {
+        existingSession.hasCapturedTimeZone = true
+      }
       existingSession.forceStarted = snapshot.forceStarted
 
       // manually save to ensure changes are persisted
@@ -174,6 +259,11 @@ class BlockedProfileSession {
     newSession.endTime = snapshot.endTime
     newSession.breakStartTime = snapshot.breakStartTime
     newSession.breakEndTime = snapshot.breakEndTime
+    newSession.startTimeZoneIdentifier = snapshot.startTimeZoneIdentifier ?? TimeZone.current.identifier
+    newSession.endTimeZoneIdentifier = snapshot.endTimeZoneIdentifier
+    newSession.breakStartTimeZoneIdentifier = snapshot.breakStartTimeZoneIdentifier
+    newSession.breakEndTimeZoneIdentifier = snapshot.breakEndTimeZoneIdentifier
+    newSession.hasCapturedTimeZone = snapshot.hasCapturedTimeZone
 
     // Let auto-save handle inserts
     context.insert(newSession)
@@ -203,5 +293,49 @@ class BlockedProfileSession {
 
     // Filter out sessions shorter than minimum duration (5 minutes)
     return sessions.filter { $0.isValidSession }
+  }
+
+  @discardableResult
+  static func applyLegacyTimeZoneRepair(
+    in context: ModelContext,
+    withTimeZoneIdentifier identifier: String
+  ) -> Int {
+    guard TimeZone(identifier: identifier) != nil else { return 0 }
+
+    let descriptor = FetchDescriptor<BlockedProfileSession>(
+      predicate: #Predicate { $0.hasCapturedTimeZone == false }
+    )
+
+    guard let sessions = try? context.fetch(descriptor), !sessions.isEmpty else {
+      return 0
+    }
+
+    for session in sessions {
+      session.startTimeZoneIdentifier = identifier
+      if session.endTime != nil {
+        session.endTimeZoneIdentifier = identifier
+      }
+      if session.breakStartTime != nil {
+        session.breakStartTimeZoneIdentifier = identifier
+      }
+      if session.breakEndTime != nil {
+        session.breakEndTimeZoneIdentifier = identifier
+      }
+      session.hasCapturedTimeZone = true
+    }
+
+    try? context.save()
+    return sessions.count
+  }
+
+  private func resolvedTimeZone(_ identifier: String?) -> TimeZone? {
+    guard let identifier else { return nil }
+    return TimeZone(identifier: identifier)
+  }
+
+  private func calendar(in timeZone: TimeZone) -> Calendar {
+    var calendar = Calendar.current
+    calendar.timeZone = timeZone
+    return calendar
   }
 }

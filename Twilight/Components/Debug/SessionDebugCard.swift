@@ -10,10 +10,21 @@ struct SessionDebugCard: View {
       Group {
         DebugRow(label: "Session ID", value: session.id)
         DebugRow(label: "Tag", value: session.tag)
-        DebugRow(label: "Start Time", value: DateFormatters.formatDate(session.startTime))
+        DebugRow(
+          label: "Start Time",
+          value: DateFormatters.formatDate(
+            session.startTime,
+            timeZone: session.startTimeZone
+          )
+        )
         DebugRow(
           label: "End Time",
-          value: session.endTime.map { DateFormatters.formatDate($0) } ?? "nil (active)"
+          value: session.endTime.map {
+            DateFormatters.formatDate(
+              $0,
+              timeZone: session.endTimeZone
+            )
+          } ?? "nil (active)"
         )
         DebugRow(label: "Force Started", value: "\(session.forceStarted)")
       }
@@ -33,11 +44,21 @@ struct SessionDebugCard: View {
       Group {
         DebugRow(
           label: "Break Start Time",
-          value: session.breakStartTime.map { DateFormatters.formatDate($0) } ?? "nil"
+          value: session.breakStartTime.map {
+            DateFormatters.formatDate(
+              $0,
+              timeZone: TimeZone(identifier: session.breakStartTimeZoneIdentifier ?? "")
+            )
+          } ?? "nil"
         )
         DebugRow(
           label: "Break End Time",
-          value: session.breakEndTime.map { DateFormatters.formatDate($0) } ?? "nil"
+          value: session.breakEndTime.map {
+            DateFormatters.formatDate(
+              $0,
+              timeZone: TimeZone(identifier: session.breakEndTimeZoneIdentifier ?? "")
+            )
+          } ?? "nil"
         )
       }
 

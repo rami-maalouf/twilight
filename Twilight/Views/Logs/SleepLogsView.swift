@@ -34,15 +34,30 @@ struct SleepLogsView: View {
                     Button(action: { sessionToEdit = session }) {
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(session.sleepDate, format: .dateTime.weekday().day().month())
+                                Text(
+                                    DateFormatters.formatDay(
+                                        session.sleepDate,
+                                        timeZone: session.endTimeZone
+                                    )
+                                )
                                     .font(.headline)
                                     .foregroundColor(.primary)
 
                                 HStack(spacing: 4) {
-                                    Text(session.startTime, style: .time)
+                                    Text(
+                                        DateFormatters.formatTime(
+                                            session.startTime,
+                                            timeZone: session.startTimeZone
+                                        )
+                                    )
                                     Text("→")
                                     if let end = session.endTime {
-                                        Text(end, style: .time)
+                                        Text(
+                                            DateFormatters.formatTime(
+                                                end,
+                                                timeZone: session.endTimeZone
+                                            )
+                                        )
                                     }
                                 }
                                 .font(.subheadline)

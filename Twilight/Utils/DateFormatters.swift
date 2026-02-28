@@ -1,10 +1,36 @@
 import Foundation
 
 enum DateFormatters {
-  static func formatDate(_ date: Date) -> String {
+  static func formatDate(
+    _ date: Date,
+    timeZone: TimeZone? = nil,
+    dateStyle: DateFormatter.Style = .short,
+    timeStyle: DateFormatter.Style = .medium
+  ) -> String {
     let formatter = DateFormatter()
-    formatter.dateStyle = .short
-    formatter.timeStyle = .medium
+    formatter.dateStyle = dateStyle
+    formatter.timeStyle = timeStyle
+    if let timeZone {
+      formatter.timeZone = timeZone
+    }
+    return formatter.string(from: date)
+  }
+
+  static func formatTime(_ date: Date, timeZone: TimeZone? = nil) -> String {
+    formatDate(
+      date,
+      timeZone: timeZone,
+      dateStyle: .none,
+      timeStyle: .short
+    )
+  }
+
+  static func formatDay(_ date: Date, timeZone: TimeZone? = nil) -> String {
+    let formatter = DateFormatter()
+    formatter.setLocalizedDateFormatFromTemplate("EEE d MMM")
+    if let timeZone {
+      formatter.timeZone = timeZone
+    }
     return formatter.string(from: date)
   }
 

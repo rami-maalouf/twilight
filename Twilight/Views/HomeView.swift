@@ -102,6 +102,10 @@ struct HomeView: View {
       .onAppear {
           // Ensure strategy manager is loaded
           strategyManager.loadActiveSession(context: context)
+          runLegacySessionTimeZoneRepairIfNeeded()
+      }
+      .onChange(of: profiles.count) { _, _ in
+          runLegacySessionTimeZoneRepairIfNeeded()
       }
       // Keep required environment injections and overlay logic from original HomeView if any needed
       // but for "Simple Sleep Tracker" we simplify drastically.
@@ -122,6 +126,24 @@ struct HomeView: View {
       } message: {
           Text(currentErrorMessage ?? "An error occurred")
       }
+  }
+
+  private func runLegacySessionTimeZoneRepairIfNeeded() {
+      guard let profile = sleepProfile else { return }
+
+      sleepSettings.resolveLegacySessionTimeZoneIfNeeded(from: profile.sessions)
+
+      guard sleepSettings.shouldRunLegacySessionTimeZoneRepair,
+            let legacyIdentifier = sleepSettings.legacySessionTimeZoneIdentifier else {
+          return
+      }
+
+      _ = BlockedProfileSession.applyLegacyTimeZoneRepair(
+          in: context,
+          withTimeZoneIdentifier: legacyIdentifier
+      )
+
+      sleepSettings.markLegacySessionTimeZoneRepairCompleted()
   }
 }
 

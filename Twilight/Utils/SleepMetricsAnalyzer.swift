@@ -25,6 +25,7 @@ enum SleepMetricsRange: String, CaseIterable, Identifiable {
 struct SleepNightRecord: Identifiable {
     var id: Date { date }
     let date: Date
+    let weekday: Int
     let durationHours: Double
     let bedtimeOffset: Double
     let wakeOffset: Double
@@ -86,16 +87,22 @@ struct SleepMetricsAnalyzer {
             guard
                 let endTime = session.endTime,
                 let bedtimeOffset = SleepDataUtils.calculateTimeOffset(
-                    for: session.startTime
+                    for: session.startTime,
+                    timeZone: session.startTimeZone
                 ),
-                let wakeOffset = SleepDataUtils.calculateTimeOffset(for: endTime)
+                let wakeOffset = SleepDataUtils.calculateTimeOffset(
+                    for: endTime,
+                    timeZone: session.endTimeZone
+                )
             else {
                 return nil
             }
 
             let durationHours = max(0, session.duration / 3600.0)
+            let weekday = session.calendarForEndTime.component(.weekday, from: session.sleepDate)
             return SleepNightRecord(
                 date: session.sleepDate,
+                weekday: weekday,
                 durationHours: durationHours,
                 bedtimeOffset: bedtimeOffset,
                 wakeOffset: wakeOffset,
@@ -239,12 +246,10 @@ struct SleepMetricsAnalyzer {
         guard !records.isEmpty else { return nil }
 
         let weekends = records.filter { record in
-            let weekday = calendar.component(.weekday, from: record.date)
-            return weekday == 1 || weekday == 7
+            record.weekday == 1 || record.weekday == 7
         }
         let weekdays = records.filter { record in
-            let weekday = calendar.component(.weekday, from: record.date)
-            return weekday >= 2 && weekday <= 6
+            record.weekday >= 2 && record.weekday <= 6
         }
 
         guard
@@ -335,7 +340,7 @@ struct SleepMetricsAnalyzer {
         var totals: [Int: (duration: Double, nights: Int)] = [:]
 
         for record in records {
-            let weekday = calendar.component(.weekday, from: record.date)
+            let weekday = record.weekday
             let current = totals[weekday] ?? (0, 0)
             totals[weekday] = (
                 duration: current.duration + record.durationHours,
