@@ -23,6 +23,7 @@ struct BlockedProfileView: View {
     @EnvironmentObject private var nfcWriter: NFCWriter
     @EnvironmentObject private var strategyManager: StrategyManager
     @EnvironmentObject private var donationManager: TipManager
+    @EnvironmentObject private var healthKitSyncManager: HealthKitSleepSyncManager
     @Environment(\.colorScheme) var colorScheme
     @ObservedObject var sleepSettings = SleepSettings.shared
 
@@ -129,6 +130,30 @@ struct BlockedProfileView: View {
 
     private var isBlocking: Bool {
         strategyManager.activeSession?.isActive ?? false
+    }
+
+    private var healthKitStatusLabel: String {
+        switch healthKitSyncManager.authorizationState {
+        case .authorized:
+            return sleepSettings.healthSyncEnabled ? "Connected" : "Available"
+        case .denied:
+            return "Permission denied"
+        case .notDetermined:
+            return "Not connected"
+        case .unavailable:
+            return "Unavailable"
+        }
+    }
+
+    private var healthKitStatusColor: Color {
+        switch healthKitSyncManager.authorizationState {
+        case .authorized:
+            return .green
+        case .denied:
+            return .orange
+        case .notDetermined, .unavailable:
+            return .secondary
+        }
     }
 
     private let presentationStyle: PresentationStyle
@@ -568,6 +593,76 @@ struct BlockedProfileView: View {
                             }
                         }
                     }
+                    Section("Apple Health") {
+                        CustomToggle(
+                            title: "Sync Sleep to Apple Health",
+                            description:
+                                "Export completed sleep logs to Apple Health as soon as a sleep session has both a sleep and wake time.",
+                            isOn: $sleepSettings.healthSyncEnabled
+                        )
+                        .onChange(of: sleepSettings.healthSyncEnabled) { oldValue, newValue in
+                            guard newValue != oldValue else { return }
+                            if newValue {
+                                Task { @MainActor in
+                                    _ = await healthKitSyncManager.enableSync(in: modelContext)
+                                }
+                            } else {
+                                healthKitSyncManager.refreshAuthorizationStatus()
+                            }
+                        }
+
+                        HStack {
+                            Text("Status")
+                            Spacer()
+                            Text(healthKitStatusLabel)
+                                .foregroundStyle(healthKitStatusColor)
+                        }
+
+                        Text(healthKitSyncManager.authorizationState.summary)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+
+                        if sleepSettings.healthSyncEnabled
+                            && healthKitSyncManager.authorizationState == .authorized
+                        {
+                            Button {
+                                Task { @MainActor in
+                                    await healthKitSyncManager.forceResyncSleepHistory(in: modelContext)
+                                }
+                            } label: {
+                                HStack {
+                                    Text("Resync all sleep history")
+                                    Spacer()
+                                    if healthKitSyncManager.isSyncingHistory {
+                                        ProgressView()
+                                            .controlSize(.small)
+                                    } else {
+                                        Image(systemName: "arrow.clockwise")
+                                            .font(.caption)
+                                    }
+                                }
+                            }
+                            .disabled(healthKitSyncManager.isSyncingHistory)
+                        }
+
+                        if healthKitSyncManager.authorizationState == .denied {
+                            Button {
+                                if let url = URL(string: UIApplication.openSettingsURLString) {
+                                    UIApplication.shared.open(url)
+                                }
+                            } label: {
+                                Text("Open Settings to re-enable Apple Health")
+                                    .foregroundStyle(themeManager.themeColor)
+                                    .font(.caption)
+                            }
+                        }
+
+                        if let lastErrorMessage = healthKitSyncManager.lastErrorMessage {
+                            Text(lastErrorMessage)
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
+                    }
                     Section {
                         Link(
                             destination: URL(
@@ -652,6 +747,17 @@ struct BlockedProfileView: View {
                         Button("Reset Sleep Data") {
                             Analytics.track("Settings.Development.ResetSleepData.Tapped")
                             if let sessions = profile?.sessions {
+                                let deletions = sessions.map {
+                                    (syncIdentifier: $0.healthKitSyncIdentifier, profileID: $0.blockedProfile.id)
+                                }
+                                Task { @MainActor in
+                                    for deletion in deletions {
+                                        await healthKitSyncManager.deleteSessionFromHealthKit(
+                                            syncIdentifier: deletion.syncIdentifier,
+                                            profileID: deletion.profileID
+                                        )
+                                    }
+                                }
                                 for session in sessions {
                                     modelContext.delete(session)
                                 }
@@ -848,15 +954,28 @@ struct BlockedProfileView: View {
                         secondaryButton: .destructive(Text("Delete")) {
                             dismissIfNeeded()
                             if let profileToDelete = profile {
-                                do {
-                                    try BlockedProfiles.deleteProfile(
-                                        profileToDelete,
-                                        in: modelContext
-                                    )
-                                } catch {
-                                    showError(
-                                        message: error.localizedDescription
-                                    )
+                                let deletions = profileToDelete.sessions.map {
+                                    (syncIdentifier: $0.healthKitSyncIdentifier, profileID: $0.blockedProfile.id)
+                                }
+
+                                Task { @MainActor in
+                                    for deletion in deletions {
+                                        await healthKitSyncManager.deleteSessionFromHealthKit(
+                                            syncIdentifier: deletion.syncIdentifier,
+                                            profileID: deletion.profileID
+                                        )
+                                    }
+
+                                    do {
+                                        try BlockedProfiles.deleteProfile(
+                                            profileToDelete,
+                                            in: modelContext
+                                        )
+                                    } catch {
+                                        showError(
+                                            message: error.localizedDescription
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -964,6 +1083,9 @@ struct BlockedProfileView: View {
     BlockedProfileView()
         .environmentObject(NFCWriter())
         .environmentObject(StrategyManager())
+        .environmentObject(HealthKitSleepSyncManager.shared)
+        .environmentObject(ThemeManager.shared)
+        .environmentObject(TipManager())
         .modelContainer(for: BlockedProfiles.self, inMemory: true)
 }
 
@@ -977,5 +1099,8 @@ struct BlockedProfileView: View {
     BlockedProfileView(profile: previewProfile)
         .environmentObject(NFCWriter())
         .environmentObject(StrategyManager())
+        .environmentObject(HealthKitSleepSyncManager.shared)
+        .environmentObject(ThemeManager.shared)
+        .environmentObject(TipManager())
         .modelContainer(for: BlockedProfiles.self, inMemory: true)
 }

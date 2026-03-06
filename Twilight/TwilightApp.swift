@@ -29,6 +29,7 @@ struct TwilightApp: App {
   @StateObject private var navigationManager = NavigationManager()
   @StateObject private var nfcWriter = NFCWriter()
   @StateObject private var ratingManager = RatingManager()
+  @StateObject private var healthKitSyncManager = HealthKitSleepSyncManager.shared
 
   // Singletons for shared functionality
   @StateObject private var startegyManager = StrategyManager.shared
@@ -85,6 +86,7 @@ struct TwilightApp: App {
         .environmentObject(navigationManager)
         .environmentObject(nfcWriter)
         .environmentObject(ratingManager)
+        .environmentObject(healthKitSyncManager)
         .environmentObject(liveActivityManager)
         .environmentObject(themeManager)
         .preferredColorScheme(themeManager.colorScheme)

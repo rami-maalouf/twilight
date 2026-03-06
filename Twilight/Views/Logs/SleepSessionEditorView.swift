@@ -282,13 +282,16 @@ struct SleepSessionEditorView: View {
             targetTimeZone: endTimeZone
         )
 
+        let sessionToSync: BlockedProfileSession
+
         if let session = existingSession {
             Analytics.track("Logs.SessionEditor.EditSession.Saved")
             session.startTime = persistedSleepDate
             session.endTime = persistedWakeDate
             session.startTimeZoneIdentifier = startTimeZone.identifier
             session.endTimeZoneIdentifier = endTimeZone.identifier
-            // Tag?
+            session.markHealthKitSyncPending(afterEdit: true)
+            sessionToSync = session
         } else {
             Analytics.track("Logs.SessionEditor.NewSession.Saved")
             let session = BlockedProfileSession(
@@ -300,9 +303,13 @@ struct SleepSessionEditorView: View {
             session.startTimeZoneIdentifier = startTimeZone.identifier
             session.endTimeZoneIdentifier = endTimeZone.identifier
             modelContext.insert(session)
+            sessionToSync = session
         }
 
         try? modelContext.save()
+        Task { @MainActor in
+            await HealthKitSleepSyncManager.shared.syncSessionIfNeeded(sessionToSync)
+        }
         dismiss()
     }
 

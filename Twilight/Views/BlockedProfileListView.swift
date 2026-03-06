@@ -5,6 +5,7 @@ import SwiftUI
 struct BlockedProfileListView: View {
   @Environment(\.modelContext) private var context
   @Environment(\.dismiss) private var dismiss
+  @EnvironmentObject private var healthKitSyncManager: HealthKitSleepSyncManager
 
   @Query(sort: [
     SortDescriptor(\BlockedProfiles.order, order: .forward),
@@ -116,17 +117,30 @@ struct BlockedProfileListView: View {
     }
 
     // Delete the profiles and reorder
-    do {
-      for index in offsets {
-        let profile = profiles[index]
-        try BlockedProfiles.deleteProfile(profile, in: context)
-      }
+    let profilesToDelete = offsets.map { profiles[$0] }
 
-      // Reorder remaining profiles to fix gaps in ordering
-      let remainingProfiles = try BlockedProfiles.fetchProfiles(in: context)
-      try BlockedProfiles.reorderProfiles(remainingProfiles, in: context)
-    } catch {
-      print("Failed to delete or reorder profiles: \(error)")
+    Task { @MainActor in
+      do {
+        for profile in profilesToDelete {
+          let deletions = profile.sessions.map {
+            (syncIdentifier: $0.healthKitSyncIdentifier, profileID: $0.blockedProfile.id)
+          }
+          for deletion in deletions {
+            await healthKitSyncManager.deleteSessionFromHealthKit(
+              syncIdentifier: deletion.syncIdentifier,
+              profileID: deletion.profileID
+            )
+          }
+
+          try BlockedProfiles.deleteProfile(profile, in: context)
+        }
+
+        // Reorder remaining profiles to fix gaps in ordering
+        let remainingProfiles = try BlockedProfiles.fetchProfiles(in: context)
+        try BlockedProfiles.reorderProfiles(remainingProfiles, in: context)
+      } catch {
+        print("Failed to delete or reorder profiles: \(error)")
+      }
     }
   }
 
@@ -144,5 +158,6 @@ struct BlockedProfileListView: View {
 
 #Preview {
   BlockedProfileListView()
+    .environmentObject(HealthKitSleepSyncManager.shared)
     .modelContainer(for: BlockedProfiles.self, inMemory: true)
 }

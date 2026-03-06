@@ -8,6 +8,10 @@
 	</array>
 	<key>CFBundleIconName</key>
 	<string>logo</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Twilight reads the sleep sessions it writes so edits and deletions stay in sync with Apple Health.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Twilight writes your completed sleep sessions to Apple Health.</string>
 	<key>Supported</key>
 	<false/>
 	<key>UIBackgroundModes</key>

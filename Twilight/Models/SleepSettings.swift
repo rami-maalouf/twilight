@@ -10,6 +10,7 @@ final class SleepSettings: ObservableObject {
     private let kSleepProfileId = "sleepProfileId"
     private let kIsOnboarded = "isOnboarded"
     private let kWindDownReminderEnabled = "windDownReminderEnabled"
+    private let kHealthSyncEnabled = "healthSyncEnabled"
 
     @Published var isOnboarded: Bool {
         didSet {
@@ -62,6 +63,16 @@ final class SleepSettings: ObservableObject {
         }
         set {
             UserDefaults.standard.set(newValue, forKey: kWindDownReminderEnabled)
+        }
+    }
+
+    var healthSyncEnabled: Bool {
+        get {
+            UserDefaults.standard.bool(forKey: kHealthSyncEnabled)
+        }
+        set {
+            objectWillChange.send()
+            UserDefaults.standard.set(newValue, forKey: kHealthSyncEnabled)
         }
     }
 

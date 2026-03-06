@@ -4,9 +4,11 @@ import SwiftUI
 
 struct HomeView: View {
   @Environment(\.modelContext) private var context
+  @Environment(\.scenePhase) private var scenePhase
   @EnvironmentObject var requestAuthorizer: RequestAuthorizer
   @EnvironmentObject var strategyManager: StrategyManager
   @EnvironmentObject var themeManager: ThemeManager
+  @EnvironmentObject var healthKitSyncManager: HealthKitSleepSyncManager
   @Query private var profiles: [BlockedProfiles]
 
   @ObservedObject var sleepSettings = SleepSettings.shared
@@ -102,6 +104,18 @@ struct HomeView: View {
       .onAppear {
           // Ensure strategy manager is loaded
           strategyManager.loadActiveSession(context: context)
+          healthKitSyncManager.refreshAuthorizationStatus()
+          Task {
+              await healthKitSyncManager.syncPendingSleepSessions(in: context)
+          }
+      }
+      .onChange(of: scenePhase) { _, newPhase in
+          guard newPhase == .active else { return }
+          strategyManager.loadActiveSession(context: context)
+          healthKitSyncManager.refreshAuthorizationStatus()
+          Task {
+              await healthKitSyncManager.syncPendingSleepSessions(in: context)
+          }
       }
       // Keep required environment injections and overlay logic from original HomeView if any needed
       // but for "Simple Sleep Tracker" we simplify drastically.
@@ -169,4 +183,5 @@ private struct MissingSleepProfileView: View {
     .environmentObject(RequestAuthorizer())
     .environmentObject(StrategyManager())
     .environmentObject(ThemeManager.shared)
+    .environmentObject(HealthKitSleepSyncManager.shared)
 }

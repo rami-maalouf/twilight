@@ -20,9 +20,41 @@ class BlockedProfileSession {
   var breakEndTimeZoneIdentifier: String?
 
   var forceStarted: Bool = false
+  var needsHealthKitSync: Bool = true
+  var healthKitSyncVersion: Int = 2
+
+  static let minimumHealthKitSyncVersion = 2
 
   var isActive: Bool {
     return endTime == nil
+  }
+
+  var healthKitSyncIdentifier: String {
+    "twilight.sleep-session.\(id)"
+  }
+
+  var healthKitMetadataTimeZoneIdentifier: String? {
+    validTimeZoneIdentifier(endTimeZoneIdentifier)
+      ?? validTimeZoneIdentifier(startTimeZoneIdentifier)
+  }
+
+  var healthKitStartTimeZoneIdentifier: String? {
+    validTimeZoneIdentifier(startTimeZoneIdentifier)
+  }
+
+  var healthKitEndTimeZoneIdentifier: String? {
+    validTimeZoneIdentifier(endTimeZoneIdentifier)
+  }
+
+  var spansMultipleTrackedTimeZones: Bool {
+    guard
+      let startIdentifier = healthKitStartTimeZoneIdentifier,
+      let endIdentifier = healthKitEndTimeZoneIdentifier
+    else {
+      return false
+    }
+
+    return startIdentifier != endIdentifier
   }
 
   var isBreakAvailable: Bool {
@@ -129,8 +161,52 @@ class BlockedProfileSession {
     )
     self.endTime = endTime
     self.endTimeZoneIdentifier = endTimeZoneIdentifier
+    markHealthKitSyncPending()
 
     SharedData.flushActiveSession()
+
+    Task { @MainActor in
+      try? self.modelContext?.save()
+      await HealthKitSleepSyncManager.shared.syncSessionIfNeeded(self)
+    }
+  }
+
+  func markHealthKitSyncPending(afterEdit: Bool = false) {
+    if healthKitSyncVersion < BlockedProfileSession.minimumHealthKitSyncVersion {
+      healthKitSyncVersion = BlockedProfileSession.minimumHealthKitSyncVersion
+    }
+
+    if afterEdit && !needsHealthKitSync {
+      healthKitSyncVersion += 1
+    }
+
+    needsHealthKitSync = true
+  }
+
+  func markHealthKitSynced() {
+    needsHealthKitSync = false
+  }
+
+  @discardableResult
+  func prepareForCurrentHealthKitPayload() -> Bool {
+    guard healthKitSyncVersion < BlockedProfileSession.minimumHealthKitSyncVersion else {
+      return false
+    }
+
+    healthKitSyncVersion = BlockedProfileSession.minimumHealthKitSyncVersion
+    needsHealthKitSync = true
+    return true
+  }
+
+  @discardableResult
+  func forceHealthKitResync() -> Bool {
+    if healthKitSyncVersion < BlockedProfileSession.minimumHealthKitSyncVersion {
+      healthKitSyncVersion = BlockedProfileSession.minimumHealthKitSyncVersion
+    }
+
+    healthKitSyncVersion += 1
+    needsHealthKitSync = true
+    return true
   }
 
   func toSnapshot() -> SharedData.SessionSnapshot {
@@ -194,6 +270,7 @@ class BlockedProfileSession {
 
     // Try to find an existing session by id
     if let existingSession = try? findSession(byID: snapshot.id, in: context) {
+      let hadEndTime = existingSession.endTime != nil
       existingSession.tag = snapshot.tag
       existingSession.startTime = snapshot.startTime
       existingSession.endTime = snapshot.endTime
@@ -212,6 +289,9 @@ class BlockedProfileSession {
         existingSession.breakEndTimeZoneIdentifier = breakEndTimeZoneIdentifier
       }
       existingSession.forceStarted = snapshot.forceStarted
+      if snapshot.endTime != nil {
+        existingSession.markHealthKitSyncPending(afterEdit: hadEndTime)
+      }
 
       // manually save to ensure changes are persisted
       try? context.save()
@@ -268,6 +348,11 @@ class BlockedProfileSession {
   private func resolvedTimeZone(_ identifier: String?) -> TimeZone? {
     guard let identifier else { return nil }
     return TimeZone(identifier: identifier)
+  }
+
+  private func validTimeZoneIdentifier(_ identifier: String?) -> String? {
+    guard let identifier, TimeZone(identifier: identifier) != nil else { return nil }
+    return identifier
   }
 
   private func calendar(in timeZone: TimeZone) -> Calendar {

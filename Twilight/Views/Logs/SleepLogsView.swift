@@ -6,6 +6,7 @@ struct SleepLogsView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @EnvironmentObject private var healthKitSyncManager: HealthKitSleepSyncManager
 
     var theme: AppTheme {
         ThemeManager.shared.currentTheme(for: colorScheme)
@@ -120,6 +121,14 @@ struct SleepLogsView: View {
     }
 
     private func delete(_ session: BlockedProfileSession) {
+        let syncIdentifier = session.healthKitSyncIdentifier
+        let profileID = session.blockedProfile.id
+        Task { @MainActor in
+            await healthKitSyncManager.deleteSessionFromHealthKit(
+                syncIdentifier: syncIdentifier,
+                profileID: profileID
+            )
+        }
         context.delete(session)
         try? context.save()
     }
