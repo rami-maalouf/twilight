@@ -71,6 +71,8 @@ struct SleepDurationBucket: Identifiable {
 struct SleepTrendPeriod: Identifiable {
     var id: Int { days }
     let days: Int
+    let averageDuration: Double?
+    let previousAverageDuration: Double?
     let changePercent: Double?
     let sparkline: [Double]
 }
@@ -337,15 +339,35 @@ struct SleepMetricsAnalyzer {
 
     func durationTrendsAnalysis() -> [SleepTrendPeriod] {
         let periods = [3, 7, 14, 30, 90]
+
+        let dailyValues = records.map(\.durationHours)
         let rollingValues = movingAverageSeries(records, window: 7).compactMap(\.movingAverageHours)
 
         return periods.map { p in
-            let slice = Array(rollingValues.suffix(p))
-            guard slice.count >= 2, let first = slice.first, let last = slice.last, first > 0 else {
-                return SleepTrendPeriod(days: p, changePercent: nil, sparkline: slice)
+            // For periods <= 14 days, show the raw daily values in the sparkline
+            // For longer periods, show the 7-day rolling average to smooth out noise
+            let sparklineSrc = p <= 14 ? dailyValues : rollingValues
+            let sparkline = Array(sparklineSrc.suffix(p))
+
+            // Calculate averages
+            let currentPeriodRecords = Array(records.suffix(p))
+            let previousPeriodRecords = Array(records.dropLast(p).suffix(p))
+
+            let currentAvg = average(currentPeriodRecords.map(\.durationHours))
+            let previousAvg = average(previousPeriodRecords.map(\.durationHours))
+
+            var changePercent: Double? = nil
+            if let cAvg = currentAvg, let pAvg = previousAvg, pAvg > 0 {
+                changePercent = ((cAvg - pAvg) / pAvg) * 100.0
             }
-            let change = ((last - first) / first) * 100.0
-            return SleepTrendPeriod(days: p, changePercent: change, sparkline: slice)
+
+            return SleepTrendPeriod(
+                days: p,
+                averageDuration: currentAvg,
+                previousAverageDuration: previousAvg,
+                changePercent: changePercent,
+                sparkline: sparkline
+            )
         }
     }
 

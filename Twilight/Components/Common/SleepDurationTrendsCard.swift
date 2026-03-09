@@ -13,30 +13,67 @@ struct SleepDurationTrendsCard: View {
         return "Last data point on \(formatter.string(from: date))"
     }
 
+    private var insightText: String? {
+        guard let sevenDay = periods.first(where: { $0.days == 7 }),
+              let avg = sevenDay.averageDuration else { return nil }
+
+        // e.g. "Over the last 7 days, you're averaging 7h 30m of sleep,"
+        let avgFormatted = SleepDataUtils.formatDuration(avg * 3600.0) // formatDuration expects seconds
+        var text = "Over the last 7 days, you're averaging **\(avgFormatted)** of sleep"
+
+        if let change = sevenDay.changePercent {
+            let rounded = Int(change.rounded())
+            if rounded == 0 {
+                text += ", about the same as the previous week."
+            } else if rounded > 0 {
+                text += ", up **\(rounded)%** from the previous week."
+            } else {
+                text += ", down **\(abs(rounded))%** from the previous week."
+            }
+        } else {
+            text += "."
+        }
+
+        return text
+    }
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(.ultraThinMaterial)
 
             VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Trends Analysis")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.primary)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Trends Analysis")
+                            .font(.subheadline)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.primary)
+                        Spacer()
+                    }
+
+                    if let insight = insightText {
+                        Text(.init(insight))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
 
                     Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .padding(.top, 2)
                 }
 
                 VStack(spacing: 0) {
                     HStack {
                         Text("Period")
                             .frame(width: 64, alignment: .leading)
+                        Text("Average")
+                            .frame(width: 70, alignment: .leading)
                         Spacer()
                         Text("Change")
-                            .frame(width: 80, alignment: .leading)
+                            .frame(width: 84, alignment: .leading)
                         Text("Trend")
                             .frame(width: 80, alignment: .trailing)
                     }
@@ -52,11 +89,6 @@ struct SleepDurationTrendsCard: View {
                             .padding(.vertical, 10)
                     }
                 }
-
-                Text("Based on 7-day rolling averages for the select period.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
             }
             .padding(16)
         }
@@ -87,12 +119,25 @@ private struct TrendPeriodRow: View {
         return .secondary
     }
 
+    private var averageText: String {
+        guard let avg = period.averageDuration else { return "—" }
+        let h = Int(avg)
+        let m = Int((avg - Double(h)) * 60)
+        return m > 0 ? "\(h)h \(m)m" : "\(h)h"
+    }
+
     var body: some View {
         HStack(alignment: .center) {
             Text("\(period.days)-day")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .frame(width: 64, alignment: .leading)
+
+            Text(averageText)
+                .font(.subheadline)
+                .fontWeight(.medium)
+                .foregroundStyle(.primary)
+                .frame(width: 70, alignment: .leading)
 
             Spacer()
 
@@ -109,10 +154,12 @@ private struct TrendPeriodRow: View {
                     .font(.subheadline)
                     .fontWeight(.semibold)
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .frame(width: 80, alignment: .leading)
+            .frame(width: 84, alignment: .leading)
 
-            SparklineView(values: period.sparkline, color: .blue)
+            SparklineView(values: period.sparkline, color: period.days <= 14 ? .indigo : .blue)
                 .frame(width: 80, height: 32)
         }
     }
