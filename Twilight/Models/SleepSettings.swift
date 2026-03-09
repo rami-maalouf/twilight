@@ -66,6 +66,17 @@ final class SleepSettings: ObservableObject {
         }
     }
 
+    var sleepGoalSeconds: TimeInterval {
+        let calendar = Calendar.current
+        let sleepComps = calendar.dateComponents([.hour, .minute], from: optimalSleepTime)
+        let wakeComps  = calendar.dateComponents([.hour, .minute], from: optimalWakeTime)
+        let sleepMins  = Double((sleepComps.hour ?? 22) * 60 + (sleepComps.minute ?? 0))
+        let wakeMins   = Double((wakeComps.hour  ?? 7)  * 60 + (wakeComps.minute  ?? 0))
+        var diffMins   = wakeMins - sleepMins
+        if diffMins <= 0 { diffMins += 24 * 60 }
+        return diffMins * 60
+    }
+
     var healthSyncEnabled: Bool {
         get {
             UserDefaults.standard.bool(forKey: kHealthSyncEnabled)

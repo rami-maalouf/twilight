@@ -85,7 +85,8 @@ class LiveActivityManager: ObservableObject {
       startTime: session.startTime,
       isBreakActive: session.isBreakActive,
       breakStartTime: session.breakStartTime,
-      breakEndTime: session.breakEndTime
+      breakEndTime: session.breakEndTime,
+      sleepGoalSeconds: SleepSettings.shared.sleepGoalSeconds
     )
 
     do {
@@ -114,7 +115,8 @@ class LiveActivityManager: ObservableObject {
       startTime: session.startTime,
       isBreakActive: session.isBreakActive,
       breakStartTime: session.breakStartTime,
-      breakEndTime: session.breakEndTime
+      breakEndTime: session.breakEndTime,
+      sleepGoalSeconds: SleepSettings.shared.sleepGoalSeconds
     )
 
     Task {
@@ -133,7 +135,8 @@ class LiveActivityManager: ObservableObject {
       startTime: session.startTime,
       isBreakActive: session.isBreakActive,
       breakStartTime: session.breakStartTime,
-      breakEndTime: session.breakEndTime
+      breakEndTime: session.breakEndTime,
+      sleepGoalSeconds: SleepSettings.shared.sleepGoalSeconds
     )
 
     Task {
