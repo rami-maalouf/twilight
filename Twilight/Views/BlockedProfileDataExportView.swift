@@ -20,9 +20,12 @@ struct BlockedProfileDataExportView: View {
   @State private var selectedProfileIDs: Set<UUID> = []
   @State private var sortDirection: DataExportSortDirection = .ascending
   @State private var timeZone: DataExportTimeZone = .utc
+  @State private var exportFormat: DataExportFormat = .csv
 
-  @State private var isExportPresented: Bool = false
-  @State private var exportDocument: CSVDocument = .init(text: "")
+  @State private var isCSVExportPresented: Bool = false
+  @State private var isMarkdownExportPresented: Bool = false
+  @State private var csvDocument: CSVDocument = .init(text: "")
+  @State private var markdownDocument: MarkdownDocument = .init(text: "")
   @State private var isGenerating: Bool = false
   @State private var errorMessage: String? = nil
 
@@ -60,7 +63,7 @@ struct BlockedProfileDataExportView: View {
 
         Section(
           header: Text("Sorting"),
-          footer: Text("Controls the order of sessions in the CSV based on their start time.")
+          footer: Text("Controls the order of sessions in the export based on their start time.")
         ) {
           Picker("Sort order", selection: $sortDirection) {
             Text("Ascending (oldest first)").tag(DataExportSortDirection.ascending)
@@ -82,13 +85,28 @@ struct BlockedProfileDataExportView: View {
           .pickerStyle(.menu)
         }
 
-        ActionButton(
-          title: "Export as CSV",
-          backgroundColor: themeManager.themeColor,
-          isLoading: isGenerating,
-          isDisabled: isExportDisabled
+        Section(
+          header: Text("Format"),
+          footer: Text(
+            "CSV is ideal for spreadsheets and data tools. Markdown is structured for AI agents and analysis — it includes a summary, per-profile stats, and a detailed session log."
+          )
         ) {
-          generateAndExport()
+          Picker("Export format", selection: $exportFormat) {
+            Text("CSV").tag(DataExportFormat.csv)
+            Text("Markdown (AI-friendly)").tag(DataExportFormat.markdown)
+          }
+          .pickerStyle(.menu)
+        }
+
+        Group {
+          ActionButton(
+            title: exportFormat == .csv ? "Export as CSV" : "Export as Markdown",
+            backgroundColor: themeManager.themeColor,
+            isLoading: isGenerating,
+            isDisabled: isExportDisabled
+          ) {
+            generateAndExport()
+          }
         }
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
@@ -98,9 +116,20 @@ struct BlockedProfileDataExportView: View {
       .navigationTitle("Export Data")
       .navigationBarTitleDisplayMode(.inline)
       .fileExporter(
-        isPresented: $isExportPresented,
-        document: exportDocument,
+        isPresented: $isCSVExportPresented,
+        document: csvDocument,
         contentType: .commaSeparatedText,
+        defaultFilename: defaultFilename,
+        onCompletion: { result in
+          if case .failure(let error) = result {
+            errorMessage = error.localizedDescription
+          }
+        }
+      )
+      .fileExporter(
+        isPresented: $isMarkdownExportPresented,
+        document: markdownDocument,
+        contentType: .init(filenameExtension: "md") ?? .plainText,
         defaultFilename: defaultFilename,
         onCompletion: { result in
           if case .failure(let error) = result {
@@ -133,14 +162,26 @@ struct BlockedProfileDataExportView: View {
   private func generateAndExport() {
     isGenerating = true
     do {
-      let csv = try DataExporter.exportSessionsCSV(
-        forProfileIDs: Array(selectedProfileIDs),
-        in: context,
-        sortDirection: sortDirection,
-        timeZone: timeZone
-      )
-      exportDocument = CSVDocument(text: csv)
-      isExportPresented = true
+      switch exportFormat {
+      case .csv:
+        let csv = try DataExporter.exportSessionsCSV(
+          forProfileIDs: Array(selectedProfileIDs),
+          in: context,
+          sortDirection: sortDirection,
+          timeZone: timeZone
+        )
+        csvDocument = CSVDocument(text: csv)
+        isCSVExportPresented = true
+      case .markdown:
+        let markdown = try DataExporter.exportSessionsMarkdown(
+          forProfileIDs: Array(selectedProfileIDs),
+          in: context,
+          sortDirection: sortDirection,
+          timeZone: timeZone
+        )
+        markdownDocument = MarkdownDocument(text: markdown)
+        isMarkdownExportPresented = true
+      }
     } catch {
       errorMessage = error.localizedDescription
     }
