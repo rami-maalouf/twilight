@@ -14,6 +14,7 @@ struct SleepMetricsView: View {
     @State private var debtSeries: [SleepDebtPoint]
     @State private var weekdayAverages: [SleepWeekdayAverage]
     @State private var durationBuckets: [SleepDurationBucket]
+    @State private var trendPeriods: [SleepTrendPeriod]
 
     @State private var selectedRange: SleepMetricsRange = .ninetyDays
     @State private var showingMetricsGuide = false
@@ -46,6 +47,7 @@ struct SleepMetricsView: View {
         _debtSeries = State(initialValue: initialAnalyzer.cumulativeDebtSeries(initialRecords))
         _weekdayAverages = State(initialValue: initialAnalyzer.weekdayAverages(initialRecords))
         _durationBuckets = State(initialValue: initialAnalyzer.durationBuckets(initialRecords))
+        _trendPeriods = State(initialValue: initialAnalyzer.durationTrendsAnalysis())
     }
 
     private var bedtimeRegularityPoints: [RegularityLinePoint] {
@@ -271,6 +273,11 @@ struct SleepMetricsView: View {
                                     theme: theme
                                 )
                             }
+
+                            SleepDurationTrendsCard(
+                                periods: trendPeriods,
+                                lastDate: analyzer.records.last?.date
+                            )
 
                             SectionTitle("Regularity")
                             MultiStatCard(stats: regularityStats, columns: 2)
@@ -977,6 +984,7 @@ struct SleepMetricsView: View {
         debtSeries = updatedAnalyzer.cumulativeDebtSeries(updatedRecords)
         weekdayAverages = updatedAnalyzer.weekdayAverages(updatedRecords)
         durationBuckets = updatedAnalyzer.durationBuckets(updatedRecords)
+        trendPeriods = updatedAnalyzer.durationTrendsAnalysis()
     }
 
     private func nearestIndex<T>(

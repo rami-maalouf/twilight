@@ -68,6 +68,13 @@ struct SleepDurationBucket: Identifiable {
     let share: Double
 }
 
+struct SleepTrendPeriod: Identifiable {
+    var id: Int { days }
+    let days: Int
+    let changePercent: Double?
+    let sparkline: [Double]
+}
+
 @MainActor
 struct SleepMetricsAnalyzer {
     private let calendar = Calendar.current
@@ -325,6 +332,20 @@ struct SleepMetricsAnalyzer {
                 wakeConsistency: wakeConsistency,
                 scheduleAccuracy: scheduleAccuracy
             )
+        }
+    }
+
+    func durationTrendsAnalysis() -> [SleepTrendPeriod] {
+        let periods = [3, 7, 14, 30, 90]
+        let rollingValues = movingAverageSeries(records, window: 7).compactMap(\.movingAverageHours)
+
+        return periods.map { p in
+            let slice = Array(rollingValues.suffix(p))
+            guard slice.count >= 2, let first = slice.first, let last = slice.last, first > 0 else {
+                return SleepTrendPeriod(days: p, changePercent: nil, sparkline: slice)
+            }
+            let change = ((last - first) / first) * 100.0
+            return SleepTrendPeriod(days: p, changePercent: change, sparkline: slice)
         }
     }
 
