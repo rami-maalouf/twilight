@@ -27,7 +27,6 @@ struct BlockedProfileDataExportView: View {
   ]) private
     var profiles: [BlockedProfiles]
 
-  @State private var selectedProfileIDs: Set<UUID> = []
   @State private var sortDirection: DataExportSortDirection = .ascending
   @State private var timeZone: DataExportTimeZone = .utc
   @State private var exportFormat: DataExportFormat = .csv
@@ -37,21 +36,23 @@ struct BlockedProfileDataExportView: View {
   @State private var isGenerating = false
   @State private var isPreparingBackup = false
   @State private var isImporting = false
-  @State private var isDeletingProfile = false
   @State private var activeAlert: DataManagementAlert?
   @State private var pendingImportPayload: DataArchivePayload?
-  @State private var profilePendingDeletion: BlockedProfiles?
 
   private var theme: AppTheme {
     ThemeManager.shared.currentTheme(for: colorScheme)
   }
 
   private var isBusy: Bool {
-    isGenerating || isPreparingBackup || isImporting || isDeletingProfile
+    isGenerating || isPreparingBackup || isImporting
   }
 
   private var isSessionExportDisabled: Bool {
-    isBusy || selectedProfileIDs.isEmpty
+    isBusy || exportProfileIDs.isEmpty
+  }
+
+  private var exportProfileIDs: [UUID] {
+    profiles.map(\.id)
   }
 
   private var defaultSessionExportFilename: String {
@@ -101,45 +102,10 @@ struct BlockedProfileDataExportView: View {
           .disabled(isBusy)
         }
 
-        Section(header: Text("Profiles")) {
-          if profiles.isEmpty {
-            Text("No profiles yet")
-              .foregroundStyle(.secondary)
-          } else {
-            ForEach(profiles) { profile in
-              let isSelected = selectedProfileIDs.contains(profile.id)
-              HStack(alignment: .top, spacing: 12) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                  .foregroundStyle(isSelected ? .green : .secondary)
-                VStack(alignment: .leading, spacing: 4) {
-                  Text(profile.name)
-
-                  Text(trackedDaysLabel(for: profile))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                  Text(profile.id.uuidString)
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                }
-
-                Spacer()
-              }
-              .contentShape(Rectangle())
-              .onTapGesture { toggleSelection(for: profile.id) }
-              .accessibilityAddTraits(.isButton)
-              .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button(role: .destructive) {
-                  profilePendingDeletion = profile
-                } label: {
-                  Label("Delete", systemImage: "trash")
-                }
-                .disabled(isBusy)
-              }
-            }
-          }
-        }
+        // Section(header: Text("Profiles")) {
+        //   The profile picker is intentionally hidden here.
+        //   Session exports always include all profiles by default.
+        // }
 
         Section(
           header: Text("Sorting"),
@@ -201,31 +167,6 @@ struct BlockedProfileDataExportView: View {
         allowsMultipleSelection: false,
         onCompletion: prepareImport
       )
-      .confirmationDialog(
-        "Delete Profile",
-        isPresented: Binding(
-          get: { profilePendingDeletion != nil },
-          set: { isPresented in
-            if !isPresented {
-              profilePendingDeletion = nil
-            }
-          }
-        ),
-        titleVisibility: .visible,
-        presenting: profilePendingDeletion
-      ) { profile in
-        Button("Delete Profile", role: .destructive) {
-          deleteProfile(profile)
-        }
-
-        Button("Cancel", role: .cancel) {
-          profilePendingDeletion = nil
-        }
-      } message: { profile in
-        Text(
-          "Are you sure you want to delete \"\(profile.name)\"? This removes the profile and its tracked sessions from this device."
-        )
-      }
       .alert(item: $activeAlert) { alert in
         switch alert.kind {
         case .error:
@@ -291,73 +232,6 @@ struct BlockedProfileDataExportView: View {
     }
   }
 
-  private func toggleSelection(for id: UUID) {
-    if selectedProfileIDs.contains(id) {
-      selectedProfileIDs.remove(id)
-    } else {
-      selectedProfileIDs.insert(id)
-    }
-  }
-
-  private func trackedDaysLabel(for profile: BlockedProfiles) -> String {
-    let trackedDays = Set(
-      profile.sessions
-        .filter { $0.endTime != nil && $0.isValidSession }
-        .map(\.sleepDate)
-    ).count
-
-    if trackedDays == 1 {
-      return "1 tracked day"
-    }
-
-    return "\(trackedDays) tracked days"
-  }
-
-  private func deleteProfile(_ profile: BlockedProfiles) {
-    let activeSession = BlockedProfileSession.mostRecentActiveSession(in: context)
-    if profile.id == activeSession?.blockedProfile.id {
-      activeAlert = DataManagementAlert(
-        kind: .error,
-        message:
-          "You cannot delete a profile that is currently active. Please switch to a different profile first."
-      )
-      profilePendingDeletion = nil
-      return
-    }
-
-    profilePendingDeletion = nil
-    isDeletingProfile = true
-
-    let deletions = profile.sessions.map {
-      (syncIdentifier: $0.healthKitSyncIdentifier, profileID: $0.blockedProfile.id)
-    }
-
-    Task { @MainActor in
-      for deletion in deletions {
-        await healthKitSyncManager.deleteSessionFromHealthKit(
-          syncIdentifier: deletion.syncIdentifier,
-          profileID: deletion.profileID
-        )
-      }
-
-      do {
-        try BlockedProfiles.deleteProfile(profile, in: context)
-
-        let remainingProfiles = try BlockedProfiles.fetchProfiles(in: context)
-        try BlockedProfiles.reorderProfiles(remainingProfiles, in: context)
-
-        selectedProfileIDs.remove(profile.id)
-      } catch {
-        activeAlert = DataManagementAlert(
-          kind: .error,
-          message: error.localizedDescription
-        )
-      }
-
-      isDeletingProfile = false
-    }
-  }
-
   private func exportFullBackup() {
     isPreparingBackup = true
 
@@ -393,7 +267,7 @@ struct BlockedProfileDataExportView: View {
         switch exportFormat {
         case .csv:
           let csv = try DataExporter.exportSessionsCSV(
-            forProfileIDs: Array(selectedProfileIDs),
+            forProfileIDs: exportProfileIDs,
             in: context,
             sortDirection: sortDirection,
             timeZone: timeZone
@@ -407,7 +281,7 @@ struct BlockedProfileDataExportView: View {
           try ShareSheetPresenter.presentExportedFile(at: url)
         case .markdown:
           let markdown = try DataExporter.exportSessionsMarkdown(
-            forProfileIDs: Array(selectedProfileIDs),
+            forProfileIDs: exportProfileIDs,
             in: context,
             sortDirection: sortDirection,
             timeZone: timeZone
