@@ -109,6 +109,7 @@ struct BlockedProfileView: View {
     @State private var showingInsights = false
     @State private var showingSleepTips = false
     @State private var showingSupportView = false
+    @State private var showingDataExport = false
 
     @State private var selectedActivity = FamilyActivitySelection()
     @State private var selectedStrategy: BlockingStrategy? = nil
@@ -736,6 +737,22 @@ struct BlockedProfileView: View {
                     } footer: {
                         Text("Would love to hear your feedback & suggestions!")
                     }
+
+                    Section("Data") {
+                        Button {
+                            showingDataExport = true
+                        } label: {
+                            HStack {
+                                Text("Import & Export Data")
+                                Spacer()
+                                Image(systemName: "externaldrive.badge.arrow.up.and.down")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .foregroundColor(theme.textPrimary)
+                    }
+
                     Section("Development") {
                         Button("Restart Onboarding") {
                             Analytics.track("Settings.Development.RestartOnboarding.Tapped")
@@ -884,6 +901,9 @@ struct BlockedProfileView: View {
             }
             .sheet(isPresented: $showingSupportView) {
                 SupportView()
+            }
+            .sheet(isPresented: $showingDataExport) {
+                BlockedProfileDataExportView()
             }
             .background(
                 TextFieldAlert(
