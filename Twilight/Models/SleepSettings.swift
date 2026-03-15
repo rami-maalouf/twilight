@@ -1,4 +1,5 @@
 import Foundation
+import WidgetKit
 
 final class SleepSettings: ObservableObject {
     static let shared = SleepSettings()
@@ -44,11 +45,22 @@ final class SleepSettings: ObservableObject {
 
     var sleepProfileId: UUID? {
         get {
-            guard let str = UserDefaults.standard.string(forKey: kSleepProfileId) else { return nil }
-            return UUID(uuidString: str)
+            guard let str = UserDefaults.standard.string(forKey: kSleepProfileId) else {
+                return SharedData.sharedSleepProfileId
+            }
+
+            let profileId = UUID(uuidString: str)
+            if SharedData.sharedSleepProfileId != profileId {
+                SharedData.sharedSleepProfileId = profileId
+            }
+            return profileId
         }
         set {
             UserDefaults.standard.set(newValue?.uuidString, forKey: kSleepProfileId)
+            SharedData.sharedSleepProfileId = newValue
+            if #available(iOS 18.0, *) {
+                ControlCenter.shared.reloadControls(ofKind: "SleepModeControlWidget")
+            }
         }
     }
 
@@ -89,6 +101,7 @@ final class SleepSettings: ObservableObject {
 
     private init() {
         self.isOnboarded = UserDefaults.standard.bool(forKey: kIsOnboarded)
+        SharedData.sharedSleepProfileId = sleepProfileId
 
         // One-time migration from legacy Date-based storage.
         if UserDefaults.standard.object(forKey: kOptimalSleepMinutes) == nil,

@@ -12,6 +12,7 @@ enum SharedData {
     case activeScheduleSession
     case completedScheduleSessions
     case pendingExternalAction
+    case sleepProfileId
   }
 
   enum ExternalAction: String {
@@ -182,6 +183,29 @@ enum SharedData {
 
     suite.removeObject(forKey: Key.pendingExternalAction.rawValue)
     return ExternalAction(rawValue: rawValue)
+  }
+
+  static var sharedSleepProfileId: UUID? {
+    get {
+      guard let rawValue = suite.string(forKey: Key.sleepProfileId.rawValue) else {
+        return nil
+      }
+      return UUID(uuidString: rawValue)
+    }
+    set {
+      suite.set(newValue?.uuidString, forKey: Key.sleepProfileId.rawValue)
+    }
+  }
+
+  static var isSleepModeActive: Bool {
+    guard let sleepProfileId = sharedSleepProfileId,
+      let activeSession = activeSharedSession,
+      activeSession.endTime == nil
+    else {
+      return false
+    }
+
+    return activeSession.blockedProfileId == sleepProfileId
   }
 
   static func setBreakStartTime(

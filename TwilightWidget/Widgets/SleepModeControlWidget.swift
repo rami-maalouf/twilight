@@ -7,19 +7,29 @@ struct SleepModeControlWidget: ControlWidget {
   let kind: String = "SleepModeControlWidget"
 
   var body: some ControlWidgetConfiguration {
-    StaticControlConfiguration(kind: kind) {
-      ControlWidgetButton(action: StartSleepModeIntent()) {
-        Label {
-          Text("Start Sleep")
-        } icon: {
-          Image(systemName: "moon.fill")
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(Color(red: 0, green: 212 / 255, blue: 1))
-        }
-          .controlWidgetActionHint("Start sleep mode")
+    StaticControlConfiguration(kind: kind, provider: SleepModeControlValueProvider()) { isOn in
+      ControlWidgetButton(action: ToggleSleepModeIntent(shouldStart: !isOn)) {
+        controlLabel(isOn: isOn)
       }
     }
     .displayName("Sleep Mode")
-    .description("Start your sleep mode profile.")
+    .description("Start or stop your sleep mode profile.")
+  }
+
+  @ViewBuilder
+  private func controlLabel(isOn: Bool) -> some View {
+    Label {
+      Text(isOn ? "Wake Up" : "Start Sleep")
+    } icon: {
+      Image(systemName: isOn ? "sun.max.fill" : "moon.fill")
+        .symbolRenderingMode(.hierarchical)
+        .foregroundStyle(
+          Color(
+            red: isOn ? 1 : 0,
+            green: isOn ? 191 / 255 : 212 / 255,
+            blue: isOn ? 0 : 1
+          )
+        )
+    }
   }
 }

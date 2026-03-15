@@ -75,7 +75,9 @@
 		8015A1F62D80E29B0037DFE9 /* Exceptions for "TwilightWidget" folder in "twilight" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				SleepModeControlValueProvider.swift,
 				TwilightWidgetLiveActivity.swift,
+				Widgets/SleepModeControlWidget.swift,
 			);
 			target = 801B20942CB363A10073E9E2 /* twilight */;
 		};
@@ -98,6 +100,7 @@
 			membershipExceptions = (
 				Intents/StartSleepModeIntent.swift,
 				Intents/StopSleepModeIntent.swift,
+				Intents/ToggleSleepModeIntent.swift,
 				Models/Schedule.swift,
 				Models/Shared.swift,
 				Utils/AppBlockerUtil.swift,
@@ -1028,8 +1031,9 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 3V2UU7RRK9;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleName = Twilight;
 				INFOPLIST_FILE = TwilightWidget/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = TwilightWidget;
+				INFOPLIST_KEY_CFBundleDisplayName = Twilight;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1058,8 +1062,9 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 3V2UU7RRK9;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleName = Twilight;
 				INFOPLIST_FILE = TwilightWidget/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = TwilightWidget;
+				INFOPLIST_KEY_CFBundleDisplayName = Twilight;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (

@@ -315,7 +315,7 @@ class StrategyManager: ObservableObject {
     emergencyUnblocksRemaining -= 1
 
     // Refresh widgets when emergency unblock ends session
-    WidgetCenter.shared.reloadTimelines(ofKind: "ProfileControlWidget")
+    reloadWidgetsAndControls()
   }
 
   func resetEmergencyUnblocks() {
@@ -401,7 +401,7 @@ class StrategyManager: ObservableObject {
           .startSessionActivity(session: session)
 
         // Refresh widgets when session starts
-        WidgetCenter.shared.reloadTimelines(ofKind: "ProfileControlWidget")
+        self.reloadWidgetsAndControls()
       case .ended(let endedSession):
         let profile = endedSession.blockedProfile
 
@@ -450,7 +450,7 @@ class StrategyManager: ObservableObject {
         self.elapsedTime = 0
 
         // Refresh widgets when session ends
-        WidgetCenter.shared.reloadTimelines(ofKind: "ProfileControlWidget")
+        self.reloadWidgetsAndControls()
 
         // Remove all break timer activities
         DeviceActivityCenterUtil.removeAllBreakTimerActivities()
@@ -487,7 +487,7 @@ class StrategyManager: ObservableObject {
     scheduleBreakReminder(profile: session.blockedProfile)
 
     // Refresh widgets when break starts
-    WidgetCenter.shared.reloadTimelines(ofKind: "ProfileControlWidget")
+    reloadWidgetsAndControls()
 
     // Load the active session since the break start time was set in a different thread
     loadActiveSession(context: context)
@@ -514,7 +514,7 @@ class StrategyManager: ObservableObject {
     timersUtil.cancelAllNotifications()
 
     // Refresh widgets when break ends
-    WidgetCenter.shared.reloadTimelines(ofKind: "ProfileControlWidget")
+    reloadWidgetsAndControls()
 
     // Load the active session since the break end time was set in a different thread
     loadActiveSession(context: context)
@@ -563,6 +563,13 @@ class StrategyManager: ObservableObject {
 
   private func resultFromURL(_ url: String) -> NFCResult {
     return NFCResult(id: url, url: url, DateScanned: Date())
+  }
+
+  private func reloadWidgetsAndControls() {
+    WidgetCenter.shared.reloadTimelines(ofKind: "ProfileControlWidget")
+    if #available(iOS 18.0, *) {
+      ControlCenter.shared.reloadControls(ofKind: "SleepModeControlWidget")
+    }
   }
 
   private func startBlocking(
