@@ -16,6 +16,7 @@ enum SharedData {
 
   enum ExternalAction: String {
     case startSleepMode
+    case stopSleepMode
   }
 
   // MARK: – Serializable snapshot of a profile (no sessions)

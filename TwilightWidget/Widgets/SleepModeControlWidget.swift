@@ -8,8 +8,15 @@ struct SleepModeControlWidget: ControlWidget {
 
   var body: some ControlWidgetConfiguration {
     StaticControlConfiguration(kind: kind) {
-      ControlWidgetButton(action: OpenSleepModeControlIntent()) {
-        Label("Sleep Mode", systemImage: "moon.fill")
+      ControlWidgetButton(action: StartSleepModeIntent()) {
+        Label {
+          Text("Start Sleep")
+        } icon: {
+          Image(systemName: "moon.fill")
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(Color(red: 0, green: 212 / 255, blue: 1))
+        }
+          .controlWidgetActionHint("Start sleep mode")
       }
     }
     .displayName("Sleep Mode")

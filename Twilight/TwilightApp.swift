@@ -144,12 +144,20 @@ struct TwilightApp: App {
       return false
     }
 
-    guard pathComponents[0] == "sleep", pathComponents[1] == "start" else {
+    guard pathComponents[0] == "sleep" else {
       return false
     }
 
-    startSleepModeFromExternalTrigger()
-    return true
+    switch pathComponents[1] {
+    case "start":
+      startSleepModeFromExternalTrigger()
+      return true
+    case "stop":
+      stopSleepModeFromExternalTrigger()
+      return true
+    default:
+      return false
+    }
   }
 
   private func handlePendingExternalAction() {
@@ -160,6 +168,8 @@ struct TwilightApp: App {
     switch action {
     case .startSleepMode:
       startSleepModeFromExternalTrigger()
+    case .stopSleepMode:
+      stopSleepModeFromExternalTrigger()
     }
   }
 
@@ -183,6 +193,32 @@ struct TwilightApp: App {
     }
 
     startegyManager.startSessionFromBackground(
+      sleepProfileId,
+      context: container.mainContext
+    )
+  }
+
+  private func stopSleepModeFromExternalTrigger() {
+    guard let sleepProfileId = sleepSettings.sleepProfileId else {
+      startegyManager.errorMessage =
+        "Set up your sleep profile before using Sleep Mode controls."
+      return
+    }
+
+    startegyManager.loadActiveSession(context: container.mainContext)
+
+    guard let activeSession = startegyManager.activeSession else {
+      startegyManager.errorMessage = "Sleep mode is not active."
+      return
+    }
+
+    guard activeSession.blockedProfile.id == sleepProfileId else {
+      startegyManager.errorMessage =
+        "\(activeSession.blockedProfile.name) is active, not sleep mode."
+      return
+    }
+
+    startegyManager.stopSessionFromBackground(
       sleepProfileId,
       context: container.mainContext
     )

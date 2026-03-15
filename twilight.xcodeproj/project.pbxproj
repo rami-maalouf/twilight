@@ -96,6 +96,8 @@
 		801C99CE2E9C9B9D000E07CD /* Exceptions for "Twilight" folder in "TwilightWidgetExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Intents/StartSleepModeIntent.swift,
+				Intents/StopSleepModeIntent.swift,
 				Models/Schedule.swift,
 				Models/Shared.swift,
 				Utils/AppBlockerUtil.swift,
