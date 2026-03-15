@@ -11,6 +11,11 @@ enum SharedData {
     case profileSnapshots
     case activeScheduleSession
     case completedScheduleSessions
+    case pendingExternalAction
+  }
+
+  enum ExternalAction: String {
+    case startSleepMode
   }
 
   // MARK: – Serializable snapshot of a profile (no sessions)
@@ -163,6 +168,19 @@ enum SharedData {
 
   static func flushCompletedSessionsForSchedular() {
     completedSessionsInSchedular = []
+  }
+
+  static func setPendingExternalAction(_ action: ExternalAction) {
+    suite.set(action.rawValue, forKey: Key.pendingExternalAction.rawValue)
+  }
+
+  static func consumePendingExternalAction() -> ExternalAction? {
+    guard let rawValue = suite.string(forKey: Key.pendingExternalAction.rawValue) else {
+      return nil
+    }
+
+    suite.removeObject(forKey: Key.pendingExternalAction.rawValue)
+    return ExternalAction(rawValue: rawValue)
   }
 
   static func setBreakStartTime(

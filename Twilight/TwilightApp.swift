@@ -24,6 +24,7 @@ private let container: ModelContainer = {
 
 @main
 struct TwilightApp: App {
+  @Environment(\.scenePhase) private var scenePhase
   @StateObject private var requestAuthorizer = RequestAuthorizer()
   @StateObject private var donationManager = TipManager()
   @StateObject private var navigationManager = NavigationManager()
@@ -69,6 +70,9 @@ struct TwilightApp: App {
   var body: some Scene {
     WindowGroup {
       HomeView()
+        .onAppear {
+          handlePendingExternalAction()
+        }
         .onOpenURL { url in
           handleUniversalLink(url)
         }
@@ -92,10 +96,18 @@ struct TwilightApp: App {
         .preferredColorScheme(themeManager.colorScheme)
         .grayscale(isSleeping ? 1.0 : 0.0)
     }
+    .onChange(of: scenePhase) { _, newPhase in
+      guard newPhase == .active else { return }
+      handlePendingExternalAction()
+    }
     .modelContainer(container)
   }
 
   private func handleUniversalLink(_ url: URL) {
+    if handleSleepModeLink(url) {
+      return
+    }
+
     navigationManager.handleLink(url)
 
     // Check if this is a profile toggle link (glue code)
@@ -122,5 +134,57 @@ struct TwilightApp: App {
         // forcing a "one-shot" action
         navigationManager.profileId = nil
     }
+  }
+
+  private func handleSleepModeLink(_ url: URL) -> Bool {
+    let pathComponents =
+      (url.host.map { [$0] } ?? [])
+      + url.pathComponents.filter { $0 != "/" }
+    guard pathComponents.count >= 2 else {
+      return false
+    }
+
+    guard pathComponents[0] == "sleep", pathComponents[1] == "start" else {
+      return false
+    }
+
+    startSleepModeFromExternalTrigger()
+    return true
+  }
+
+  private func handlePendingExternalAction() {
+    guard let action = SharedData.consumePendingExternalAction() else {
+      return
+    }
+
+    switch action {
+    case .startSleepMode:
+      startSleepModeFromExternalTrigger()
+    }
+  }
+
+  private func startSleepModeFromExternalTrigger() {
+    guard let sleepProfileId = sleepSettings.sleepProfileId else {
+      startegyManager.errorMessage =
+        "Set up your sleep profile before using Sleep Mode controls."
+      return
+    }
+
+    startegyManager.loadActiveSession(context: container.mainContext)
+
+    if let activeSession = startegyManager.activeSession {
+      if activeSession.blockedProfile.id == sleepProfileId {
+        startegyManager.errorMessage = "Sleep mode is already active."
+      } else {
+        startegyManager.errorMessage =
+          "\(activeSession.blockedProfile.name) is already active. Stop it before starting sleep mode."
+      }
+      return
+    }
+
+    startegyManager.startSessionFromBackground(
+      sleepProfileId,
+      context: container.mainContext
+    )
   }
 }

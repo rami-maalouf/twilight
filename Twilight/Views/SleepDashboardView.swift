@@ -7,6 +7,7 @@ struct SleepDashboardView: View {
     @Environment(\.modelContext) private var context
     @EnvironmentObject var strategyManager: StrategyManager
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.scenePhase) var scenePhase
 
     // Fetch generic sleep profile to display stats
     @Query private var profiles: [BlockedProfiles]
@@ -349,6 +350,15 @@ struct SleepDashboardView: View {
                 updateChartData()
             }
             .onChange(of: sessions) { _ in
+                updateChartData()
+                updateGreeting()
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                guard newPhase == .active else { return }
+                updateChartData()
+                updateGreeting()
+            }
+            .onChange(of: strategyManager.activeSession) { _ in
                 updateChartData()
                 updateGreeting()
             }

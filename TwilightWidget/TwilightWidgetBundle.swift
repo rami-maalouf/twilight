@@ -13,5 +13,8 @@ struct TwilightWidgetBundle: WidgetBundle {
   var body: some Widget {
     ProfileControlWidget()
     TwilightWidgetLiveActivity()
+    if #available(iOS 18.0, *) {
+      SleepModeControlWidget()
+    }
   }
 }
