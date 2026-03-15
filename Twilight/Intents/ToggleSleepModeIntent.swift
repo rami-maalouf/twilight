@@ -1,5 +1,4 @@
 import AppIntents
-import Foundation
 
 @available(iOS 18.0, *)
 struct ToggleSleepModeIntent: AppIntent {
@@ -18,12 +17,10 @@ struct ToggleSleepModeIntent: AppIntent {
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
     let action: SharedData.ExternalAction = shouldStart ? .startSleepMode : .stopSleepMode
-    let urlString = shouldStart ? "twilight://sleep/start" : "twilight://sleep/stop"
 
     SharedData.setPendingExternalAction(action)
 
     return .result(
-      opensIntent: OpenURLIntent(URL(string: urlString)!),
       dialog: .init(
         stringLiteral: shouldStart
           ? "Opening Twilight to start sleep mode."
