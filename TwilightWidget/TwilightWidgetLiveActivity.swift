@@ -94,7 +94,7 @@ private struct SleepProgressSummary: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: compact ? 8 : 10) {
-      Text("Asleep")
+      Text("Rejuvenating")
         .font(compact ? .caption2.weight(.medium) : .caption.weight(.medium))
         .foregroundStyle(.secondary)
 
@@ -156,6 +156,8 @@ private struct SleepProgressSummary: View {
             .font(compact ? .caption2 : .caption)
             .foregroundStyle(.secondary)
         }
+        .fixedSize(horizontal: true, vertical: false)
+        .frame(maxWidth: .infinity, alignment: .leading)
       } else {
         Text("Optimal sleep reached")
           .font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold))
