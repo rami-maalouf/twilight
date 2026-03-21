@@ -12,8 +12,8 @@ struct SleepModeControlWidget: ControlWidget {
         controlLabel(isOn: isOn)
       }
     }
-    .displayName("Sleep Mode")
-    .description("Start or stop your sleep mode profile.")
+    .displayName("Twilight Sleep Mode")
+    .description("Open Twilight and start or stop your sleep mode profile.")
   }
 
   @ViewBuilder
@@ -31,5 +31,7 @@ struct SleepModeControlWidget: ControlWidget {
           )
         )
     }
+    .controlWidgetStatus(isOn ? "On" : "Off")
+    .controlWidgetActionHint("Open Twilight")
   }
 }

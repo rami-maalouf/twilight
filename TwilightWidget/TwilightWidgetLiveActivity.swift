@@ -10,19 +10,28 @@ struct TwilightWidgetAttributes: ActivityAttributes {
     var breakEndTime: Date?
     var sleepGoalSeconds: Double = 28800  // default 8 h
 
+    var adjustedStartTime: Date {
+      startTime.addingTimeInterval(completedBreakDuration)
+    }
+
+    var goalEndTime: Date {
+      adjustedStartTime.addingTimeInterval(max(sleepGoalSeconds, 1))
+    }
+
+    var progressDateRange: ClosedRange<Date> {
+      adjustedStartTime...goalEndTime
+    }
+
     func getTimeIntervalSinceNow() -> Double {
-      // Calculate the break duration to subtract from elapsed time
-      let breakDuration = calculateBreakDuration()
-
-      // Calculate elapsed time minus break duration
-      let adjustedStartTime = startTime.addingTimeInterval(breakDuration)
-
-      return adjustedStartTime.timeIntervalSince1970
-        - Date().timeIntervalSince1970
+      adjustedStartTime.timeIntervalSince1970 - Date().timeIntervalSince1970
     }
 
     var elapsedSeconds: Double {
       max(0, -getTimeIntervalSinceNow())
+    }
+
+    var remainingSeconds: Double {
+      max(0, goalEndTime.timeIntervalSinceNow)
     }
 
     var progressFraction: Double {
@@ -30,15 +39,25 @@ struct TwilightWidgetAttributes: ActivityAttributes {
       return min(elapsedSeconds / sleepGoalSeconds, 1.0)
     }
 
-    func formattedDuration(_ seconds: Double) -> String {
-      let totalMinutes = Int(seconds) / 60
-      let hours = totalMinutes / 60
-      let minutes = totalMinutes % 60
-      if minutes == 0 { return "\(hours)h" }
-      return "\(hours)h \(minutes)m"
+    var compactProgressLabel: String {
+      "\(Int(progressFraction * 100))%"
     }
 
-    private func calculateBreakDuration() -> TimeInterval {
+    func formattedDuration(_ seconds: Double) -> String {
+      let totalMinutes = max(0, Int(seconds) / 60)
+      let hours = totalMinutes / 60
+      let minutes = totalMinutes % 60
+      switch (hours, minutes) {
+      case (0, let minuteCount):
+        return "\(minuteCount)m"
+      case (let hourCount, 0):
+        return "\(hourCount)h"
+      default:
+        return "\(hours)h \(minutes)m"
+      }
+    }
+
+    private var completedBreakDuration: TimeInterval {
       guard let breakStart = breakStartTime else {
         return 0
       }
@@ -57,63 +76,124 @@ struct TwilightWidgetAttributes: ActivityAttributes {
   var message: String
 }
 
+private struct SleepProgressSummary: View {
+  let state: TwilightWidgetAttributes.ContentState
+  let accentColor: Color
+  var compact: Bool = false
+
+  private var accentGradient: LinearGradient {
+    LinearGradient(
+      colors: [
+        accentColor.opacity(0.95),
+        Color(red: 130 / 255, green: 237 / 255, blue: 1).opacity(0.95),
+      ],
+      startPoint: .leading,
+      endPoint: .trailing
+    )
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: compact ? 8 : 10) {
+      Text("Asleep")
+        .font(compact ? .caption2.weight(.medium) : .caption.weight(.medium))
+        .foregroundStyle(.secondary)
+
+      Text(
+        Date(timeIntervalSinceNow: state.getTimeIntervalSinceNow()),
+        style: .timer
+      )
+      .font(
+        .system(
+          size: compact ? 30 : 42,
+          weight: .semibold,
+          design: .rounded
+        )
+      )
+      .foregroundStyle(.primary)
+      .monospacedDigit()
+      .lineLimit(1)
+      .minimumScaleFactor(0.75)
+
+      ZStack {
+        Capsule()
+          .fill(Color.white.opacity(0.10))
+
+        Capsule()
+          .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+
+        ProgressView(timerInterval: state.progressDateRange, countsDown: false) {
+          SwiftUI.EmptyView()
+        } currentValueLabel: {
+          SwiftUI.EmptyView()
+        }
+        .progressViewStyle(.linear)
+        .tint(accentGradient)
+        .scaleEffect(x: 1, y: compact ? 1.45 : 1.7, anchor: .center)
+        .padding(.horizontal, 6)
+        .padding(.vertical, compact ? 5 : 6)
+
+        Capsule()
+          .fill(Color.white.opacity(0.28))
+          .frame(width: 3, height: compact ? 10 : 12)
+          .frame(maxWidth: .infinity, alignment: .trailing)
+          .padding(.trailing, 8)
+      }
+      .frame(height: compact ? 16 : 18)
+
+      if state.remainingSeconds > 0 {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+          Text(
+            timerInterval: Date.now...state.goalEndTime,
+            pauseTime: nil,
+            countsDown: true,
+            showsHours: true
+          )
+          .font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold))
+          .foregroundStyle(.primary)
+          .monospacedDigit()
+
+          Text("left")
+            .font(compact ? .caption2 : .caption)
+            .foregroundStyle(.secondary)
+        }
+      } else {
+        Text("Optimal sleep reached")
+          .font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold))
+          .foregroundStyle(accentColor)
+      }
+    }
+  }
+}
+
 struct TwilightWidgetLiveActivity: Widget {
+  private let tealColor = Color(red: 0, green: 212 / 255, blue: 1)
+
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: TwilightWidgetAttributes.self) { context in
-      // Lock screen/banner UI
-      let tealColor = Color(red: 0, green: 212/255, blue: 1)
-
-      VStack(alignment: .leading, spacing: 8) {
-        // Row 1: app label + timer (or break badge)
-        HStack(alignment: .center) {
-          HStack(spacing: 4) {
-            Text("Twilight")
-              .font(.headline)
-              .fontWeight(.bold)
-              .foregroundColor(.primary)
-            Image(systemName: "moon.fill")
-              .foregroundColor(tealColor)
-          }
-
-          Spacer()
-
-          if context.state.isBreakActive {
-            HStack(spacing: 6) {
-              Image(systemName: "cup.and.heat.waves.fill")
-                .foregroundColor(.orange)
-              Text("On a Break")
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .foregroundColor(.orange)
-            }
-          } else {
-            Text(
-              Date(timeIntervalSinceNow: context.state.getTimeIntervalSinceNow()),
-              style: .timer
-            )
-            .font(.title2)
-            .fontWeight(.semibold)
+      VStack(alignment: .leading, spacing: 12) {
+        HStack(spacing: 4) {
+          Text("Twilight")
+            .font(.headline)
+            .fontWeight(.bold)
             .foregroundColor(.primary)
-            .monospacedDigit()
-          }
+          Image(systemName: "moon.fill")
+            .foregroundColor(tealColor)
         }
 
-        if !context.state.isBreakActive {
-          // Row 2: progress bar
-          ProgressView(value: context.state.progressFraction)
-            .progressViewStyle(.linear)
-            .tint(tealColor)
-
-          // Row 3: elapsed / goal labels
-          HStack {
-            Text(context.state.formattedDuration(context.state.elapsedSeconds))
-              .font(.caption)
-              .foregroundColor(.secondary)
-            Spacer()
-            Text("/ \(context.state.formattedDuration(context.state.sleepGoalSeconds)) goal")
-              .font(.caption)
-              .foregroundColor(.secondary)
+        if context.state.isBreakActive {
+          HStack(spacing: 6) {
+            Image(systemName: "cup.and.heat.waves.fill")
+              .foregroundColor(.orange)
+            Text("On a Break")
+              .font(.subheadline)
+              .fontWeight(.semibold)
+              .foregroundColor(.orange)
           }
+        } else {
+          SleepProgressSummary(
+            state: context.state,
+            accentColor: tealColor
+          )
         }
       }
       .padding(.horizontal, 16)
@@ -122,15 +202,13 @@ struct TwilightWidgetLiveActivity: Widget {
     } dynamicIsland: { context in
       DynamicIsland {
         DynamicIslandExpandedRegion(.center) {
-          let tealColor = Color(red: 0, green: 212/255, blue: 1)
-
-          VStack(spacing: 6) {
-            HStack(spacing: 6) {
+          VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 4) {
               Image(systemName: "moon.fill")
                 .foregroundColor(tealColor)
-              Text(context.attributes.name)
-                .font(.headline)
-                .fontWeight(.medium)
+              Text("Twilight")
+                .font(.subheadline)
+                .fontWeight(.semibold)
             }
 
             if context.state.isBreakActive {
@@ -144,27 +222,11 @@ struct TwilightWidgetLiveActivity: Widget {
                   .foregroundColor(.orange)
               }
             } else {
-              Text(
-                Date(
-                  timeIntervalSinceNow: context.state.getTimeIntervalSinceNow()
-                ),
-                style: .timer
+              SleepProgressSummary(
+                state: context.state,
+                accentColor: tealColor,
+                compact: true
               )
-              .font(.title2)
-              .fontWeight(.semibold)
-              .monospacedDigit()
-              .multilineTextAlignment(.center)
-
-              ProgressView(value: context.state.progressFraction)
-                .progressViewStyle(.linear)
-                .tint(tealColor)
-                .frame(maxWidth: .infinity)
-
-              Text(
-                "\(context.state.formattedDuration(context.state.elapsedSeconds)) / \(context.state.formattedDuration(context.state.sleepGoalSeconds)) goal"
-              )
-              .font(.caption2)
-              .foregroundStyle(.secondary)
             }
           }
           .padding(.horizontal, 16)
@@ -175,12 +237,21 @@ struct TwilightWidgetLiveActivity: Widget {
         Image(systemName: "moon.fill")
           .foregroundColor(Color(red: 0, green: 212/255, blue: 1))
       } compactTrailing: {
-        // Compact trailing state
-        Text("😴")
+        if context.state.isBreakActive {
+          Image(systemName: "cup.and.heat.waves.fill")
+            .foregroundStyle(.orange)
+        } else {
+          Text(
+            Date(timeIntervalSinceNow: context.state.getTimeIntervalSinceNow()),
+            style: .timer
+          )
+            .font(.caption2.weight(.semibold))
+            .monospacedDigit()
+        }
       } minimal: {
         // Minimal state
-        Image(systemName: "moon.fill")
-          .foregroundColor(Color(red: 0, green: 212/255, blue: 1))
+        Image(systemName: context.state.isBreakActive ? "cup.and.heat.waves.fill" : "moon.fill")
+          .foregroundColor(context.state.isBreakActive ? .orange : Color(red: 0, green: 212/255, blue: 1))
       }
       .widgetURL(URL(string: "https://twilight.orbitlabs.studio"))
       .keylineTint(Color(red: 0, green: 212/255, blue: 1))
