@@ -110,7 +110,7 @@ struct NFCSetupStepView: View {
                     }
                 }
                 .padding(.horizontal)
-                .padding(.bottom, 30)
+                .padding(.bottom, 18)
             }
         }
         .navigationBarTitleDisplayMode(.inline)

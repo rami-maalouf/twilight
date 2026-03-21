@@ -64,7 +64,7 @@ struct WelcomeStepView: View {
 
                 Spacer()
 
-                NavigationLink(value: OnboardingStep.sleepSchedule) {
+                NavigationLink(value: OnboardingStep.featureOverview) {
                     Text("Get Started")
                         .font(.headline)
                         .frame(maxWidth: .infinity)

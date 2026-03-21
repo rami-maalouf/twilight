@@ -57,6 +57,22 @@ struct TwilightWidgetAttributes: ActivityAttributes {
       }
     }
 
+    func formattedHourMinuteDuration(_ seconds: Double, condensed: Bool = false) -> String {
+      let totalMinutes = max(0, Int(seconds) / 60)
+      let hours = totalMinutes / 60
+      let minutes = totalMinutes % 60
+      let separator = condensed ? "" : " "
+      return "\(hours)h\(separator)\(minutes)m"
+    }
+
+    var dynamicIslandElapsedLabel: String {
+      formattedHourMinuteDuration(elapsedSeconds)
+    }
+
+    var dynamicIslandCompactElapsedLabel: String {
+      formattedHourMinuteDuration(elapsedSeconds, condensed: true)
+    }
+
     private var completedBreakDuration: TimeInterval {
       guard let breakStart = breakStartTime else {
         return 0
@@ -77,9 +93,15 @@ struct TwilightWidgetAttributes: ActivityAttributes {
 }
 
 private struct SleepProgressSummary: View {
+  enum TimerDisplayStyle {
+    case liveTimer
+    case hoursAndMinutes
+  }
+
   let state: TwilightWidgetAttributes.ContentState
   let accentColor: Color
   var compact: Bool = false
+  var timerDisplayStyle: TimerDisplayStyle = .liveTimer
 
   private var accentGradient: LinearGradient {
     LinearGradient(
@@ -92,27 +114,44 @@ private struct SleepProgressSummary: View {
     )
   }
 
+  @ViewBuilder
+  private var timerText: some View {
+    switch timerDisplayStyle {
+    case .liveTimer:
+      Text(
+        Date(timeIntervalSinceNow: state.getTimeIntervalSinceNow()),
+        style: .timer
+      )
+      .font(timerFont)
+      .foregroundStyle(.primary)
+      .monospacedDigit()
+      .lineLimit(1)
+      .minimumScaleFactor(0.75)
+    case .hoursAndMinutes:
+      Text(state.dynamicIslandElapsedLabel)
+        .font(timerFont)
+        .foregroundStyle(.primary)
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+    }
+  }
+
+  private var timerFont: Font {
+    .system(
+      size: compact ? 30 : 42,
+      weight: .semibold,
+      design: .rounded
+    )
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: compact ? 8 : 10) {
       Text("Rejuvenating")
         .font(compact ? .caption2.weight(.medium) : .caption.weight(.medium))
         .foregroundStyle(.secondary)
 
-      Text(
-        Date(timeIntervalSinceNow: state.getTimeIntervalSinceNow()),
-        style: .timer
-      )
-      .font(
-        .system(
-          size: compact ? 30 : 42,
-          weight: .semibold,
-          design: .rounded
-        )
-      )
-      .foregroundStyle(.primary)
-      .monospacedDigit()
-      .lineLimit(1)
-      .minimumScaleFactor(0.75)
+      timerText
 
       ZStack {
         Capsule()
@@ -227,7 +266,8 @@ struct TwilightWidgetLiveActivity: Widget {
               SleepProgressSummary(
                 state: context.state,
                 accentColor: tealColor,
-                compact: true
+                compact: true,
+                timerDisplayStyle: .hoursAndMinutes
               )
             }
           }
@@ -243,12 +283,11 @@ struct TwilightWidgetLiveActivity: Widget {
           Image(systemName: "cup.and.heat.waves.fill")
             .foregroundStyle(.orange)
         } else {
-          Text(
-            Date(timeIntervalSinceNow: context.state.getTimeIntervalSinceNow()),
-            style: .timer
-          )
+          Text(context.state.dynamicIslandCompactElapsedLabel)
             .font(.caption2.weight(.semibold))
             .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
         }
       } minimal: {
         // Minimal state

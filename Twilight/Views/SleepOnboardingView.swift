@@ -7,6 +7,7 @@ import UserNotifications
 struct SleepOnboardingView: View {
     @ObservedObject var sleepSettings = SleepSettings.shared
     @EnvironmentObject var requestAuthorizer: RequestAuthorizer
+    @EnvironmentObject private var healthKitSyncManager: HealthKitSleepSyncManager
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) var dismiss
     @Environment(\.colorScheme) var colorScheme
@@ -20,6 +21,7 @@ struct SleepOnboardingView: View {
 
     // Notification Permission State
     @State private var notificationsAuthorized = false
+    @State private var isConnectingHealthKit = false
 
     // For NFC Writing
     @StateObject private var nfcWriter = NFCWriter()
@@ -39,12 +41,21 @@ struct SleepOnboardingView: View {
         .tint(theme.accent)
         .onAppear {
             checkNotificationStatus()
+            healthKitSyncManager.refreshAuthorizationStatus()
         }
     }
 
     @ViewBuilder
     private func destinationView(for step: OnboardingStep) -> some View {
         switch step {
+        case .featureOverview:
+            HealthAndTrackingStepView(
+                authorizationState: healthKitSyncManager.authorizationState,
+                lastErrorMessage: healthKitSyncManager.lastErrorMessage,
+                isConnecting: isConnectingHealthKit,
+                onConnect: connectAppleHealth,
+                theme: theme
+            )
         case .sleepSchedule:
             SleepScheduleStepView(
                 sleepTime: $sleepSettings.optimalSleepTime,
@@ -71,6 +82,23 @@ struct SleepOnboardingView: View {
                 onFinish: { finishOnboarding(nfcTagId: scannedTag) },
                 onSkip: { finishOnboarding(nfcTagId: nil) },
                 theme: theme
+            )
+        }
+    }
+
+    func connectAppleHealth() {
+        guard !isConnectingHealthKit else { return }
+
+        isConnectingHealthKit = true
+
+        Task { @MainActor in
+            let connected = await healthKitSyncManager.enableSync(in: context)
+            isConnectingHealthKit = false
+
+            Analytics.track(
+                connected
+                    ? "Onboarding.FeatureOverview.AppleHealth.Granted"
+                    : "Onboarding.FeatureOverview.AppleHealth.Denied"
             )
         }
     }
@@ -134,5 +162,6 @@ struct SleepOnboardingView: View {
 #Preview {
     SleepOnboardingView()
         .environmentObject(RequestAuthorizer())
+        .environmentObject(HealthKitSleepSyncManager.shared)
         .preferredColorScheme(ThemeManager.shared.colorScheme)
 }
