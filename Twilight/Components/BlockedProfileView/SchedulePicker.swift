@@ -118,6 +118,22 @@ struct SchedulePicker: View {
     return "Next start: \(formatter.string(from: nextStart))"
   }
 
+  private var analyticsContext: [String: String] {
+    [
+      "selectedDays": "\(selectedDays.count)",
+      "durationMinutes": "\(durationMinutes)",
+    ]
+  }
+
+  private func track(_ event: String, extra: [String: String] = [:]) {
+    Analytics.track(
+      event,
+      with: analyticsContext.merging(extra) { _, newValue in
+        newValue
+      }
+    )
+  }
+
   var body: some View {
     NavigationStack {
       Form {
@@ -166,6 +182,13 @@ struct SchedulePicker: View {
                 } else {
                   selectedDays.append(day)
                 }
+                track(
+                  "Settings.SchedulePicker.DayToggled",
+                  extra: [
+                    "day": day.name,
+                    "selected": Analytics.boolString(!isSelected),
+                  ]
+                )
 
                 // Hide time pickers when no days are selected
                 if selectedDays.isEmpty {
@@ -249,6 +272,7 @@ struct SchedulePicker: View {
 
         Section {
           Button("Remove Schedule") {
+            track("Settings.SchedulePicker.Removed")
             resetToDefault()
 
             applySelection()
@@ -270,7 +294,10 @@ struct SchedulePicker: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
-          Button(action: { isPresented = false }) {
+          Button(action: {
+            track("Settings.SchedulePicker.CancelTapped")
+            isPresented = false
+          }) {
             Image(systemName: "xmark")
           }
           .accessibilityLabel("Cancel")
@@ -278,6 +305,7 @@ struct SchedulePicker: View {
 
         ToolbarItem(placement: .topBarTrailing) {
           Button(action: {
+            track("Settings.SchedulePicker.SaveTapped")
             applySelection()
             isPresented = false
           }) {
@@ -287,7 +315,10 @@ struct SchedulePicker: View {
           .accessibilityLabel("Save")
         }
       }
-      .onAppear(perform: loadFromBinding)
+      .onAppear {
+        loadFromBinding()
+        track("Settings.SchedulePicker.Viewed")
+      }
       .scrollContentBackground(.hidden)
       .background(theme.backgroundGradient)
     }
@@ -407,6 +438,10 @@ struct SchedulePicker: View {
       showStartPicker.toggle()
       if showStartPicker { showEndPicker = false }
     }
+    track(
+      "Settings.SchedulePicker.StartPickerToggled",
+      extra: ["expanded": Analytics.boolString(showStartPicker)]
+    )
   }
 
   private func toggleEndPicker() {
@@ -414,6 +449,10 @@ struct SchedulePicker: View {
       showEndPicker.toggle()
       if showEndPicker { showStartPicker = false }
     }
+    track(
+      "Settings.SchedulePicker.EndPickerToggled",
+      extra: ["expanded": Analytics.boolString(showEndPicker)]
+    )
   }
 
   private func resetToDefault() {

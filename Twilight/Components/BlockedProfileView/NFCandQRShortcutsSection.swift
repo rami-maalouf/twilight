@@ -12,7 +12,9 @@ struct NFCandQRShortcutsSection: View {
         Section("NFC & QR Shortcuts") {
             // 1. Write NFC Tag
             Button(action: {
+                Analytics.track("Settings.Shortcuts.WriteNFC.Tapped")
                 onWriteProfile({ tagId in
+                    Analytics.track("Settings.Shortcuts.WriteNFC.Completed")
                     physicalUnblockNFCTagId = tagId
                 })
             }) {
@@ -22,7 +24,10 @@ struct NFCandQRShortcutsSection: View {
             .disabled(isBlocking)
 
             // 2. Show QR Code
-            Button(action: { showingGeneratedQRCode = true }) {
+            Button(action: {
+                Analytics.track("Settings.Shortcuts.ShowQRCode.Tapped")
+                showingGeneratedQRCode = true
+            }) {
                 Label("Show QR Code", systemImage: "qrcode")
             }
             .foregroundColor(themeManager.themeColor)

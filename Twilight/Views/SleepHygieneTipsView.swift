@@ -122,10 +122,14 @@ struct SleepHygieneTipsView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") {
+                        Analytics.track("Settings.SleepTips.Dismissed")
                         dismiss()
                     }
                 }
             }
+        }
+        .onAppear {
+            Analytics.track("Settings.SleepTips.Viewed")
         }
     }
 }

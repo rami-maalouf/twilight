@@ -17,7 +17,7 @@ struct HomeView: View {
   @State private var showErrorAlert = false
   @State private var currentErrorMessage: String?
 
-  enum AppTab: Hashable {
+  enum AppTab: String, Hashable {
       case home
       case metrics
       case logs
@@ -27,6 +27,17 @@ struct HomeView: View {
   var sleepProfile: BlockedProfiles? {
       guard let sleepProfileID = sleepSettings.sleepProfileId else { return nil }
       return profiles.first(where: { $0.id == sleepProfileID })
+  }
+
+  private func track(_ event: String, extra: [String: String] = [:]) {
+      Analytics.track(
+          event,
+          with: [
+              "isOnboarded": Analytics.boolString(sleepSettings.isOnboarded)
+          ].merging(extra) { _, newValue in
+              newValue
+          }
+      )
   }
 
   var body: some View {
@@ -102,12 +113,19 @@ struct HomeView: View {
           }
       }
       .onAppear {
+          track("App.Home.Viewed")
+          if sleepSettings.isOnboarded {
+              track("App.Tab.Selected", extra: ["tab": selectedTab.rawValue.lowercased()])
+          }
           // Ensure strategy manager is loaded
           strategyManager.loadActiveSession(context: context)
           healthKitSyncManager.refreshAuthorizationStatus()
           Task {
               await healthKitSyncManager.syncPendingSleepSessions(in: context)
           }
+      }
+      .onChange(of: selectedTab) { _, newTab in
+          track("App.Tab.Selected", extra: ["tab": newTab.rawValue.lowercased()])
       }
       .onChange(of: scenePhase) { _, newPhase in
           guard newPhase == .active else { return }
@@ -123,6 +141,7 @@ struct HomeView: View {
       .onReceive(strategyManager.$errorMessage) { errorMessage in
           if let message = errorMessage {
               print("Error: \(message)")
+              track("App.ErrorAlert.Shown")
               currentErrorMessage = message
               showErrorAlert = true
               // Clear the error message after capturing it
@@ -131,6 +150,7 @@ struct HomeView: View {
       }
       .alert("Pause...", isPresented: $showErrorAlert) {
           Button("OK", role: .cancel) {
+              track("App.ErrorAlert.Dismissed")
               currentErrorMessage = nil
           }
       } message: {
@@ -174,6 +194,12 @@ private struct MissingSleepProfileView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .padding(.horizontal, 20)
             }
+        }
+        .onAppear {
+            Analytics.track(
+                "App.MissingSleepProfile.Viewed",
+                with: ["title": title]
+            )
         }
     }
 }

@@ -16,6 +16,17 @@ struct EmergencyView: View {
 
   @State private var isPerformingEmergencyUnblock: Bool = false
 
+  private func track(_ event: String, extra: [String: String] = [:]) {
+    Analytics.track(
+      event,
+      with: [
+        "remaining": "\(emergencyUnblocksRemaining)"
+      ].merging(extra) { _, newValue in
+        newValue
+      }
+    )
+  }
+
   var body: some View {
     ScrollView {
       VStack(spacing: 20) {
@@ -27,6 +38,7 @@ struct EmergencyView: View {
     }
     .background(theme.backgroundGradient.ignoresSafeArea())
     .onAppear {
+      track("Emergency.Viewed")
       strategyManager.checkAndResetEmergencyUnblocks()
     }
   }
@@ -65,6 +77,7 @@ struct EmergencyView: View {
             let currentPeriod = strategyManager.getResetPeriodInWeeks()
 
             Button {
+              track("Emergency.ResetPeriod.Changed", extra: ["weeks": "2"])
               strategyManager.setResetPeriodInWeeks(2)
             } label: {
               if currentPeriod == 2 {
@@ -75,6 +88,7 @@ struct EmergencyView: View {
             }
 
             Button {
+              track("Emergency.ResetPeriod.Changed", extra: ["weeks": "4"])
               strategyManager.setResetPeriodInWeeks(4)
             } label: {
               if currentPeriod == 4 {
@@ -85,6 +99,7 @@ struct EmergencyView: View {
             }
 
             Button {
+              track("Emergency.ResetPeriod.Changed", extra: ["weeks": "6"])
               strategyManager.setResetPeriodInWeeks(6)
             } label: {
               if currentPeriod == 6 {
@@ -95,6 +110,7 @@ struct EmergencyView: View {
             }
 
             Button {
+              track("Emergency.ResetPeriod.Changed", extra: ["weeks": "8"])
               strategyManager.setResetPeriodInWeeks(8)
             } label: {
               if currentPeriod == 8 {
@@ -144,7 +160,12 @@ struct EmergencyView: View {
         .font(.footnote)
         .foregroundColor(.secondary)
 
-      BreakGlassButton(tapsToShatter: 3) {
+      BreakGlassButton(
+        tapsToShatter: 3,
+        onUnlocked: {
+          track("Emergency.Unblock.Revealed")
+        }
+      ) {
         ActionButton(
           title: "Emergency Unblock",
           backgroundColor: .red,
@@ -153,6 +174,7 @@ struct EmergencyView: View {
           isLoading: isPerformingEmergencyUnblock,
           isDisabled: !hasRemaining
         ) {
+          track("Emergency.Unblock.Tapped")
           performEmergencyUnblock()
         }
       }
@@ -181,6 +203,7 @@ struct EmergencyView: View {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
       strategyManager.emergencyUnblock(context: context)
       isPerformingEmergencyUnblock = false
+      track("Emergency.Unblock.Completed")
       dismiss()
     }
   }

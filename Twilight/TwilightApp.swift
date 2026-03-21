@@ -150,10 +150,10 @@ struct TwilightApp: App {
 
     switch pathComponents[1] {
     case "start":
-      startSleepModeFromExternalTrigger()
+      startSleepModeFromExternalTrigger(source: "deeplink")
       return true
     case "stop":
-      stopSleepModeFromExternalTrigger()
+      stopSleepModeFromExternalTrigger(source: "deeplink")
       return true
     default:
       return false
@@ -167,14 +167,38 @@ struct TwilightApp: App {
 
     switch action {
     case .startSleepMode:
-      startSleepModeFromExternalTrigger()
+      startSleepModeFromExternalTrigger(source: "intent")
     case .stopSleepMode:
-      stopSleepModeFromExternalTrigger()
+      stopSleepModeFromExternalTrigger(source: "intent")
     }
   }
 
-  private func startSleepModeFromExternalTrigger() {
+  private func trackExternalSleepModeEvent(
+    _ event: String,
+    action: String,
+    source: String,
+    reason: String? = nil
+  ) {
+    var parameters: [String: String] = [
+      "action": action,
+      "source": source
+    ]
+
+    if let reason {
+      parameters["reason"] = reason
+    }
+
+    Analytics.track(event, with: parameters)
+  }
+
+  private func startSleepModeFromExternalTrigger(source: String) {
     guard let sleepProfileId = sleepSettings.sleepProfileId else {
+      trackExternalSleepModeEvent(
+        "SleepMode.ExternalAction.Failed",
+        action: "start",
+        source: source,
+        reason: "missing_sleep_profile"
+      )
       startegyManager.errorMessage =
         "Set up your sleep profile before using Sleep Mode controls."
       return
@@ -184,22 +208,45 @@ struct TwilightApp: App {
 
     if let activeSession = startegyManager.activeSession {
       if activeSession.blockedProfile.id == sleepProfileId {
+        trackExternalSleepModeEvent(
+          "SleepMode.ExternalAction.Failed",
+          action: "start",
+          source: source,
+          reason: "sleep_mode_already_active"
+        )
         startegyManager.errorMessage = "Sleep mode is already active."
       } else {
+        trackExternalSleepModeEvent(
+          "SleepMode.ExternalAction.Failed",
+          action: "start",
+          source: source,
+          reason: "other_profile_active"
+        )
         startegyManager.errorMessage =
           "\(activeSession.blockedProfile.name) is already active. Stop it before starting sleep mode."
       }
       return
     }
 
+    trackExternalSleepModeEvent(
+      "SleepMode.ExternalAction.Succeeded",
+      action: "start",
+      source: source
+    )
     startegyManager.startSessionFromBackground(
       sleepProfileId,
       context: container.mainContext
     )
   }
 
-  private func stopSleepModeFromExternalTrigger() {
+  private func stopSleepModeFromExternalTrigger(source: String) {
     guard let sleepProfileId = sleepSettings.sleepProfileId else {
+      trackExternalSleepModeEvent(
+        "SleepMode.ExternalAction.Failed",
+        action: "stop",
+        source: source,
+        reason: "missing_sleep_profile"
+      )
       startegyManager.errorMessage =
         "Set up your sleep profile before using Sleep Mode controls."
       return
@@ -208,16 +255,33 @@ struct TwilightApp: App {
     startegyManager.loadActiveSession(context: container.mainContext)
 
     guard let activeSession = startegyManager.activeSession else {
+      trackExternalSleepModeEvent(
+        "SleepMode.ExternalAction.Failed",
+        action: "stop",
+        source: source,
+        reason: "sleep_mode_not_active"
+      )
       startegyManager.errorMessage = "Sleep mode is not active."
       return
     }
 
     guard activeSession.blockedProfile.id == sleepProfileId else {
+      trackExternalSleepModeEvent(
+        "SleepMode.ExternalAction.Failed",
+        action: "stop",
+        source: source,
+        reason: "different_profile_active"
+      )
       startegyManager.errorMessage =
         "\(activeSession.blockedProfile.name) is active, not sleep mode."
       return
     }
 
+    trackExternalSleepModeEvent(
+      "SleepMode.ExternalAction.Succeeded",
+      action: "stop",
+      source: source
+    )
     startegyManager.stopSessionFromBackground(
       sleepProfileId,
       context: container.mainContext

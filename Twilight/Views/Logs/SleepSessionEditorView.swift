@@ -22,6 +22,21 @@ struct SleepSessionEditorView: View {
     // This picker selects which day the user woke up on
     @State private var sessionDay: Date
 
+    private var analyticsMode: String {
+        existingSession == nil ? "new" : "edit"
+    }
+
+    private func track(_ event: String, extra: [String: String] = [:]) {
+        Analytics.track(
+            event,
+            with: [
+                "mode": analyticsMode
+            ].merging(extra) { _, newValue in
+                newValue
+            }
+        )
+    }
+
     init(session: BlockedProfileSession?, profile: BlockedProfiles) {
         self.existingSession = session
         self.profile = profile
@@ -98,6 +113,7 @@ struct SleepSessionEditorView: View {
                         .padding(.horizontal)
                         .onChange(of: sessionDay) { _, newDay in
                            updateDatesRequestingNewDay(newDay)
+                           track("Logs.SessionEditor.SessionDay.Changed")
                         }
 
                     // Circular Editor
@@ -119,9 +135,11 @@ struct SleepSessionEditorView: View {
                         .padding(.vertical, 20)
                         .onChange(of: sleepDate) { _, _ in
                             syncSleepDateWithWakeDate()
+                            track("Logs.SessionEditor.SleepTime.Changed")
                         }
                         .onChange(of: wakeDate) { _, _ in
                             syncSleepDateWithWakeDate()
+                            track("Logs.SessionEditor.WakeTime.Changed")
                         }
                     }
                     .background(.thinMaterial)
@@ -180,6 +198,7 @@ struct SleepSessionEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
+                        track("Logs.SessionEditor.Save.Tapped")
                         save()
                     }
                     .bold()

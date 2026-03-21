@@ -6,10 +6,12 @@ struct TimerDurationView: View {
 
   let profileName: String
   let onDurationSelected: (StrategyTimerData) -> Void
+  let analyticsParameters: [String: String]
 
   // State for slider-based duration selection
   @State private var durationMinutes: Double = 60  // Default 1 hour
   @State private var isSliding = false
+  @State private var didConfirm = false
 
   // Constants
   private let minMinutes: Double = 15
@@ -20,6 +22,25 @@ struct TimerDurationView: View {
   // Common snap points (in minutes)
   private let snapPoints: [Double] = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720, 1440]
   private let snapThreshold: Double = 10  // How close to snap (in minutes)
+
+  init(
+    profileName: String,
+    analyticsParameters: [String: String] = [:],
+    onDurationSelected: @escaping (StrategyTimerData) -> Void
+  ) {
+    self.profileName = profileName
+    self.analyticsParameters = analyticsParameters
+    self.onDurationSelected = onDurationSelected
+  }
+
+  private func track(_ event: String, extra: [String: String] = [:]) {
+    Analytics.track(
+      event,
+      with: analyticsParameters.merging(extra) { _, newValue in
+        newValue
+      }
+    )
+  }
 
   var body: some View {
     VStack(spacing: 32) {
@@ -55,6 +76,14 @@ struct TimerDurationView: View {
       }
     }
     .padding(24)
+    .onAppear {
+      didConfirm = false
+      track("Strategy.TimerDuration.Viewed")
+    }
+    .onDisappear {
+      guard !didConfirm else { return }
+      track("Strategy.TimerDuration.Dismissed")
+    }
   }
 
   private var timeDisplay: some View {
@@ -94,6 +123,13 @@ struct TimerDurationView: View {
               isSliding = editing
               if !editing {
                 snapToNearestPreset()
+                track(
+                  "Strategy.TimerDuration.Adjusted",
+                  extra: [
+                    "method": "slider",
+                    "minutes": "\(Int(durationMinutes))"
+                  ]
+                )
               }
             }
           )
@@ -163,12 +199,26 @@ struct TimerDurationView: View {
     withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
       durationMinutes = min(durationMinutes + smallIncrement, maxMinutes)
     }
+    track(
+      "Strategy.TimerDuration.Adjusted",
+      extra: [
+        "method": "increment",
+        "minutes": "\(Int(durationMinutes))"
+      ]
+    )
   }
 
   private func decrementDuration() {
     withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
       durationMinutes = max(durationMinutes - smallIncrement, minMinutes)
     }
+    track(
+      "Strategy.TimerDuration.Adjusted",
+      extra: [
+        "method": "decrement",
+        "minutes": "\(Int(durationMinutes))"
+      ]
+    )
   }
 
   private func snapToNearestPreset() {
@@ -184,6 +234,11 @@ struct TimerDurationView: View {
   }
 
   private func handleConfirm() {
+    didConfirm = true
+    track(
+      "Strategy.TimerDuration.Confirmed",
+      extra: ["minutes": "\(Int(durationMinutes))"]
+    )
     let data = StrategyTimerData(durationInMinutes: Int(durationMinutes))
     onDurationSelected(data)
     dismiss()

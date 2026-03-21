@@ -8,12 +8,25 @@ struct CustomToggle: View {
   @Binding var isOn: Bool
   var isDisabled: Bool = false
   var errorMessage: String? = nil
+  var analyticsEvent: String? = nil
+  var analyticsParameters: [String: String] = [:]
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       Toggle(title, isOn: $isOn)
         .disabled(isDisabled)
         .tint(themeManager.themeColor)
+        .onChange(of: isOn) { oldValue, newValue in
+          guard oldValue != newValue, let analyticsEvent else { return }
+          Analytics.track(
+            analyticsEvent,
+            with: analyticsParameters.merging(
+              ["value": Analytics.boolString(newValue)]
+            ) { _, newValue in
+              newValue
+            }
+          )
+        }
 
       Text(description)
         .font(.caption)

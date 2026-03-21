@@ -5,22 +5,35 @@ struct LabeledCodeScannerView: View {
   let heading: String
   let subtitle: String
   let simulatedData: String?
+  let analyticsParameters: [String: String]
   let onScanResult: (Result<ScanResult, ScanError>) -> Void
 
   @State private var isShowingScanner = true
   @State private var errorMessage: String? = nil
   @State private var isTorchOn = false
+  @State private var didCompleteScan = false
 
   init(
     heading: String,
     subtitle: String,
     simulatedData: String? = nil,
+    analyticsParameters: [String: String] = [:],
     onScanResult: @escaping (Result<ScanResult, ScanError>) -> Void
   ) {
     self.heading = heading
     self.subtitle = subtitle
     self.simulatedData = simulatedData
+    self.analyticsParameters = analyticsParameters
     self.onScanResult = onScanResult
+  }
+
+  private func track(_ event: String, extra: [String: String] = [:]) {
+    Analytics.track(
+      event,
+      with: analyticsParameters.merging(extra) { _, newValue in
+        newValue
+      }
+    )
   }
 
   var body: some View {
@@ -62,6 +75,10 @@ struct LabeledCodeScannerView: View {
           // Flashlight toggle button
           Button(action: {
             isTorchOn.toggle()
+            track(
+              "Strategy.Scanner.TorchToggled",
+              extra: ["value": Analytics.boolString(isTorchOn)]
+            )
           }) {
             Image(systemName: isTorchOn ? "flashlight.on.fill" : "flashlight.slash")
               .font(.system(size: 24))
@@ -91,22 +108,34 @@ struct LabeledCodeScannerView: View {
       isShowingScanner = true
       errorMessage = nil
       isTorchOn = false
+      didCompleteScan = false
+      track("Strategy.Scanner.Viewed")
     }
     .onDisappear {
       isShowingScanner = false
       isTorchOn = false
+      if !didCompleteScan {
+        track("Strategy.Scanner.Dismissed")
+      }
     }
   }
 
   private func handleScanResult(_ result: Result<ScanResult, ScanError>) {
     switch result {
     case .success(let scanResult):
+      didCompleteScan = true
       isShowingScanner = false
       errorMessage = nil
+      track("Strategy.Scanner.Succeeded")
       onScanResult(.success(scanResult))
     case .failure(let error):
+      didCompleteScan = true
       isShowingScanner = false
       errorMessage = error.localizedDescription
+      track(
+        "Strategy.Scanner.Failed",
+        extra: ["error": String(describing: error)]
+      )
       onScanResult(.failure(error))
     }
   }

@@ -410,6 +410,7 @@ struct SleepInsightsView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
+                        Analytics.track("SleepInsights.Dismissed")
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
@@ -418,6 +419,9 @@ struct SleepInsightsView: View {
                     .accessibilityLabel("Close")
                 }
             }
+        }
+        .onAppear {
+            Analytics.track("SleepInsights.Viewed")
         }
     }
 

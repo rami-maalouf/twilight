@@ -19,6 +19,15 @@ struct BlockedProfileListView: View {
   @State private var showErrorAlert = false
   @State private var editMode: EditMode = .inactive
 
+  private func track(_ event: String, extra: [String: String] = [:]) {
+    Analytics.track(
+      event,
+      with: ["profileCount": "\(profiles.count)"].merging(extra) { _, newValue in
+        newValue
+      }
+    )
+  }
+
   var body: some View {
     NavigationStack {
       Group {
@@ -35,6 +44,7 @@ struct BlockedProfileListView: View {
                 .contentShape(Rectangle())
                 .onTapGesture {
                   if editMode == .inactive {
+                    track("Profiles.List.Profile.Opened")
                     profileToEdit = profile
                   }
                 }
@@ -48,26 +58,34 @@ struct BlockedProfileListView: View {
       .navigationTitle("Profiles")
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
-          Button(action: { dismiss() }) {
+          Button(action: {
+            track("Profiles.List.Dismissed")
+            dismiss()
+          }) {
             Image(systemName: "xmark")
           }
         }
 
         ToolbarItemGroup(placement: .topBarTrailing) {
           if editMode == .active {
-            Button(action: { editMode = .inactive }) {
+            Button(action: {
+              track("Profiles.List.EditMode.Disabled")
+              editMode = .inactive
+            }) {
               Image(systemName: "checkmark.circle")
             }
           }
           if !profiles.isEmpty {
             Menu {
               Button {
+                track("Profiles.List.EditMode.Enabled")
                 editMode = .active
               } label: {
                 Label("Edit/Move", systemImage: "pencil")
               }
 
               Button {
+                track("Profiles.List.DataManagement.Opened")
                 showingDataExport = true
               } label: {
                 Label("Export Data", systemImage: "square.and.arrow.up")
@@ -76,7 +94,10 @@ struct BlockedProfileListView: View {
               Image(systemName: "ellipsis.circle")
             }
           }
-          Button(action: { showingCreateProfile = true }) {
+          Button(action: {
+            track("Profiles.List.Create.Opened")
+            showingCreateProfile = true
+          }) {
             Image(systemName: "plus")
           }
         }
@@ -94,11 +115,16 @@ struct BlockedProfileListView: View {
         "Cannot Delete Active Profile",
         isPresented: $showErrorAlert
       ) {
-        Button("OK", role: .cancel) {}
+        Button("OK", role: .cancel) {
+          track("Profiles.List.DeleteBlockedAlert.Dismissed")
+        }
       } message: {
         Text(
           "You cannot delete a profile that is currently active. Please switch to a different profile first."
         )
+      }
+      .onAppear {
+        track("Profiles.List.Viewed")
       }
     }
   }
@@ -111,6 +137,7 @@ struct BlockedProfileListView: View {
     for index in offsets {
       let profile = profiles[index]
       if profile.id == activeSession?.blockedProfile.id {
+        track("Profiles.List.Delete.BlockedActive")
         showErrorAlert = true
         return
       }
@@ -138,6 +165,10 @@ struct BlockedProfileListView: View {
         // Reorder remaining profiles to fix gaps in ordering
         let remainingProfiles = try BlockedProfiles.fetchProfiles(in: context)
         try BlockedProfiles.reorderProfiles(remainingProfiles, in: context)
+        track(
+          "Profiles.List.Delete.Completed",
+          extra: ["deletedCount": "\(profilesToDelete.count)"]
+        )
       } catch {
         print("Failed to delete or reorder profiles: \(error)")
       }
@@ -150,6 +181,7 @@ struct BlockedProfileListView: View {
 
     do {
       try BlockedProfiles.reorderProfiles(reorderedProfiles, in: context)
+      track("Profiles.List.Reordered")
     } catch {
       print("Failed to reorder profiles: \(error)")
     }

@@ -96,6 +96,18 @@ struct SleepDashboardView: View {
         ]
     }
 
+    private func track(_ event: String, extra: [String: String] = [:]) {
+        Analytics.track(
+            event,
+            with: [
+                "viewMode": viewMode.rawValue,
+                "isSleeping": Analytics.boolString(isSleeping),
+            ].merging(extra) { _, newValue in
+                newValue
+            }
+        )
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -122,6 +134,7 @@ struct SleepDashboardView: View {
                                 .bold()
                                 .foregroundColor(theme.textPrimary)
                                 .onTapGesture {
+                                    track("Dashboard.Greeting.Tapped")
                                     shuffleGreeting()
                                 }
                                 Text(Date(), style: .date)
@@ -141,7 +154,10 @@ struct SleepDashboardView: View {
                                         .bold()
                                         .foregroundColor(theme.textPrimary)
 
-                                    Button(action: { showingMetricsInfo = true }) {
+                                    Button(action: {
+                                        track("Dashboard.MetricsInfo.Opened")
+                                        showingMetricsInfo = true
+                                    }) {
                                         Image(systemName: "info.circle")
                                             .font(.subheadline)
                                             .foregroundColor(theme.textSecondary)
@@ -189,6 +205,7 @@ struct SleepDashboardView: View {
                                     .foregroundColor(theme.textSecondary)
 
                                 Button(action: {
+                                    track("Dashboard.Sleep.StopTapped")
                                     // Stop Sleeping
                                     if let profile = sleepProfile {
                                         strategyManager.toggleBlocking(
@@ -284,6 +301,7 @@ struct SleepDashboardView: View {
                                 }
 
                                 Button(action: {
+                                    track("Dashboard.Sleep.StartTapped")
                                     // Start Sleeping
                                     if let profile = sleepProfile {
                                         strategyManager.toggleBlocking(
@@ -346,10 +364,20 @@ struct SleepDashboardView: View {
                     .presentationDragIndicator(.visible)
             }
             .onAppear {
+                track(
+                    "Dashboard.Viewed",
+                    extra: ["hasLastSession": Analytics.boolString(lastSleepSession != nil)]
+                )
                 updateGreeting()
                 updateChartData()
             }
-            .onChange(of: sessions) { _ in
+            .onChange(of: viewMode) { _, newValue in
+                Analytics.track(
+                    "Dashboard.ViewMode.Changed",
+                    with: ["viewMode": newValue.rawValue]
+                )
+            }
+            .onChange(of: sessions) { _, _ in
                 updateChartData()
                 updateGreeting()
             }
@@ -358,7 +386,7 @@ struct SleepDashboardView: View {
                 updateChartData()
                 updateGreeting()
             }
-            .onChange(of: strategyManager.activeSession) { _ in
+            .onChange(of: strategyManager.activeSession) { _, _ in
                 updateChartData()
                 updateGreeting()
             }

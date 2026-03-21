@@ -71,12 +71,16 @@ struct MetricsExplanationView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") {
+                        Analytics.track("Metrics.Guide.Dismissed")
                         dismiss()
                     }
                     .font(.headline)
                     .foregroundColor(theme.actionPrimary)
                 }
             }
+        }
+        .onAppear {
+            Analytics.track("Metrics.Guide.Viewed")
         }
     }
 }

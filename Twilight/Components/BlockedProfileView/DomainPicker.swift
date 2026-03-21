@@ -25,6 +25,22 @@ struct DomainPicker: View {
       : "Apple limits this to 50 domains. Add domains that you want to restrict during sessions."
   }
 
+  private var analyticsContext: [String: String] {
+    [
+      "mode": allowMode ? "allow" : "block",
+      "domainCount": "\(domains.count)",
+    ]
+  }
+
+  private func track(_ event: String, extra: [String: String] = [:]) {
+    Analytics.track(
+      event,
+      with: analyticsContext.merging(extra) { _, newValue in
+        newValue
+      }
+    )
+  }
+
   var body: some View {
     NavigationStack {
       Form {
@@ -35,10 +51,10 @@ struct DomainPicker: View {
               .keyboardType(.URL)
               .textContentType(.URL)
               .onSubmit {
-                addDomain()
+                addDomain(source: "submit")
               }
 
-            Button(action: addDomain) {
+            Button(action: { addDomain(source: "button") }) {
               Image(systemName: "plus.circle.fill")
                 .foregroundStyle(themeManager.themeColor)
                 .font(.title2)
@@ -90,7 +106,10 @@ struct DomainPicker: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
-          Button(action: { isPresented = false }) {
+          Button(action: {
+            track("Settings.DomainPicker.DoneTapped")
+            isPresented = false
+          }) {
             Image(systemName: "checkmark")
           }
           .accessibilityLabel("Done")
@@ -103,24 +122,30 @@ struct DomainPicker: View {
       }
       .scrollContentBackground(.hidden)
       .background(theme.backgroundGradient)
+      .onAppear {
+        track("Settings.DomainPicker.Viewed")
+      }
     }
   }
 
-  private func addDomain() {
+  private func addDomain(source: String) {
     let trimmedDomain = newDomain.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 
     guard !trimmedDomain.isEmpty else {
       showError("Please enter a domain")
+      track("Settings.DomainPicker.AddFailed", extra: ["source": source, "reason": "empty"])
       return
     }
 
     guard domains.count < maxDomains else {
       showError("Maximum number of domains (\(maxDomains)) reached")
+      track("Settings.DomainPicker.AddFailed", extra: ["source": source, "reason": "max_limit"])
       return
     }
 
     guard !domains.contains(trimmedDomain) else {
       showError("Domain already exists")
+      track("Settings.DomainPicker.AddFailed", extra: ["source": source, "reason": "duplicate"])
       return
     }
 
@@ -128,14 +153,17 @@ struct DomainPicker: View {
       showError(
         "Enter a valid domain without https:// or www. (e.g., google.com, reddit.com, facebook.com)"
       )
+      track("Settings.DomainPicker.AddFailed", extra: ["source": source, "reason": "invalid"])
       return
     }
 
     domains.append(trimmedDomain)
     newDomain = ""
+    track("Settings.DomainPicker.Added", extra: ["source": source])
   }
 
   private func deleteDomains(at offsets: IndexSet) {
+    track("Settings.DomainPicker.Deleted", extra: ["deletedCount": "\(offsets.count)"])
     domains.remove(atOffsets: offsets)
   }
 

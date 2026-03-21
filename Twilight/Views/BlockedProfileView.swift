@@ -31,6 +31,22 @@ struct BlockedProfileView: View {
         ThemeManager.shared.currentTheme(for: colorScheme)
     }
 
+    private var analyticsContext: [String: String] {
+        [
+            "mode": isEditing ? "edit" : "create",
+            "presentation": isSheetPresentation ? "sheet" : "screen",
+        ]
+    }
+
+    private func track(_ event: String, extra: [String: String] = [:]) {
+        Analytics.track(
+            event,
+            with: analyticsContext.merging(extra) { _, newValue in
+                newValue
+            }
+        )
+    }
+
     func calculateDuration(start: Date, end: Date) -> String {
         let calendar = Calendar.current
         let startComponents = calendar.dateComponents(
@@ -245,6 +261,7 @@ struct BlockedProfileView: View {
                     if !donationManager.hasPurchasedTip {
                         Section {
                             Button {
+                                track("Settings.Support.Opened")
                                 showingSupportView = true
                             } label: {
                                 HStack {
@@ -283,7 +300,10 @@ struct BlockedProfileView: View {
                     if profile?.scheduleIsOutOfSync == true {
                         Section {
                             ScheduleWarningPrompt(
-                                onApply: { saveProfile() },
+                                onApply: {
+                                    track("Settings.ScheduleOutOfSync.FixTapped")
+                                    saveProfile()
+                                },
                                 disabled: isBlocking
                             )
                         }
@@ -472,6 +492,10 @@ struct BlockedProfileView: View {
                             }
                         }
                         .onChange(of: themeManager.themeMode) { _, _ in
+                            track(
+                                "Settings.Appearance.ThemeMode.Changed",
+                                extra: ["value": themeManager.themeMode.rawValue]
+                            )
                             UIImpactFeedbackGenerator(style: .medium)
                                 .impactOccurred()
                         }
@@ -486,6 +510,10 @@ struct BlockedProfileView: View {
                             }
                         }
                         .onChange(of: themeManager.colorPalette) { _, _ in
+                            track(
+                                "Settings.Appearance.ThemeColor.Changed",
+                                extra: ["value": themeManager.colorPalette.displayName]
+                            )
                             UIImpactFeedbackGenerator(style: .medium)
                                 .impactOccurred()
                         }
@@ -497,7 +525,10 @@ struct BlockedProfileView: View {
                             description:
                                 "Get reminded 3 hours before bedtime of optimal sleep habits like dimming the screen, using lamps, and eating and drinking",
                             isOn: $sleepSettings.windDownReminderEnabled,
-                            isDisabled: isBlocking
+                            isDisabled: isBlocking,
+                            analyticsEvent:
+                                "Settings.Notifications.WindDownReminder.Toggled",
+                            analyticsParameters: analyticsContext
                         )
                         .onChange(of: sleepSettings.windDownReminderEnabled) {
                             _,
@@ -507,6 +538,7 @@ struct BlockedProfileView: View {
                         }
 
                         Button {
+                            track("Settings.SleepTips.Opened")
                             showingSleepTips = true
                         } label: {
                             HStack {
@@ -523,7 +555,10 @@ struct BlockedProfileView: View {
                             description:
                                 "Shows a live activity on your lock screen with some inspirational quote",
                             isOn: $enableLiveActivity,
-                            isDisabled: isBlocking
+                            isDisabled: isBlocking,
+                            analyticsEvent:
+                                "Settings.Notifications.LiveActivity.Toggled",
+                            analyticsParameters: analyticsContext
                         )
 
                         // CustomToggle(
@@ -582,6 +617,7 @@ struct BlockedProfileView: View {
 
                         if !isBlocking {
                             Button {
+                                track("Settings.Notifications.SystemSettings.Tapped")
                                 if let url = URL(
                                     string: UIApplication.openSettingsURLString
                                 ) {
@@ -603,11 +639,25 @@ struct BlockedProfileView: View {
                         )
                         .onChange(of: sleepSettings.healthSyncEnabled) { oldValue, newValue in
                             guard newValue != oldValue else { return }
+                            track(
+                                "Settings.AppleHealth.Sync.ToggleChanged",
+                                extra: ["value": Analytics.boolString(newValue)]
+                            )
                             if newValue {
+                                track("Settings.AppleHealth.Authorization.Requested")
                                 Task { @MainActor in
-                                    _ = await healthKitSyncManager.enableSync(in: modelContext)
+                                    let enabled = await healthKitSyncManager.enableSync(in: modelContext)
+                                    track(
+                                        enabled
+                                            ? "Settings.AppleHealth.Authorization.Granted"
+                                            : "Settings.AppleHealth.Authorization.Denied",
+                                        extra: [
+                                            "status": healthKitSyncManager.authorizationState.rawValue
+                                        ]
+                                    )
                                 }
                             } else {
+                                track("Settings.AppleHealth.Disabled")
                                 healthKitSyncManager.refreshAuthorizationStatus()
                             }
                         }
@@ -627,6 +677,7 @@ struct BlockedProfileView: View {
                             && healthKitSyncManager.authorizationState == .authorized
                         {
                             Button {
+                                track("Settings.AppleHealth.Resync.Tapped")
                                 Task { @MainActor in
                                     await healthKitSyncManager.forceResyncSleepHistory(in: modelContext)
                                 }
@@ -648,6 +699,7 @@ struct BlockedProfileView: View {
 
                         if healthKitSyncManager.authorizationState == .denied {
                             Button {
+                                track("Settings.AppleHealth.SystemSettings.Tapped")
                                 if let url = URL(string: UIApplication.openSettingsURLString) {
                                     UIApplication.shared.open(url)
                                 }
@@ -740,6 +792,7 @@ struct BlockedProfileView: View {
 
                     Section("Data") {
                         Button {
+                            track("Settings.DataManagement.Opened")
                             showingDataExport = true
                         } label: {
                             HStack {
@@ -789,6 +842,9 @@ struct BlockedProfileView: View {
             }
             .scrollContentBackground(.hidden)
             .background(theme.backgroundGradient)
+            .onAppear {
+                track("Settings.Viewed")
+            }
             .onChange(of: enableAllowMode) {
                 _,
                 newValue in
@@ -797,8 +853,12 @@ struct BlockedProfileView: View {
                 )
             }
             .onChange(of: sleepSettings.optimalSleepTime) { _, _ in
+                track("Settings.SleepGoal.Bedtime.Changed")
                 // Reschedule wind-down notification when sleep time changes
                 WindDownNotificationManager.shared.updateNotification()
+            }
+            .onChange(of: sleepSettings.optimalWakeTime) { _, _ in
+                track("Settings.SleepGoal.WakeTime.Changed")
             }
             // Schedule update handlers removed with blocking features
             // .onChange(of: useSleepSchedule) { _, newValue in
@@ -823,24 +883,33 @@ struct BlockedProfileView: View {
             .toolbar {
                 if isSheetPresentation {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button(action: { dismiss() }) {
+                        Button(action: {
+                            track("Settings.Cancel.Tapped")
+                            dismiss()
+                        }) {
                             Image(systemName: "xmark")
                         }
                         .accessibilityLabel("Cancel")
                     }
                 }
 
-                if isEditing, let validProfile = profile {
+                if isEditing, profile != nil {
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         if donationManager.hasPurchasedTip {
-                            Button(action: { showingSupportView = true }) {
+                            Button(action: {
+                                track("Settings.Support.Opened")
+                                showingSupportView = true
+                            }) {
                                 Image(systemName: "heart.fill")
                                     .foregroundColor(.red)
                             }
                             .accessibilityLabel("Support the Developer")
                         }
 
-                        Button(action: { showingInsights = true }) {
+                        Button(action: {
+                            track("Settings.Insights.Opened")
+                            showingInsights = true
+                        }) {
                             Image(systemName: "eyeglasses")
                         }
                         .accessibilityLabel("View Insights")
@@ -853,7 +922,10 @@ struct BlockedProfileView: View {
 
                 if !isBlocking {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button(action: { saveProfile() }) {
+                        Button(action: {
+                            track("Settings.Save.Tapped")
+                            saveProfile()
+                        }) {
                             Image(systemName: "checkmark")
                         }
                         .disabled(name.isEmpty)
@@ -1006,6 +1078,7 @@ struct BlockedProfileView: View {
     }
 
     private func showError(message: String) {
+        track("Settings.Error.Shown")
         alertIdentifier = AlertIdentifier(id: .error, errorMessage: message)
     }
 
@@ -1018,6 +1091,7 @@ struct BlockedProfileView: View {
 
     private func saveProfile() {
         do {
+            track("Settings.Save.Attempted")
             // Update schedule date
             schedule.updatedAt = Date()
 
@@ -1082,8 +1156,10 @@ struct BlockedProfileView: View {
                 DeviceActivityCenterUtil.scheduleTimerActivity(for: newProfile)
             }
 
+            track("Settings.Save.Succeeded")
             dismissIfNeeded()
         } catch {
+            track("Settings.Save.Failed")
             alertIdentifier = AlertIdentifier(
                 id: .error,
                 errorMessage: error.localizedDescription

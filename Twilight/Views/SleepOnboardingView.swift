@@ -40,6 +40,7 @@ struct SleepOnboardingView: View {
         }
         .tint(theme.accent)
         .onAppear {
+            Analytics.track("Onboarding.Flow.Viewed")
             checkNotificationStatus()
             healthKitSyncManager.refreshAuthorizationStatus()
         }
@@ -98,7 +99,8 @@ struct SleepOnboardingView: View {
             Analytics.track(
                 connected
                     ? "Onboarding.FeatureOverview.AppleHealth.Granted"
-                    : "Onboarding.FeatureOverview.AppleHealth.Denied"
+                    : "Onboarding.FeatureOverview.AppleHealth.Denied",
+                with: ["status": healthKitSyncManager.authorizationState.rawValue]
             )
         }
     }
@@ -118,6 +120,11 @@ struct SleepOnboardingView: View {
         ]) { granted, _ in
             DispatchQueue.main.async {
                 notificationsAuthorized = granted
+                Analytics.track(
+                    granted
+                        ? "Onboarding.Notifications.Permission.Granted"
+                        : "Onboarding.Notifications.Permission.Denied"
+                )
             }
         }
     }

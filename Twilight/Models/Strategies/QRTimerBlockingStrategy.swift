@@ -25,6 +25,7 @@ class QRTimerBlockingStrategy: BlockingStrategy {
   ) -> (any View)? {
     return TimerDurationView(
       profileName: profile.name,
+      analyticsParameters: ["strategy": Self.id],
       onDurationSelected: { duration in
         if let strategyTimerData = StrategyTimerData.toData(from: duration) {
           // Store the timer data so that its selected for the next time the profile is started
@@ -55,7 +56,11 @@ class QRTimerBlockingStrategy: BlockingStrategy {
   ) -> (any View)? {
     return LabeledCodeScannerView(
       heading: "Scan to stop",
-      subtitle: "Point your camera at a QR code to deactivate a profile."
+      subtitle: "Point your camera at a QR code to deactivate a profile.",
+      analyticsParameters: [
+        "strategy": Self.id,
+        "phase": "stop"
+      ]
     ) { result in
       switch result {
       case .success(let result):

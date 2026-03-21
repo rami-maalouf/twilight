@@ -16,6 +16,18 @@ struct DebugView: View {
     DeviceActivityCenterUtil.getDeviceActivities()
   }
 
+  private func track(_ event: String, extra: [String: String] = [:]) {
+    Analytics.track(
+      event,
+      with: [
+        "hasActiveSession": Analytics.boolString(strategyManager.activeSession != nil),
+        "deviceActivityCount": "\(deviceActivities.count)"
+      ].merging(extra) { _, newValue in
+        newValue
+      }
+    )
+  }
+
   var body: some View {
     NavigationView {
       ScrollView {
@@ -82,7 +94,10 @@ struct DebugView: View {
       .navigationTitle("Debug Mode")
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
-          Button(action: { dismiss() }) {
+          Button(action: {
+            track("Debug.Closed")
+            dismiss()
+          }) {
             Image(systemName: "xmark")
           }
           .accessibilityLabel("Cancel")
@@ -90,7 +105,10 @@ struct DebugView: View {
 
         if activeProfile != nil {
           ToolbarItem(placement: .topBarTrailing) {
-            Button(action: { copyToMarkdown() }) {
+            Button(action: {
+              track("Debug.CopyMarkdown.Tapped")
+              copyToMarkdown()
+            }) {
               Image(systemName: "doc.on.doc")
             }
             .accessibilityLabel("Copy as Markdown")
@@ -99,12 +117,16 @@ struct DebugView: View {
       }
       .onAppear {
         loadActiveProfile()
+        track("Debug.Viewed")
       }
       .refreshable {
+        track("Debug.Refreshed")
         loadActiveProfile()
       }
       .alert("Copied to Clipboard", isPresented: $showCopyConfirmation) {
-        Button("OK", role: .cancel) {}
+        Button("OK", role: .cancel) {
+          track("Debug.CopyMarkdown.Dismissed")
+        }
       } message: {
         Text("Debug information has been copied as Markdown.")
       }
@@ -249,6 +271,7 @@ struct DebugView: View {
 
     // Copy to clipboard
     UIPasteboard.general.string = markdown
+    track("Debug.CopyMarkdown.Completed")
     showCopyConfirmation = true
   }
 

@@ -52,10 +52,29 @@ struct AppPicker: View {
     return count > 50
   }
 
+  private var analyticsContext: [String: String] {
+    [
+      "mode": allowMode ? "allow" : "block",
+      "selectionCount": "\(FamilyActivityUtil.countSelectedActivities(selection, allowMode: allowMode))",
+    ]
+  }
+
+  private func track(_ event: String, extra: [String: String] = [:]) {
+    Analytics.track(
+      event,
+      with: analyticsContext.merging(extra) { _, newValue in
+        newValue
+      }
+    )
+  }
+
   private func handleDone() {
+    track("Settings.AppPicker.Done.Tapped")
     if isOverLimit {
+      track("Settings.AppPicker.Done.BlockedOverLimit")
       showLimitAlert = true
     } else {
+      track("Settings.AppPicker.Done.Succeeded")
       isPresented = false
     }
   }
@@ -78,6 +97,10 @@ struct AppPicker: View {
           withAnimation(.easeInOut(duration: 0.2)) {
             isMessageExpanded.toggle()
           }
+          track(
+            "Settings.AppPicker.InfoToggled",
+            extra: ["expanded": Analytics.boolString(isMessageExpanded)]
+          )
         }) {
           VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -160,7 +183,10 @@ struct AppPicker: View {
       }
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
-          Button(action: { refreshID = UUID() }) {
+          Button(action: {
+            track("Settings.AppPicker.RefreshTapped")
+            refreshID = UUID()
+          }) {
             Image(systemName: "arrow.clockwise")
           }
           .accessibilityLabel("Refresh")
@@ -174,8 +200,11 @@ struct AppPicker: View {
         }
       }
       .alert("Over 50 App Limit", isPresented: $showLimitAlert) {
-        Button("Cancel", role: .cancel) {}
+        Button("Cancel", role: .cancel) {
+          track("Settings.AppPicker.OverLimitAlert.Cancelled")
+        }
         Button("OK") {
+          track("Settings.AppPicker.OverLimitAlert.Confirmed")
           isPresented = false
         }
       } message: {
@@ -184,6 +213,9 @@ struct AppPicker: View {
         )
       }
       .background(theme.backgroundGradient.ignoresSafeArea())
+      .onAppear {
+        track("Settings.AppPicker.Viewed")
+      }
     }
   }
 }

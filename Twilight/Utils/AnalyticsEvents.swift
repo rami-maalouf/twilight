@@ -8,4 +8,8 @@ struct Analytics {
         TelemetryDeck.signal(event, parameters: parameters)
         #endif
     }
+
+    static func boolString(_ value: Bool) -> String {
+        value ? "true" : "false"
+    }
 }

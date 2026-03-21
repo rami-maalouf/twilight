@@ -465,6 +465,7 @@ struct ProfileInsightsView: View {
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
           Button {
+            Analytics.track("ProfileInsights.Dismissed")
             dismiss()
           } label: {
             Image(systemName: "xmark")
@@ -473,6 +474,9 @@ struct ProfileInsightsView: View {
           .accessibilityLabel("Close")
         }
       }
+    }
+    .onAppear {
+      Analytics.track("ProfileInsights.Viewed")
     }
   }
 }

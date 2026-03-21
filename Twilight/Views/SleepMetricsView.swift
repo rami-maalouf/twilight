@@ -191,6 +191,18 @@ struct SleepMetricsView: View {
         }
     }
 
+    private func track(_ event: String, extra: [String: String] = [:]) {
+        Analytics.track(
+            event,
+            with: [
+                "range": selectedRange.rawValue,
+                "profileId": String(profile.id.uuidString.prefix(8)),
+            ].merging(extra) { _, newValue in
+                newValue
+            }
+        )
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -700,26 +712,43 @@ struct SleepMetricsView: View {
             .navigationTitle("Metrics")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button(action: { showingTimingSheet = true }) {
+                    Button(action: {
+                        track("Metrics.Timeline.Opened")
+                        showingTimingSheet = true
+                    }) {
                         Image(systemName: "chart.bar.xaxis")
                             .foregroundColor(theme.textPrimary)
                     }
                     .accessibilityLabel("Sleep & Wake Timeline")
 
-                    Button(action: { showingMetricsGuide = true }) {
+                    Button(action: {
+                        track("Metrics.Guide.Opened")
+                        showingMetricsGuide = true
+                    }) {
                         Image(systemName: "info.circle")
                             .foregroundColor(theme.textPrimary)
                     }
                     .accessibilityLabel("Metrics Guide")
                 }
             }
-            .onChange(of: selectedRange) {
+            .onChange(of: selectedRange) { _, newRange in
+                Analytics.track(
+                    "Metrics.Range.Changed",
+                    with: [
+                        "range": newRange.rawValue,
+                        "profileId": String(profile.id.uuidString.prefix(8)),
+                    ]
+                )
                 selectedCompositeDate = nil
                 selectedRegularityDate = nil
                 selectedDebtDate = nil
                 refreshDerivedData()
             }
-            .onChange(of: selectedRegularityFilter) {
+            .onChange(of: selectedRegularityFilter) { _, newFilter in
+                track(
+                    "Metrics.RegularityFilter.Changed",
+                    extra: ["filter": newFilter.rawValue]
+                )
                 selectedRegularityDate = nil
             }
             .onChange(of: profile.sessions.count) {
@@ -732,6 +761,7 @@ struct SleepMetricsView: View {
                 refreshDerivedData()
             }
             .onAppear {
+                track("Metrics.Viewed")
                 refreshDerivedData()
             }
             .sheet(isPresented: $showingTimingSheet) {
@@ -1354,6 +1384,18 @@ private struct SleepTimingTimelineSheet: View {
         return "\(wrappedHour)"
     }
 
+    private func track(_ event: String, extra: [String: String] = [:]) {
+        Analytics.track(
+            event,
+            with: [
+                "range": selectedRange.rawValue,
+                "profileId": String(profile.id.uuidString.prefix(8)),
+            ].merging(extra) { _, newValue in
+                newValue
+            }
+        )
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -1467,10 +1509,20 @@ private struct SleepTimingTimelineSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button("Done") {
+                        track("Metrics.Timeline.Dismissed")
+                        dismiss()
+                    }
                 }
             }
-            .onChange(of: selectedRange) {
+            .onChange(of: selectedRange) { _, newRange in
+                Analytics.track(
+                    "Metrics.Timeline.Range.Changed",
+                    with: [
+                        "range": newRange.rawValue,
+                        "profileId": String(profile.id.uuidString.prefix(8)),
+                    ]
+                )
                 refreshData()
             }
             .onChange(of: profile.sessions.count) {
@@ -1483,6 +1535,7 @@ private struct SleepTimingTimelineSheet: View {
                 refreshData()
             }
             .onAppear {
+                track("Metrics.Timeline.Viewed")
                 refreshData()
             }
         }
