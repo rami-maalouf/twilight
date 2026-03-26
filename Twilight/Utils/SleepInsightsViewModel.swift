@@ -16,7 +16,11 @@ class SleepInsightsViewModel: ObservableObject {
 
     init(profile: BlockedProfiles) {
         self.profile = profile
-        self.sleepData = SleepDataUtils.process(sessions: allSessions)
+        refresh()
+    }
+
+    func refresh() {
+        sleepData = SleepDataUtils.process(sessions: allSessions)
     }
 
     // MARK: - Sleep Summary Statistics

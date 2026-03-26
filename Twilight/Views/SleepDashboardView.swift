@@ -56,6 +56,34 @@ struct SleepDashboardView: View {
         ThemeManager.shared.currentTheme(for: colorScheme)
     }
 
+    private struct SessionRefreshToken: Equatable {
+        let id: String
+        let startTime: Date
+        let endTime: Date?
+        let startTimeZoneIdentifier: String?
+        let endTimeZoneIdentifier: String?
+    }
+
+    private var profileSessions: [BlockedProfileSession] {
+        guard let profileId = sleepSettings.sleepProfileId else { return [] }
+
+        return sessions.filter { session in
+            session.blockedProfile.id == profileId && session.isValidSession
+        }
+    }
+
+    private var profileSessionRefreshTokens: [SessionRefreshToken] {
+        profileSessions.map { session in
+            SessionRefreshToken(
+                id: session.id,
+                startTime: session.startTime,
+                endTime: session.endTime,
+                startTimeZoneIdentifier: session.startTimeZoneIdentifier,
+                endTimeZoneIdentifier: session.endTimeZoneIdentifier
+            )
+        }
+    }
+
     private var weeklyInsightItems: [SleepChartInsight] {
         let avg = SleepDataUtils.formatAvgDuration(
             SleepDataUtils.calculateAverageDuration(for: chartData)
@@ -377,7 +405,7 @@ struct SleepDashboardView: View {
                     with: ["viewMode": newValue.rawValue]
                 )
             }
-            .onChange(of: sessions) { _, _ in
+            .onChange(of: profileSessionRefreshTokens) { _, _ in
                 updateChartData()
                 updateGreeting()
             }
@@ -394,7 +422,7 @@ struct SleepDashboardView: View {
     }
 
     private func updateChartData() {
-        guard let profileId = sleepSettings.sleepProfileId else {
+        guard sleepSettings.sleepProfileId != nil else {
             chartData = []
             movingAverageSeries = []
             movingAverageTargetHours = 8.0
@@ -404,10 +432,6 @@ struct SleepDashboardView: View {
         }
 
         // Filter sessions for the correct profile, excluding short sessions
-        let profileSessions = sessions.filter {
-            $0.blockedProfile.id == profileId && $0.isValidSession
-        }
-
         // Process into DailySleepData
         chartData = SleepDataUtils.process(sessions: profileSessions)
 

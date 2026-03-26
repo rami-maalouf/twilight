@@ -66,14 +66,26 @@ struct SleepDataUtils {
         // Industry standard: use wake date (sleepDate) for session attribution
         let anchorDate = lastSession.sleepDate
 
+        var canonicalSessionByDay: [DateComponents: BlockedProfileSession] = [:]
+        for session in validSessions {
+            let dayKey = calendar.dateComponents([.year, .month, .day], from: session.sleepDate)
+
+            if let existing = canonicalSessionByDay[dayKey] {
+                if session.duration > existing.duration {
+                    canonicalSessionByDay[dayKey] = session
+                }
+            } else {
+                canonicalSessionByDay[dayKey] = session
+            }
+        }
+
         // Generate last 7 days (k=6 down to 0)
         for i in (0..<7).reversed() {
             guard let targetDate = calendar.date(byAdding: .day, value: -i, to: anchorDate) else { continue }
+            let targetDayKey = calendar.dateComponents([.year, .month, .day], from: targetDate)
 
             // Find existing session for this day (matching wake date)
-            // We take the FIRST matching session found for that day.
-            // (Assuming one sleep per day, or we prioritize the first one started that night)
-            if let session = validSessions.first(where: { calendar.isDate($0.sleepDate, inSameDayAs: targetDate) }),
+            if let session = canonicalSessionByDay[targetDayKey],
                let end = session.endTime,
                let startOffset = calculateTimeOffset(
                 for: session.startTime,

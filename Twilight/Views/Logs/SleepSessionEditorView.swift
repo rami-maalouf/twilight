@@ -59,9 +59,7 @@ struct SleepSessionEditorView: View {
             // Default to optimal schedule relative to "last night"
             let now = Date()
             let calendar = Calendar.current
-
-            // Wake date is today (we are logging last night's sleep)
-            let today = calendar.startOfDay(for: now)
+            let defaultWakeDay = Self.defaultSessionDay(for: profile, now: now)
 
             // Fetch optimal settings
             var sleepHour = 22
@@ -78,25 +76,36 @@ struct SleepSessionEditorView: View {
                 wakeMinute = calendar.component(.minute, from: optWake)
             }
 
-            // Wake time is on "today"
-            let end = calendar.date(bySettingHour: wakeHour, minute: wakeMinute, second: 0, of: today) ?? now
+            // Wake time is on the selected wake day.
+            let end = calendar.date(
+                bySettingHour: wakeHour,
+                minute: wakeMinute,
+                second: 0,
+                of: defaultWakeDay
+            ) ?? now
 
             // Sleep time: if before noon (0-11), it's same day as wake (post-midnight sleep)
             // If noon or later (12-23), it's previous day (pre-midnight sleep)
             let sleepDay: Date
             if sleepHour < 12 {
                 // Post-midnight sleep (e.g., 12:30 AM) - same day as wake
-                sleepDay = today
+                sleepDay = defaultWakeDay
             } else {
                 // Pre-midnight sleep (e.g., 10 PM) - previous day
-                sleepDay = calendar.date(byAdding: .day, value: -1, to: today) ?? today
+                sleepDay = calendar.date(byAdding: .day, value: -1, to: defaultWakeDay)
+                    ?? defaultWakeDay
             }
-            let start = calendar.date(bySettingHour: sleepHour, minute: sleepMinute, second: 0, of: sleepDay) ?? now
+            let start = calendar.date(
+                bySettingHour: sleepHour,
+                minute: sleepMinute,
+                second: 0,
+                of: sleepDay
+            ) ?? now
 
             _sleepDate = State(initialValue: start)
             _wakeDate = State(initialValue: end)
             // Session day is when you wake up (industry standard)
-            _sessionDay = State(initialValue: today)
+            _sessionDay = State(initialValue: defaultWakeDay)
         }
     }
 
@@ -360,6 +369,46 @@ struct SleepSessionEditorView: View {
         targetCalendar.timeZone = targetTimeZone
 
         return targetCalendar.date(from: pickerComponents) ?? pickerDate
+    }
+
+    private static func defaultSessionDay(
+        for profile: BlockedProfiles,
+        now: Date
+    ) -> Date {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+
+        let trackedDays = Set(
+            profile.sessions.compactMap { session -> Date? in
+                guard session.endTime != nil, session.isValidSession else {
+                    return nil
+                }
+
+                return calendar.startOfDay(for: session.sleepDate)
+            }
+        )
+
+        if !trackedDays.contains(today) {
+            return today
+        }
+
+        for daysAgo in 1...30 {
+            guard
+                let candidateDay = calendar.date(
+                    byAdding: .day,
+                    value: -daysAgo,
+                    to: today
+                )
+            else {
+                continue
+            }
+
+            if !trackedDays.contains(candidateDay) {
+                return candidateDay
+            }
+        }
+
+        return today
     }
 }
 

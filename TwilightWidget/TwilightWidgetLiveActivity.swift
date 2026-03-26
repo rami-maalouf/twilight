@@ -206,35 +206,153 @@ private struct SleepProgressSummary: View {
   }
 }
 
+private struct DynamicIslandTitleRow: View {
+  let accentColor: Color
+
+  var body: some View {
+    HStack(spacing: 4) {
+      Image(systemName: "moon.fill")
+        .foregroundColor(accentColor)
+      Text("Twilight")
+        .font(.subheadline)
+        .fontWeight(.semibold)
+    }
+  }
+}
+
+private struct DynamicIslandBreakStatus: View {
+  var compact: Bool = false
+
+  var body: some View {
+    HStack(spacing: compact ? 4 : 6) {
+      Image(systemName: "cup.and.heat.waves.fill")
+        .font(compact ? .body : .title3)
+        .foregroundColor(.orange)
+      Text("On a Break")
+        .font(compact ? .caption.weight(.semibold) : .subheadline.weight(.semibold))
+        .foregroundColor(.orange)
+    }
+  }
+}
+
+private struct LiveActivityProgressBar: View {
+  let state: TwilightWidgetAttributes.ContentState
+  let accentColor: Color
+  var compact: Bool = false
+
+  private var accentGradient: LinearGradient {
+    LinearGradient(
+      colors: [
+        accentColor.opacity(0.95),
+        Color(red: 130 / 255, green: 237 / 255, blue: 1).opacity(0.95),
+      ],
+      startPoint: .leading,
+      endPoint: .trailing
+    )
+  }
+
+  var body: some View {
+    ZStack {
+      Capsule()
+        .fill(Color.white.opacity(0.10))
+
+      Capsule()
+        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+
+      ProgressView(timerInterval: state.progressDateRange, countsDown: false) {
+        SwiftUI.EmptyView()
+      } currentValueLabel: {
+        SwiftUI.EmptyView()
+      }
+      .progressViewStyle(.linear)
+      .tint(accentGradient)
+      .scaleEffect(x: 1, y: compact ? 1.05 : 1.25, anchor: .center)
+      .padding(.horizontal, compact ? 5 : 6)
+      .padding(.vertical, compact ? 4 : 5)
+    }
+    .frame(height: compact ? 12 : 14)
+  }
+}
+
+private struct LiveActivityTimerText: View {
+  let state: TwilightWidgetAttributes.ContentState
+  var fontSize: CGFloat
+
+  var body: some View {
+    Text(
+      Date(timeIntervalSinceNow: state.getTimeIntervalSinceNow()),
+      style: .timer
+    )
+    .font(.system(size: fontSize, weight: .semibold, design: .rounded))
+    .foregroundStyle(.primary)
+    .monospacedDigit()
+    .lineLimit(1)
+    .minimumScaleFactor(0.75)
+  }
+}
+
 struct TwilightWidgetLiveActivity: Widget {
   private let tealColor = Color(red: 0, green: 212 / 255, blue: 1)
 
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: TwilightWidgetAttributes.self) { context in
-      VStack(alignment: .leading, spacing: 12) {
-        HStack(spacing: 4) {
-          Text("Twilight")
-            .font(.headline)
-            .fontWeight(.bold)
-            .foregroundColor(.primary)
-          Image(systemName: "moon.fill")
-            .foregroundColor(tealColor)
+      VStack(alignment: .leading, spacing: 8) {
+        HStack(alignment: .center, spacing: 12) {
+          DynamicIslandTitleRow(accentColor: tealColor)
+
+          Spacer(minLength: 12)
+
+          if context.state.isBreakActive {
+            DynamicIslandBreakStatus(compact: true)
+          } else {
+            LiveActivityTimerText(
+              state: context.state,
+              fontSize: 28
+            )
+          }
         }
 
-        if context.state.isBreakActive {
-          HStack(spacing: 6) {
-            Image(systemName: "cup.and.heat.waves.fill")
-              .foregroundColor(.orange)
-            Text("On a Break")
-              .font(.subheadline)
-              .fontWeight(.semibold)
-              .foregroundColor(.orange)
-          }
-        } else {
-          SleepProgressSummary(
+        if !context.state.isBreakActive {
+          LiveActivityProgressBar(
             state: context.state,
             accentColor: tealColor
           )
+
+          HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("\(context.state.formattedDuration(context.state.elapsedSeconds)) asleep")
+              .font(.caption.weight(.semibold))
+              .foregroundStyle(.primary)
+
+            Spacer(minLength: 8)
+
+            if context.state.remainingSeconds > 0 {
+              HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(
+                  timerInterval: Date.now...context.state.goalEndTime,
+                  pauseTime: nil,
+                  countsDown: true,
+                  showsHours: true
+                )
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.primary)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+
+                Text("left")
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
+              }
+            } else {
+              Text("Goal reached")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(tealColor)
+            }
+          }
+        } else {
+          Text("Break is active")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.orange)
         }
       }
       .padding(.horizontal, 16)
@@ -243,36 +361,83 @@ struct TwilightWidgetLiveActivity: Widget {
     } dynamicIsland: { context in
       DynamicIsland {
         DynamicIslandExpandedRegion(.center) {
-          VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 4) {
-              Image(systemName: "moon.fill")
-                .foregroundColor(tealColor)
-              Text("Twilight")
-                .font(.subheadline)
-                .fontWeight(.semibold)
-            }
+          ViewThatFits(in: .vertical) {
+            VStack(alignment: .leading, spacing: 6) {
+              HStack(alignment: .center, spacing: 10) {
+                DynamicIslandTitleRow(accentColor: tealColor)
 
-            if context.state.isBreakActive {
-              VStack(spacing: 2) {
-                Image(systemName: "cup.and.heat.waves.fill")
-                  .font(.title2)
-                  .foregroundColor(.orange)
-                Text("On a Break")
-                  .font(.subheadline)
-                  .fontWeight(.semibold)
-                  .foregroundColor(.orange)
+                Spacer(minLength: 8)
+
+                if context.state.isBreakActive {
+                  DynamicIslandBreakStatus(compact: true)
+                } else {
+                  LiveActivityTimerText(
+                    state: context.state,
+                    fontSize: 22
+                  )
+                }
               }
-            } else {
-              SleepProgressSummary(
-                state: context.state,
-                accentColor: tealColor,
-                compact: true,
-                timerDisplayStyle: .hoursAndMinutes
-              )
+
+              if !context.state.isBreakActive {
+                LiveActivityProgressBar(
+                  state: context.state,
+                  accentColor: tealColor,
+                  compact: true
+                )
+
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                  Text("\(context.state.formattedDuration(context.state.elapsedSeconds)) asleep")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.primary)
+
+                  Spacer(minLength: 8)
+
+                  if context.state.remainingSeconds > 0 {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                      Text(
+                        timerInterval: Date.now...context.state.goalEndTime,
+                        pauseTime: nil,
+                        countsDown: true,
+                        showsHours: true
+                      )
+                      .font(.caption2.weight(.semibold))
+                      .foregroundStyle(.primary)
+                      .monospacedDigit()
+                      .lineLimit(1)
+                      .minimumScaleFactor(0.75)
+
+                      Text("left")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    }
+                  } else {
+                    Text("Goal reached")
+                      .font(.caption2.weight(.semibold))
+                      .foregroundStyle(tealColor)
+                  }
+                }
+              }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+              DynamicIslandTitleRow(accentColor: tealColor)
+
+              if context.state.isBreakActive {
+                Spacer(minLength: 8)
+                DynamicIslandBreakStatus(compact: true)
+              } else {
+                Spacer(minLength: 8)
+                LiveActivityTimerText(
+                  state: context.state,
+                  fontSize: 18
+                )
+              }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
           }
-          .padding(.horizontal, 16)
-          .padding(.vertical, 4)
         }
       } compactLeading: {
         // Compact leading state

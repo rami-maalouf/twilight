@@ -33,24 +33,46 @@ class LiveActivityManager: ObservableObject {
     storedActivityId = ""
   }
 
+  private func attachToActivity(_ activity: Activity<TwilightWidgetAttributes>) {
+    currentActivity = activity
+    saveActivityId(activity.id)
+  }
+
   // Restore existing activity from system if available
-  private func restoreExistingActivity() {
-    guard isSupported else { return }
+  @discardableResult
+  private func restoreExistingActivity() -> Activity<TwilightWidgetAttributes>? {
+    guard isSupported else { return nil }
+
+    let activities = Activity<TwilightWidgetAttributes>.activities
 
     // Check if we have a saved activity ID
     if !storedActivityId.isEmpty {
-      if let existingActivity = Activity<TwilightWidgetAttributes>.activities.first(where: {
+      if let existingActivity = activities.first(where: {
         $0.id == storedActivityId
       }) {
         // Found the existing activity
-        self.currentActivity = existingActivity
+        attachToActivity(existingActivity)
         print("Restored existing Live Activity with ID: \(existingActivity.id)")
-      } else {
-        // The activity no longer exists, clean up the stored ID
-        print("No existing activity found with saved ID, removing reference")
-        removeActivityId()
+        return existingActivity
       }
     }
+
+    if let existingActivity = activities.first {
+      attachToActivity(existingActivity)
+      print("Recovered existing Live Activity with ID: \(existingActivity.id)")
+      return existingActivity
+    }
+
+    if !storedActivityId.isEmpty {
+      print("No existing activity found with saved ID, removing reference")
+    }
+    removeActivityId()
+    currentActivity = nil
+    return nil
+  }
+
+  private func currentOrRestoredActivity() -> Activity<TwilightWidgetAttributes>? {
+    currentActivity ?? restoreExistingActivity()
   }
 
   func startSessionActivity(session: BlockedProfileSession) {
@@ -60,13 +82,8 @@ class LiveActivityManager: ObservableObject {
       return
     }
 
-    // Check if we can restore an existing activity first
-    if currentActivity == nil {
-      restoreExistingActivity()
-    }
-
     // Check if we already have an activity running
-    if currentActivity != nil {
+    if currentOrRestoredActivity() != nil {
       print("Live Activity is already running, will update instead")
       updateSessionActivity(session: session)
       return
@@ -94,9 +111,7 @@ class LiveActivityManager: ObservableObject {
         attributes: attributes,
         contentState: contentState
       )
-      currentActivity = activity
-
-      saveActivityId(activity.id)
+      attachToActivity(activity)
       print("Started Live Activity with ID: \(activity.id) for profile: \(profileName)")
       return
     } catch {
@@ -106,7 +121,7 @@ class LiveActivityManager: ObservableObject {
   }
 
   func updateSessionActivity(session: BlockedProfileSession) {
-    guard let activity = currentActivity else {
+    guard let activity = currentOrRestoredActivity() else {
       print("No Live Activity to update")
       return
     }
@@ -126,7 +141,7 @@ class LiveActivityManager: ObservableObject {
   }
 
   func updateBreakState(session: BlockedProfileSession) {
-    guard let activity = currentActivity else {
+    guard let activity = currentOrRestoredActivity() else {
       print("No Live Activity to update for break state")
       return
     }
@@ -146,8 +161,10 @@ class LiveActivityManager: ObservableObject {
   }
 
   func endSessionActivity() {
-    guard let activity = currentActivity else {
+    guard let activity = currentOrRestoredActivity() else {
       print("No Live Activity to end")
+      removeActivityId()
+      currentActivity = nil
       return
     }
 

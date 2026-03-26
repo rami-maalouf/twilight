@@ -1,14 +1,40 @@
 import Charts
+import SwiftData
 import SwiftUI
 
 struct SleepInsightsView: View {
     @StateObject private var viewModel: SleepInsightsViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) var colorScheme
     @EnvironmentObject var themeManager: ThemeManager
+    @Query(sort: \BlockedProfileSession.startTime, order: .reverse) private
+        var allSessions: [BlockedProfileSession]
+
+    private struct SessionRefreshToken: Equatable {
+        let id: String
+        let startTime: Date
+        let endTime: Date?
+        let startTimeZoneIdentifier: String?
+        let endTimeZoneIdentifier: String?
+    }
 
     var theme: AppTheme {
         ThemeManager.shared.currentTheme(for: colorScheme)
+    }
+
+    private var profileSessionRefreshTokens: [SessionRefreshToken] {
+        allSessions
+            .filter { $0.blockedProfile.id == viewModel.profile.id }
+            .map { session in
+                SessionRefreshToken(
+                    id: session.id,
+                    startTime: session.startTime,
+                    endTime: session.endTime,
+                    startTimeZoneIdentifier: session.startTimeZoneIdentifier,
+                    endTimeZoneIdentifier: session.endTimeZoneIdentifier
+                )
+            }
     }
 
     init(profile: BlockedProfiles) {
@@ -421,7 +447,15 @@ struct SleepInsightsView: View {
             }
         }
         .onAppear {
+            viewModel.refresh()
             Analytics.track("SleepInsights.Viewed")
+        }
+        .onChange(of: profileSessionRefreshTokens) { _, _ in
+            viewModel.refresh()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active else { return }
+            viewModel.refresh()
         }
     }
 

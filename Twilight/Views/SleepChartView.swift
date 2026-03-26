@@ -265,7 +265,7 @@ struct SleepChartView: View {
                 }
         }
 
-        ForEach(chartData) { data in
+        ForEach(chartData.filter { $0.duration > 0 }) { data in
             let durationHours = data.duration / 3600.0
             let normalizedY = normalizedDurationY(
                 hours: durationHours,

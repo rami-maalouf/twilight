@@ -492,8 +492,7 @@ class StrategyManager: ObservableObject {
     // Load the active session since the break start time was set in a different thread
     loadActiveSession(context: context)
 
-    // Update live activity to show break state
-    liveActivityManager.updateBreakState(session: session)
+    // loadActiveSession refreshes the session snapshot and updates the live activity.
   }
 
   private func stopBreak(context: ModelContext) {
@@ -519,8 +518,7 @@ class StrategyManager: ObservableObject {
     // Load the active session since the break end time was set in a different thread
     loadActiveSession(context: context)
 
-    // Update live activity to show break has ended
-    liveActivityManager.updateBreakState(session: session)
+    // loadActiveSession refreshes the session snapshot and updates the live activity.
   }
 
   private func dismissView() {

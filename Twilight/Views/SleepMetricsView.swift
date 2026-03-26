@@ -1,9 +1,13 @@
 import Charts
+import SwiftData
 import SwiftUI
 
 struct SleepMetricsView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var sleepSettings = SleepSettings.shared
+    @Query(sort: \BlockedProfileSession.startTime, order: .reverse) private
+        var allSessions: [BlockedProfileSession]
 
     let profile: BlockedProfiles
 
@@ -27,6 +31,30 @@ struct SleepMetricsView: View {
 
     private var theme: AppTheme {
         ThemeManager.shared.currentTheme(for: colorScheme)
+    }
+
+    private struct SessionRefreshToken: Equatable {
+        let id: String
+        let startTime: Date
+        let endTime: Date?
+        let startTimeZoneIdentifier: String?
+        let endTimeZoneIdentifier: String?
+    }
+
+    private var profileSessions: [BlockedProfileSession] {
+        allSessions.filter { $0.blockedProfile.id == profile.id }
+    }
+
+    private var sessionRefreshTokens: [SessionRefreshToken] {
+        profileSessions.map { session in
+            SessionRefreshToken(
+                id: session.id,
+                startTime: session.startTime,
+                endTime: session.endTime,
+                startTimeZoneIdentifier: session.startTimeZoneIdentifier,
+                endTimeZoneIdentifier: session.endTimeZoneIdentifier
+            )
+        }
     }
 
     init(profile: BlockedProfiles) {
@@ -751,7 +779,11 @@ struct SleepMetricsView: View {
                 )
                 selectedRegularityDate = nil
             }
-            .onChange(of: profile.sessions.count) {
+            .onChange(of: sessionRefreshTokens) { _, _ in
+                refreshDerivedData()
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                guard newPhase == .active else { return }
                 refreshDerivedData()
             }
             .onChange(of: sleepSettings.optimalSleepTime) {
@@ -1001,7 +1033,7 @@ struct SleepMetricsView: View {
 
     private func refreshDerivedData() {
         let updatedAnalyzer = SleepMetricsAnalyzer(
-            sessions: profile.sessions,
+            sessions: profileSessions,
             optimalSleepTime: sleepSettings.optimalSleepTime,
             optimalWakeTime: sleepSettings.optimalWakeTime
         )
@@ -1297,7 +1329,10 @@ private struct SleepMetricsEmptyState: View {
 private struct SleepTimingTimelineSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var sleepSettings = SleepSettings.shared
+    @Query(sort: \BlockedProfileSession.startTime, order: .reverse) private
+        var allSessions: [BlockedProfileSession]
 
     let profile: BlockedProfiles
     let initialRange: SleepMetricsRange
@@ -1329,6 +1364,30 @@ private struct SleepTimingTimelineSheet: View {
         ThemeManager.shared.currentTheme(for: colorScheme)
     }
 
+    private struct SessionRefreshToken: Equatable {
+        let id: String
+        let startTime: Date
+        let endTime: Date?
+        let startTimeZoneIdentifier: String?
+        let endTimeZoneIdentifier: String?
+    }
+
+    private var profileSessions: [BlockedProfileSession] {
+        allSessions.filter { $0.blockedProfile.id == profile.id }
+    }
+
+    private var sessionRefreshTokens: [SessionRefreshToken] {
+        profileSessions.map { session in
+            SessionRefreshToken(
+                id: session.id,
+                startTime: session.startTime,
+                endTime: session.endTime,
+                startTimeZoneIdentifier: session.startTimeZoneIdentifier,
+                endTimeZoneIdentifier: session.endTimeZoneIdentifier
+            )
+        }
+    }
+
     private var timingDomain: ClosedRange<Double> {
         let values =
             timingPoints.flatMap { [$0.bedtimeOffset, $0.wakeOffset] }
@@ -1358,7 +1417,7 @@ private struct SleepTimingTimelineSheet: View {
 
     private func refreshData() {
         let updatedAnalyzer = SleepMetricsAnalyzer(
-            sessions: profile.sessions,
+            sessions: profileSessions,
             optimalSleepTime: sleepSettings.optimalSleepTime,
             optimalWakeTime: sleepSettings.optimalWakeTime
         )
@@ -1525,7 +1584,11 @@ private struct SleepTimingTimelineSheet: View {
                 )
                 refreshData()
             }
-            .onChange(of: profile.sessions.count) {
+            .onChange(of: sessionRefreshTokens) { _, _ in
+                refreshData()
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                guard newPhase == .active else { return }
                 refreshData()
             }
             .onChange(of: sleepSettings.optimalSleepTime) {
