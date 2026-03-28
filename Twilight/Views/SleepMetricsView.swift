@@ -860,12 +860,6 @@ struct SleepMetricsView: View {
     private var highlightStats: [MultiStatCard.StatItem] {
         [
             .init(
-                title: "Total Sleep",
-                valueText: formatHours(analyzer.totalSleepHours(rangeRecords)),
-                systemImageName: "bed.double.fill",
-                iconColor: theme.actionPrimary
-            ),
-            .init(
                 title: "Longest Night",
                 valueText: formatHours(analyzer.longestNight(rangeRecords)),
                 systemImageName: "arrow.up.circle.fill",
@@ -878,10 +872,16 @@ struct SleepMetricsView: View {
                 iconColor: .orange
             ),
             .init(
-                title: "Goal Duration",
-                valueText: formatHours(targetDurationHours),
-                systemImageName: "target",
-                iconColor: .teal
+                title: "Total Sleep",
+                valueText: formatHours(analyzer.totalSleepHours(rangeRecords)),
+                systemImageName: "bed.double.fill",
+                iconColor: theme.actionPrimary
+            ),
+            .init(
+                title: "Debt / Credit",
+                valueText: formatSignedHours(analyzer.cumulativeDebtHours(rangeRecords)),
+                systemImageName: "scale.3d",
+                iconColor: analyzer.cumulativeDebtHours(rangeRecords) >= 0 ? .green : .red
             ),
         ]
     }

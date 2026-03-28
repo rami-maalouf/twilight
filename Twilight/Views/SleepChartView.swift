@@ -206,7 +206,13 @@ struct SleepChartView: View {
                         if let selected = selectedDay,
                            let selectedData = chartData.first(where: { $0.dayLabel == selected }),
                            let selectedIndex = chartData.firstIndex(where: { $0.dayLabel == selected }) {
-                            let previousData = selectedIndex > 0 ? chartData[selectedIndex - 1] : nil
+                            let previousData =
+                                selectedIndex > 0
+                                ? SleepDataUtils.previousTrackedData(
+                                    before: selectedData.date,
+                                    in: Array(chartData[..<selectedIndex])
+                                )
+                                : nil
                             SleepDataPopover(
                                 data: selectedData,
                                 previousData: previousData,
@@ -384,7 +390,7 @@ struct SleepDataPopover: View {
         return Int(diffHours * 60) // Convert to minutes
     }
 
-    // Calculate duration change from previous day
+    // Calculate duration change from the previous tracked night.
     var durationChange: Double? {
         guard let prev = previousData, prev.duration > 0, data.duration > 0 else { return nil }
         return ((data.duration - prev.duration) / prev.duration) * 100

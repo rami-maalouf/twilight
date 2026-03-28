@@ -108,9 +108,12 @@ struct SleepMetricsAnalyzer {
             }
 
             let durationHours = max(0, session.duration / 3600.0)
+            let displayDate =
+                SleepDataUtils.normalizedSleepDayDate(for: session)
+                ?? session.sleepDate
             let weekday = session.calendarForEndTime.component(.weekday, from: session.sleepDate)
             return SleepNightRecord(
-                date: session.sleepDate,
+                date: displayDate,
                 weekday: weekday,
                 durationHours: durationHours,
                 bedtimeOffset: bedtimeOffset,
@@ -132,7 +135,7 @@ struct SleepMetricsAnalyzer {
     }
 
     var firstTrackedDate: Date? {
-        records.first?.date
+        records.first.map { calendar.startOfDay(for: $0.date) }
     }
 
     var dataRangeDays: Int {
@@ -454,7 +457,7 @@ struct SleepMetricsAnalyzer {
     }
 
     func currentStreak() -> Int {
-        let trackedDays = Set(records.map(\.date))
+        let trackedDays = Set(records.map { calendar.startOfDay(for: $0.date) })
         let today = calendar.startOfDay(for: Date())
 
         var currentDay = today
@@ -492,7 +495,9 @@ struct SleepMetricsAnalyzer {
 
     func longestStreak() -> Int {
         guard !records.isEmpty else { return 0 }
-        let uniqueDates = Array(Set(records.map(\.date))).sorted()
+        let uniqueDates = Array(
+            Set(records.map { calendar.startOfDay(for: $0.date) })
+        ).sorted()
 
         var longest = 1
         var current = 1

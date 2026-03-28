@@ -450,15 +450,16 @@ struct SleepDashboardView: View {
         // Calculate streak
         currentStreak = SleepDataUtils.calculateStreak(sessions: profileSessions)
 
-        // Calculate day-over-day duration change
-        if chartData.count >= 2 {
-            let today = chartData[chartData.count - 1]
-            let yesterday = chartData[chartData.count - 2]
-            if yesterday.duration > 0 {
-                durationChangePercent = ((today.duration - yesterday.duration) / yesterday.duration) * 100
-            } else {
-                durationChangePercent = nil
-            }
+        // Compare the latest tracked night against the prior tracked night,
+        // not against a placeholder empty bucket in the 7-day chart.
+        let trackedChartData = SleepDataUtils.trackedDataPoints(from: chartData)
+        if trackedChartData.count >= 2 {
+            let latest = trackedChartData[trackedChartData.count - 1]
+            let previous = trackedChartData[trackedChartData.count - 2]
+            durationChangePercent =
+                previous.duration > 0
+                ? ((latest.duration - previous.duration) / previous.duration) * 100
+                : nil
         } else {
             durationChangePercent = nil
         }

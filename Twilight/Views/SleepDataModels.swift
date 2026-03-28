@@ -15,6 +15,7 @@ struct DailySleepData: Identifiable {
 @MainActor
 struct SleepDataUtils {
     static let baseHour = 18.0
+    private static let normalizedDayHour = 12
 
     // MARK: - Data Generation
     static func generateMockData() -> [DailySleepData] {
@@ -56,19 +57,19 @@ struct SleepDataUtils {
     static func process(sessions: [BlockedProfileSession]) -> [DailySleepData] {
         // Filter to completed sessions only (callers should pre-filter for isValidSession)
         let validSessions = sessions.filter { $0.endTime != nil }.sorted { $0.startTime < $1.startTime }
-        guard let lastSession = validSessions.last else { return [] }
+        guard
+            let lastSession = validSessions.last,
+            let anchorDate = normalizedSleepDayDate(for: lastSession)
+        else {
+            return []
+        }
 
         var data: [DailySleepData] = []
-        var calendar = Calendar.current
-        calendar.timeZone = lastSession.endTimeZone
-
-        // Define the 7-day window ending on the last session's date
-        // Industry standard: use wake date (sleepDate) for session attribution
-        let anchorDate = lastSession.sleepDate
+        let calendar = Calendar.current
 
         var canonicalSessionByDay: [DateComponents: BlockedProfileSession] = [:]
         for session in validSessions {
-            let dayKey = calendar.dateComponents([.year, .month, .day], from: session.sleepDate)
+            guard let dayKey = sleepDayComponents(for: session) else { continue }
 
             if let existing = canonicalSessionByDay[dayKey] {
                 if session.duration > existing.duration {
@@ -97,14 +98,12 @@ struct SleepDataUtils {
                ) {
 
                 let duration = end.timeIntervalSince(session.startTime)
-                var sessionCalendar = Calendar.current
-                sessionCalendar.timeZone = session.endTimeZone
-                let weekday = sessionCalendar.component(.weekday, from: session.sleepDate)
+                let weekday = calendar.component(.weekday, from: targetDate)
                 let dayLabel = calendar.shortWeekdaySymbols[weekday - 1]
 
                 data.append(DailySleepData(
                     dayLabel: dayLabel,
-                    date: session.sleepDate,
+                    date: targetDate,
                     startOffset: startOffset,
                     endOffset: endOffset,
                     duration: duration
@@ -187,6 +186,39 @@ struct SleepDataUtils {
         return totalDuration / Double(activeData.count)
     }
 
+    static func trackedDataPoints(from data: [DailySleepData]) -> [DailySleepData] {
+        data.filter { $0.duration > 0 }
+    }
+
+    static func previousTrackedData(
+        before date: Date,
+        in data: [DailySleepData]
+    ) -> DailySleepData? {
+        trackedDataPoints(from: data).last { $0.date < date }
+    }
+
+    static func sleepDayComponents(for session: BlockedProfileSession) -> DateComponents? {
+        guard let endTime = session.endTime else { return nil }
+        return session.calendarForEndTime.dateComponents(
+            [.year, .month, .day],
+            from: endTime
+        )
+    }
+
+    static func normalizedSleepDayDate(for session: BlockedProfileSession) -> Date? {
+        guard let components = sleepDayComponents(for: session) else { return nil }
+        return normalizedDayDate(from: components)
+    }
+
+    static func normalizedDayDate(from components: DateComponents) -> Date? {
+        var normalized = DateComponents()
+        normalized.year = components.year
+        normalized.month = components.month
+        normalized.day = components.day
+        normalized.hour = normalizedDayHour
+        return Calendar.current.date(from: normalized)
+    }
+
     // MARK: - Scoring Logic
     static func calculateConsistency(data: [DailySleepData]) -> Int {
         // Keep generic implementation for backward compatibility if needed,
@@ -245,13 +277,13 @@ struct SleepDataUtils {
 
     static func calculateStreak(sessions: [BlockedProfileSession]) -> Int {
         let calendar = Calendar.current
-        let sortedSessions = sessions.sorted { $0.sleepDate > $1.sleepDate }
+        let sortedSessions = sessions.sorted { $0.startTime > $1.startTime }
 
         // Get unique days that have at least one session (by wake date)
         var trackedDays = Set<Date>()
         for session in sortedSessions {
-            let day = session.sleepDate
-            trackedDays.insert(day)
+            guard let day = normalizedSleepDayDate(for: session) else { continue }
+            trackedDays.insert(calendar.startOfDay(for: day))
         }
 
         // Check backwards from today/yesterday
