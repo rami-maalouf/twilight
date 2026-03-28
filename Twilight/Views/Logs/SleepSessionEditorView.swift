@@ -26,6 +26,55 @@ struct SleepSessionEditorView: View {
         existingSession == nil ? "new" : "edit"
     }
 
+    private var navigationTitle: String {
+        existingSession == nil ? "Log Sleep" : "Edit Log"
+    }
+
+    private var durationMinutes: Int {
+        let calendar = Calendar.current
+        let sleepComponents = calendar.dateComponents([.hour, .minute], from: sleepDate)
+        let wakeComponents = calendar.dateComponents([.hour, .minute], from: wakeDate)
+
+        let sleepTotal = (sleepComponents.hour ?? 0) * 60 + (sleepComponents.minute ?? 0)
+        let wakeTotal = (wakeComponents.hour ?? 0) * 60 + (wakeComponents.minute ?? 0)
+
+        var diff = wakeTotal - sleepTotal
+        if diff < 0 {
+            diff += 24 * 60
+        }
+
+        return diff
+    }
+
+    private var durationHours: Int {
+        durationMinutes / 60
+    }
+
+    private var remainingDurationMinutes: Int {
+        durationMinutes % 60
+    }
+
+    private var durationText: String {
+        "\(durationHours)h \(remainingDurationMinutes)m"
+    }
+
+    private var durationStatusText: String {
+        switch durationHours {
+        case 0..<6:
+            return "Short night"
+        case 6..<7:
+            return "Almost ideal"
+        case 7...9:
+            return "Ideal range"
+        default:
+            return "Extra rest"
+        }
+    }
+
+    private var durationStatusColor: Color {
+        (7...9).contains(durationHours) ? theme.success : theme.warning
+    }
+
     private func track(_ event: String, extra: [String: String] = [:]) {
         Analytics.track(
             event,
@@ -56,10 +105,9 @@ struct SleepSessionEditorView: View {
             // Session day is based on wake time (the canonical sleep date)
             _sessionDay = State(initialValue: Calendar.current.startOfDay(for: displayWakeDate))
         } else {
-            // Default to optimal schedule relative to "last night"
             let now = Date()
             let calendar = Calendar.current
-            let defaultWakeDay = Self.defaultSessionDay(for: profile, now: now)
+            let defaultWakeDay = Self.defaultSessionDay(now: now)
 
             // Fetch optimal settings
             var sleepHour = 22
@@ -111,93 +159,28 @@ struct SleepSessionEditorView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 30) {
-                    // Date Picker (The day you woke up - canonical sleep date)
-                    DatePicker("Wake Date", selection: $sessionDay, displayedComponents: .date)
-                        .datePickerStyle(.graphical)
-                        .padding()
-                        .background(.thinMaterial)
-                        .cornerRadius(15)
-                        .padding(.horizontal)
-                        .onChange(of: sessionDay) { _, newDay in
-                           updateDatesRequestingNewDay(newDay)
-                           track("Logs.SessionEditor.SessionDay.Changed")
-                        }
+            ZStack {
+                theme.backgroundGradient
+                    .ignoresSafeArea()
 
-                    // Circular Editor
-                    VStack {
-                        Text("Edit Schedule")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.leading)
+                StarfieldView(starCount: 28, showShootingStars: true)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
 
-                        // Pass bindings that update the internal dates
-                        // We need to ensure that if the user drags "wake" past sleep, it might handle day change logic?
-                        // For simplicity, CircularPicker just updates Time components.
-                        // We handle "Next Day" logic by comparing angles or time.
-                        CircularTimePickerBetter(
-                            sleepTime: $sleepDate,
-                            wakeTime: $wakeDate,
-                            size: 260
-                        )
-                        .padding(.vertical, 20)
-                        .onChange(of: sleepDate) { _, _ in
-                            syncSleepDateWithWakeDate()
-                            track("Logs.SessionEditor.SleepTime.Changed")
-                        }
-                        .onChange(of: wakeDate) { _, _ in
-                            syncSleepDateWithWakeDate()
-                            track("Logs.SessionEditor.WakeTime.Changed")
-                        }
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 16) {
+                        controlsRow
+                        scheduleCard
                     }
-                    .background(.thinMaterial)
-                    .cornerRadius(15)
-                    .padding(.horizontal)
-
-                    // Numeric Display (Detail)
-                    HStack {
-                        VStack {
-                            Label("Bedtime", systemImage: "bed.double.fill")
-                                .foregroundColor(.indigo)
-                                .font(.caption)
-                            Text(sleepDate, style: .time)
-                                .font(.title3)
-                                .bold()
-                            Text(sleepDate, format: .dateTime.weekday().day().month())
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-
-                        Divider()
-
-                        VStack {
-                            Label("Wake Up", systemImage: "alarm.fill")
-                                .foregroundColor(.orange)
-                                .font(.caption)
-                            Text(wakeDate, style: .time)
-                                .font(.title3)
-                                .bold()
-                            // If wake date is < sleep date, it means next day?
-                            // Or rather, checking if it's different day
-                            Text(wakeDate, format: .dateTime.weekday().day().month())
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .padding()
-                    .background(.thinMaterial)
-                    .cornerRadius(15)
-                    .padding(.horizontal)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 104)
                 }
-                .padding(.top)
             }
-            .scrollContentBackground(.hidden)
-            .background(theme.backgroundGradient)
-            .navigationTitle(existingSession == nil ? "Log Sleep" : "Edit Log")
+            .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(theme.backgroundGradient, for: .navigationBar)
+            .toolbarColorScheme(colorScheme, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
@@ -205,13 +188,9 @@ struct SleepSessionEditorView: View {
                         dismiss()
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        track("Logs.SessionEditor.Save.Tapped")
-                        save()
-                    }
-                    .bold()
-                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                saveBar
             }
             .onAppear {
                 if existingSession == nil {
@@ -221,6 +200,220 @@ struct SleepSessionEditorView: View {
                 }
             }
         }
+    }
+
+    private var controlsRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                wakeDayField
+                durationField
+            }
+
+            VStack(spacing: 10) {
+                wakeDayField
+                durationField
+            }
+        }
+    }
+
+    private var wakeDayField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Wake day")
+                .font(.caption)
+                .foregroundStyle(theme.textSecondary)
+
+            DatePicker("", selection: $sessionDay, displayedComponents: .date)
+                .datePickerStyle(.compact)
+                .labelsHidden()
+                .tint(theme.actionPrimary)
+                .colorScheme(colorScheme)
+                .onChange(of: sessionDay) { _, newDay in
+                    updateDatesRequestingNewDay(newDay)
+                    track("Logs.SessionEditor.SessionDay.Changed")
+                }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(compactPanelBackground(tint: theme.actionPrimary))
+    }
+
+    private var durationField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Duration")
+                .font(.caption)
+                .foregroundStyle(theme.textSecondary)
+
+            Text(durationText)
+                .font(.system(.headline, design: .rounded, weight: .bold))
+                .foregroundStyle(theme.textPrimary)
+                .monospacedDigit()
+
+            Text(durationStatusText)
+                .font(.caption)
+                .foregroundStyle(durationStatusColor)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(compactPanelBackground(tint: durationStatusColor))
+    }
+
+    private var scheduleCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Sleep window")
+                    .font(.headline)
+                    .foregroundStyle(theme.textPrimary)
+
+                Spacer()
+
+                Text("Drag the moon and sun")
+                    .font(.caption)
+                    .foregroundStyle(theme.textSecondary)
+            }
+
+            OnboardingCircularTimePicker(
+                sleepTime: $sleepDate,
+                wakeTime: $wakeDate,
+                theme: theme,
+                size: 220
+            )
+            .frame(maxWidth: .infinity)
+            .onChange(of: sleepDate) { _, _ in
+                syncSleepDateWithWakeDate()
+                track("Logs.SessionEditor.SleepTime.Changed")
+            }
+            .onChange(of: wakeDate) { _, _ in
+                syncSleepDateWithWakeDate()
+                track("Logs.SessionEditor.WakeTime.Changed")
+            }
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) {
+                    editorTimeCard(
+                        icon: "moon.fill",
+                        color: Color(hex: "#7B68EE"),
+                        title: "Bedtime",
+                        time: sleepDate
+                    )
+
+                    editorTimeCard(
+                        icon: "sun.max.fill",
+                        color: Color(hex: "#FFB347"),
+                        title: "Wake up",
+                        time: wakeDate
+                    )
+                }
+
+                VStack(spacing: 12) {
+                    editorTimeCard(
+                        icon: "moon.fill",
+                        color: Color(hex: "#7B68EE"),
+                        title: "Bedtime",
+                        time: sleepDate
+                    )
+
+                    editorTimeCard(
+                        icon: "sun.max.fill",
+                        color: Color(hex: "#FFB347"),
+                        title: "Wake up",
+                        time: wakeDate
+                    )
+                }
+            }
+        }
+        .padding(18)
+        .background(panelBackground(glow: Color(hex: "#7B68EE")))
+    }
+
+    private var saveBar: some View {
+        VStack(spacing: 0) {
+            LinearGradient(
+                colors: [
+                    Color.clear,
+                    theme.cardBackground.opacity(colorScheme == .dark ? 0.92 : 0.98)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 12)
+
+            Button {
+                track("Logs.SessionEditor.Save.Tapped")
+                save()
+            } label: {
+                HStack(spacing: 10) {
+                    Text(existingSession == nil ? "Save Sleep Log" : "Save Changes")
+                    Image(systemName: "arrow.right")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(theme.actionPrimary)
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .shadow(color: theme.actionPrimary.opacity(0.35), radius: 16, x: 0, y: 8)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+            .background(theme.backgroundGradient)
+        }
+    }
+
+    private func panelBackground(glow: Color) -> some View {
+        RoundedRectangle(cornerRadius: 24, style: .continuous)
+            .fill(theme.cardBackground.opacity(colorScheme == .dark ? 0.82 : 0.9))
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.24), lineWidth: 1)
+            )
+            .shadow(color: glow.opacity(colorScheme == .dark ? 0.18 : 0.1), radius: 26, x: 0, y: 14)
+    }
+
+    private func compactPanelBackground(tint: Color) -> some View {
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .fill(theme.cardBackground.opacity(colorScheme == .dark ? 0.74 : 0.9))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(tint.opacity(0.22), lineWidth: 1)
+            )
+            .shadow(color: tint.opacity(colorScheme == .dark ? 0.12 : 0.06), radius: 14, x: 0, y: 8)
+    }
+
+    private func editorTimeCard(icon: String, color: Color, title: String, time: Date) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(color)
+
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(theme.textSecondary)
+            }
+
+            Text(time, style: .time)
+                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                .foregroundStyle(theme.textPrimary)
+
+            Text(time, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+                .font(.caption2)
+                .foregroundStyle(theme.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.white.opacity(colorScheme == .dark ? 0.06 : 0.26))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(color.opacity(0.22), lineWidth: 1)
+                )
+        )
     }
 
     /// Synchronizes the sleep date to be properly connected to wake date.
@@ -371,44 +564,8 @@ struct SleepSessionEditorView: View {
         return targetCalendar.date(from: pickerComponents) ?? pickerDate
     }
 
-    private static func defaultSessionDay(
-        for profile: BlockedProfiles,
-        now: Date
-    ) -> Date {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: now)
-
-        let trackedDays = Set(
-            profile.sessions.compactMap { session -> Date? in
-                guard session.endTime != nil, session.isValidSession else {
-                    return nil
-                }
-
-                return calendar.startOfDay(for: session.sleepDate)
-            }
-        )
-
-        if !trackedDays.contains(today) {
-            return today
-        }
-
-        for daysAgo in 1...30 {
-            guard
-                let candidateDay = calendar.date(
-                    byAdding: .day,
-                    value: -daysAgo,
-                    to: today
-                )
-            else {
-                continue
-            }
-
-            if !trackedDays.contains(candidateDay) {
-                return candidateDay
-            }
-        }
-
-        return today
+    private static func defaultSessionDay(now: Date) -> Date {
+        Calendar.current.startOfDay(for: now)
     }
 }
 
