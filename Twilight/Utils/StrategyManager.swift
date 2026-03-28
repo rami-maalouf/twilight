@@ -67,6 +67,9 @@ class StrategyManager: ObservableObject {
         liveActivityManager.startSessionActivity(session: session)
       }
     } else {
+      stopTimer()
+      elapsedTime = 0
+
       // Close live activity if no session is active and a scheduled session might have ended
       liveActivityManager.endSessionActivity()
     }
@@ -94,6 +97,8 @@ class StrategyManager: ObservableObject {
   }
 
   func startTimer() {
+    timer?.invalidate()
+
     timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
       guard let session = self.activeSession else { return }
 

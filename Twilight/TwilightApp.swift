@@ -97,8 +97,11 @@ struct TwilightApp: App {
         .grayscale(isSleeping ? 1.0 : 0.0)
     }
     .onChange(of: scenePhase) { _, newPhase in
-      guard newPhase == .active else { return }
-      handlePendingExternalAction()
+      if newPhase == .active {
+        handlePendingExternalAction()
+      } else {
+        startegyManager.stopTimer()
+      }
     }
     .modelContainer(container)
   }

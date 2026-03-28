@@ -53,6 +53,23 @@ struct HomeView: View {
                       }
 
                   if let profile = sleepProfile {
+                      SleepMetricsView(profile: profile)
+                          .tag(AppTab.metrics)
+                          .tabItem {
+                              Label("Metrics", systemImage: "chart.xyaxis.line")
+                          }
+                  } else {
+                      MissingSleepProfileView(
+                          title: "Metrics unavailable",
+                          subtitle: "Set up your sleep profile to unlock long-range analytics."
+                      )
+                      .tag(AppTab.metrics)
+                      .tabItem {
+                          Label("Metrics", systemImage: "chart.xyaxis.line")
+                      }
+                  }
+
+                  if let profile = sleepProfile {
                       SleepLogsView(
                           profile: profile,
                           showsDoneButton: false
@@ -89,23 +106,6 @@ struct HomeView: View {
                       .tag(AppTab.settings)
                       .tabItem {
                           Label("Settings", systemImage: "gearshape.fill")
-                      }
-                  }
-
-                  if let profile = sleepProfile {
-                      SleepMetricsView(profile: profile)
-                          .tag(AppTab.metrics)
-                          .tabItem {
-                              Label("Metrics", systemImage: "chart.xyaxis.line")
-                          }
-                  } else {
-                      MissingSleepProfileView(
-                          title: "Metrics unavailable",
-                          subtitle: "Set up your sleep profile to unlock long-range analytics."
-                      )
-                      .tag(AppTab.metrics)
-                      .tabItem {
-                          Label("Metrics", systemImage: "chart.xyaxis.line")
                       }
                   }
               }

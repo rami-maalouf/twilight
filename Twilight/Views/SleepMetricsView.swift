@@ -259,6 +259,9 @@ struct SleepMetricsView: View {
                             SectionTitle("Overview")
                             MultiStatCard(stats: overviewStats, columns: 2)
 
+                            SectionTitle("Highlights")
+                            MultiStatCard(stats: highlightStats, columns: 2)
+
                             SectionTitle("Duration Momentum")
                             ChartCard(
                                 title: "Daily Duration + 7-Night Moving Average",
@@ -854,6 +857,35 @@ struct SleepMetricsView: View {
         ]
     }
 
+    private var highlightStats: [MultiStatCard.StatItem] {
+        [
+            .init(
+                title: "Total Sleep",
+                valueText: formatHours(analyzer.totalSleepHours(rangeRecords)),
+                systemImageName: "bed.double.fill",
+                iconColor: theme.actionPrimary
+            ),
+            .init(
+                title: "Longest Night",
+                valueText: formatHours(analyzer.longestNight(rangeRecords)),
+                systemImageName: "arrow.up.circle.fill",
+                iconColor: .green
+            ),
+            .init(
+                title: "Shortest Night",
+                valueText: formatHours(analyzer.shortestNight(rangeRecords)),
+                systemImageName: "arrow.down.circle.fill",
+                iconColor: .orange
+            ),
+            .init(
+                title: "Goal Duration",
+                valueText: formatHours(targetDurationHours),
+                systemImageName: "target",
+                iconColor: .teal
+            ),
+        ]
+    }
+
     private var regularityStats: [MultiStatCard.StatItem] {
         let jetlag = analyzer.socialJetlagHours(rangeRecords)
 
@@ -915,9 +947,9 @@ struct SleepMetricsView: View {
                 iconColor: .gray
             ),
             .init(
-                title: "Goal Duration",
-                valueText: formatHours(targetDurationHours),
-                systemImageName: "bed.double.fill",
+                title: "All-Time Nights",
+                valueText: "\(analyzer.records.count)",
+                systemImageName: "moon.stars",
                 iconColor: .gray
             ),
             .init(

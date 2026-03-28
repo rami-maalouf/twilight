@@ -15,7 +15,6 @@ struct BlockedProfileCard: View {
   var onStartTapped: () -> Void
   var onStopTapped: () -> Void
   var onEditTapped: () -> Void
-  var onStatsTapped: () -> Void = {}
   var onBreakTapped: () -> Void
 
   // Keep a reference to the CardBackground to access color
@@ -56,12 +55,6 @@ struct BlockedProfileCard: View {
               onEditTapped()
             }) {
               Label("Edit", systemImage: "pencil")
-            }
-            Button(action: {
-              UIImpactFeedbackGenerator(style: .light).impactOccurred()
-              onStatsTapped()
-            }) {
-              Label("Stats for Nerds", systemImage: "eyeglasses")
             }
 
             Divider()

@@ -122,7 +122,6 @@ struct BlockedProfileView: View {
     @State private var showingClonePrompt = false
     @State private var cloneName: String = ""
 
-    @State private var showingInsights = false
     @State private var showingSleepTips = false
     @State private var showingSupportView = false
     @State private var showingDataExport = false
@@ -131,6 +130,11 @@ struct BlockedProfileView: View {
     @State private var selectedStrategy: BlockingStrategy? = nil
 
     private let physicalReader: PhysicalReader = PhysicalReader()
+
+    private enum SaveOrigin {
+        case manual
+        case autosave
+    }
 
     private var isEditing: Bool {
         profile != nil
@@ -860,6 +864,18 @@ struct BlockedProfileView: View {
             .onChange(of: sleepSettings.optimalWakeTime) { _, _ in
                 track("Settings.SleepGoal.WakeTime.Changed")
             }
+            .onChange(of: enableLiveActivity) { oldValue, newValue in
+                guard oldValue != newValue else { return }
+                autosaveProfileIfNeeded()
+            }
+            .onChange(of: physicalUnblockNFCTagId) { oldValue, newValue in
+                guard oldValue != newValue else { return }
+                autosaveProfileIfNeeded()
+            }
+            .onChange(of: physicalUnblockQRCodeId) { oldValue, newValue in
+                guard oldValue != newValue else { return }
+                autosaveProfileIfNeeded()
+            }
             // Schedule update handlers removed with blocking features
             // .onChange(of: useSleepSchedule) { _, newValue in
             //     guard let existingProfile = profile else { return }
@@ -893,26 +909,16 @@ struct BlockedProfileView: View {
                     }
                 }
 
-                if isEditing, profile != nil {
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        if donationManager.hasPurchasedTip {
-                            Button(action: {
-                                track("Settings.Support.Opened")
-                                showingSupportView = true
-                            }) {
-                                Image(systemName: "heart.fill")
-                                    .foregroundColor(.red)
-                            }
-                            .accessibilityLabel("Support the Developer")
-                        }
-
+                if isEditing, donationManager.hasPurchasedTip {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button(action: {
-                            track("Settings.Insights.Opened")
-                            showingInsights = true
+                            track("Settings.Support.Opened")
+                            showingSupportView = true
                         }) {
-                            Image(systemName: "eyeglasses")
+                            Image(systemName: "heart.fill")
+                                .foregroundColor(.red)
                         }
-                        .accessibilityLabel("View Insights")
+                        .accessibilityLabel("Support the Developer")
                     }
                 }
 
@@ -920,7 +926,7 @@ struct BlockedProfileView: View {
                     ToolbarSpacer(.flexible, placement: .topBarTrailing)
                 }
 
-                if !isBlocking {
+                if !isBlocking && !isEditing {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(action: {
                             track("Settings.Save.Tapped")
@@ -961,11 +967,6 @@ struct BlockedProfileView: View {
                         profileName: profileToWrite
                             .name
                     )
-                }
-            }
-            .sheet(isPresented: $showingInsights) {
-                if let validProfile = profile {
-                    SleepInsightsView(profile: validProfile)
                 }
             }
             .sheet(isPresented: $showingSleepTips) {
@@ -1089,9 +1090,23 @@ struct BlockedProfileView: View {
         }
     }
 
+    private func autosaveProfileIfNeeded() {
+        guard isEditing, profile != nil, !isBlocking else { return }
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else { return }
+        persistProfile(origin: .autosave, dismissAfterSaving: false)
+    }
+
     private func saveProfile() {
+        persistProfile(origin: .manual, dismissAfterSaving: true)
+    }
+
+    private func persistProfile(
+        origin: SaveOrigin,
+        dismissAfterSaving: Bool
+    ) {
         do {
-            track("Settings.Save.Attempted")
+            track(origin == .autosave ? "Settings.AutoSave.Attempted" : "Settings.Save.Attempted")
             // Update schedule date
             schedule.updatedAt = Date()
 
@@ -1156,10 +1171,12 @@ struct BlockedProfileView: View {
                 DeviceActivityCenterUtil.scheduleTimerActivity(for: newProfile)
             }
 
-            track("Settings.Save.Succeeded")
-            dismissIfNeeded()
+            track(origin == .autosave ? "Settings.AutoSave.Succeeded" : "Settings.Save.Succeeded")
+            if dismissAfterSaving {
+                dismissIfNeeded()
+            }
         } catch {
-            track("Settings.Save.Failed")
+            track(origin == .autosave ? "Settings.AutoSave.Failed" : "Settings.Save.Failed")
             alertIdentifier = AlertIdentifier(
                 id: .error,
                 errorMessage: error.localizedDescription

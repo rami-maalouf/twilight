@@ -69,10 +69,6 @@ struct TwilightWidgetAttributes: ActivityAttributes {
       formattedHourMinuteDuration(elapsedSeconds)
     }
 
-    var dynamicIslandCompactElapsedLabel: String {
-      formattedHourMinuteDuration(elapsedSeconds, condensed: true)
-    }
-
     private var completedBreakDuration: TimeInterval {
       guard let breakStart = breakStartTime else {
         return 0
@@ -276,18 +272,44 @@ private struct LiveActivityProgressBar: View {
 
 private struct LiveActivityTimerText: View {
   let state: TwilightWidgetAttributes.ContentState
-  var fontSize: CGFloat
+  var font: Font
+  var condensed: Bool = false
+
+  private func elapsedSeconds(at date: Date) -> Double {
+    max(0, date.timeIntervalSince(state.adjustedStartTime))
+  }
 
   var body: some View {
-    Text(
-      Date(timeIntervalSinceNow: state.getTimeIntervalSinceNow()),
-      style: .timer
-    )
-    .font(.system(size: fontSize, weight: .semibold, design: .rounded))
-    .foregroundStyle(.primary)
-    .monospacedDigit()
-    .lineLimit(1)
-    .minimumScaleFactor(0.75)
+    TimelineView(.periodic(from: state.adjustedStartTime, by: 60)) { timeline in
+      Text(
+        state.formattedHourMinuteDuration(
+          elapsedSeconds(at: timeline.date),
+          condensed: condensed
+        )
+      )
+      .font(font)
+      .foregroundStyle(.primary)
+      .monospacedDigit()
+      .lineLimit(1)
+      .minimumScaleFactor(0.75)
+    }
+  }
+}
+
+private struct LiveActivityElapsedSummaryText: View {
+  let state: TwilightWidgetAttributes.ContentState
+  var font: Font
+
+  private func elapsedSeconds(at date: Date) -> Double {
+    max(0, date.timeIntervalSince(state.adjustedStartTime))
+  }
+
+  var body: some View {
+    TimelineView(.periodic(from: state.adjustedStartTime, by: 60)) { timeline in
+      Text("\(state.formattedDuration(elapsedSeconds(at: timeline.date))) asleep")
+        .font(font)
+        .foregroundStyle(.primary)
+    }
   }
 }
 
@@ -307,7 +329,7 @@ struct TwilightWidgetLiveActivity: Widget {
           } else {
             LiveActivityTimerText(
               state: context.state,
-              fontSize: 28
+              font: .system(size: 28, weight: .semibold, design: .rounded)
             )
           }
         }
@@ -319,9 +341,10 @@ struct TwilightWidgetLiveActivity: Widget {
           )
 
           HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("\(context.state.formattedDuration(context.state.elapsedSeconds)) asleep")
-              .font(.caption.weight(.semibold))
-              .foregroundStyle(.primary)
+            LiveActivityElapsedSummaryText(
+              state: context.state,
+              font: .caption.weight(.semibold)
+            )
 
             Spacer(minLength: 8)
 
@@ -373,7 +396,7 @@ struct TwilightWidgetLiveActivity: Widget {
                 } else {
                   LiveActivityTimerText(
                     state: context.state,
-                    fontSize: 22
+                    font: .system(size: 22, weight: .semibold, design: .rounded)
                   )
                 }
               }
@@ -386,9 +409,10 @@ struct TwilightWidgetLiveActivity: Widget {
                 )
 
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                  Text("\(context.state.formattedDuration(context.state.elapsedSeconds)) asleep")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.primary)
+                  LiveActivityElapsedSummaryText(
+                    state: context.state,
+                    font: .caption2.weight(.semibold)
+                  )
 
                   Spacer(minLength: 8)
 
@@ -431,7 +455,7 @@ struct TwilightWidgetLiveActivity: Widget {
                 Spacer(minLength: 8)
                 LiveActivityTimerText(
                   state: context.state,
-                  fontSize: 18
+                  font: .system(size: 18, weight: .semibold, design: .rounded)
                 )
               }
             }
@@ -448,11 +472,11 @@ struct TwilightWidgetLiveActivity: Widget {
           Image(systemName: "cup.and.heat.waves.fill")
             .foregroundStyle(.orange)
         } else {
-          Text(context.state.dynamicIslandCompactElapsedLabel)
-            .font(.caption2.weight(.semibold))
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
+          LiveActivityTimerText(
+            state: context.state,
+            font: .caption2.weight(.semibold),
+            condensed: true
+          )
         }
       } minimal: {
         // Minimal state

@@ -187,6 +187,21 @@ struct SleepMetricsAnalyzer {
         return values[values.count / 2]
     }
 
+    func totalSleepHours(_ records: [SleepNightRecord]) -> Double {
+        records.reduce(0.0) { $0 + $1.durationHours }
+    }
+
+    func longestNight(_ records: [SleepNightRecord]) -> Double? {
+        records.map(\.durationHours).max()
+    }
+
+    func shortestNight(_ records: [SleepNightRecord]) -> Double? {
+        records
+            .map(\.durationHours)
+            .filter { $0 > 0 }
+            .min()
+    }
+
     func trackingCoverage(
         _ records: [SleepNightRecord],
         in range: SleepMetricsRange

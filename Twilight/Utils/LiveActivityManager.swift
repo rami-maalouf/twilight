@@ -8,6 +8,7 @@ class LiveActivityManager: ObservableObject {
 
   // Use AppStorage for persisting the activity ID across app launches
   @AppStorage("com.twilight.currentActivityId") private var storedActivityId: String = ""
+  private var lastSentContentState: TwilightWidgetAttributes.ContentState?
 
   static let shared = LiveActivityManager()
 
@@ -36,6 +37,36 @@ class LiveActivityManager: ObservableObject {
   private func attachToActivity(_ activity: Activity<TwilightWidgetAttributes>) {
     currentActivity = activity
     saveActivityId(activity.id)
+  }
+
+  private func buildContentState(from session: BlockedProfileSession)
+    -> TwilightWidgetAttributes.ContentState
+  {
+    TwilightWidgetAttributes.ContentState(
+      startTime: session.startTime,
+      isBreakActive: session.isBreakActive,
+      breakStartTime: session.breakStartTime,
+      breakEndTime: session.breakEndTime,
+      sleepGoalSeconds: SleepSettings.shared.sleepGoalSeconds
+    )
+  }
+
+  private func updateActivityIfNeeded(
+    _ activity: Activity<TwilightWidgetAttributes>,
+    with updatedState: TwilightWidgetAttributes.ContentState,
+    reason: String
+  ) {
+    guard lastSentContentState != updatedState else {
+      print("Skipped Live Activity update for \(reason); content unchanged")
+      return
+    }
+
+    lastSentContentState = updatedState
+
+    Task {
+      await activity.update(using: updatedState)
+      print("Updated Live Activity (\(reason)) with ID: \(activity.id)")
+    }
   }
 
   // Restore existing activity from system if available
@@ -68,6 +99,7 @@ class LiveActivityManager: ObservableObject {
     }
     removeActivityId()
     currentActivity = nil
+    lastSentContentState = nil
     return nil
   }
 
@@ -98,13 +130,7 @@ class LiveActivityManager: ObservableObject {
     let profileName = "Rejuvenating..."//session.blockedProfile.name
     let message = FocusMessages.getRandomMessage()
     let attributes = TwilightWidgetAttributes(name: profileName, message: message)
-    let contentState = TwilightWidgetAttributes.ContentState(
-      startTime: session.startTime,
-      isBreakActive: session.isBreakActive,
-      breakStartTime: session.breakStartTime,
-      breakEndTime: session.breakEndTime,
-      sleepGoalSeconds: SleepSettings.shared.sleepGoalSeconds
-    )
+    let contentState = buildContentState(from: session)
 
     do {
       let activity = try Activity.request(
@@ -112,6 +138,7 @@ class LiveActivityManager: ObservableObject {
         contentState: contentState
       )
       attachToActivity(activity)
+      lastSentContentState = contentState
       print("Started Live Activity with ID: \(activity.id) for profile: \(profileName)")
       return
     } catch {
@@ -126,18 +153,8 @@ class LiveActivityManager: ObservableObject {
       return
     }
 
-    let updatedState = TwilightWidgetAttributes.ContentState(
-      startTime: session.startTime,
-      isBreakActive: session.isBreakActive,
-      breakStartTime: session.breakStartTime,
-      breakEndTime: session.breakEndTime,
-      sleepGoalSeconds: SleepSettings.shared.sleepGoalSeconds
-    )
-
-    Task {
-      await activity.update(using: updatedState)
-      print("Updated Live Activity with ID: \(activity.id)")
-    }
+    let updatedState = buildContentState(from: session)
+    updateActivityIfNeeded(activity, with: updatedState, reason: "session")
   }
 
   func updateBreakState(session: BlockedProfileSession) {
@@ -146,18 +163,8 @@ class LiveActivityManager: ObservableObject {
       return
     }
 
-    let updatedState = TwilightWidgetAttributes.ContentState(
-      startTime: session.startTime,
-      isBreakActive: session.isBreakActive,
-      breakStartTime: session.breakStartTime,
-      breakEndTime: session.breakEndTime,
-      sleepGoalSeconds: SleepSettings.shared.sleepGoalSeconds
-    )
-
-    Task {
-      await activity.update(using: updatedState)
-      print("Updated Live Activity break state: \(session.isBreakActive)")
-    }
+    let updatedState = buildContentState(from: session)
+    updateActivityIfNeeded(activity, with: updatedState, reason: "break")
   }
 
   func endSessionActivity() {
@@ -165,6 +172,7 @@ class LiveActivityManager: ObservableObject {
       print("No Live Activity to end")
       removeActivityId()
       currentActivity = nil
+      lastSentContentState = nil
       return
     }
 
@@ -181,5 +189,6 @@ class LiveActivityManager: ObservableObject {
     // Remove the stored activity ID when ending the activity
     removeActivityId()
     currentActivity = nil
+    lastSentContentState = nil
   }
 }
