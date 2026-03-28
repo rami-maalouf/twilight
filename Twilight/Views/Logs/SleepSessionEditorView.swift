@@ -30,49 +30,44 @@ struct SleepSessionEditorView: View {
         existingSession == nil ? "Log Sleep" : "Edit Log"
     }
 
-    private var durationMinutes: Int {
-        let calendar = Calendar.current
-        let sleepComponents = calendar.dateComponents([.hour, .minute], from: sleepDate)
-        let wakeComponents = calendar.dateComponents([.hour, .minute], from: wakeDate)
+    private var averageGoalDeviationMinutes: Int {
+        let sleepTarget = minutesSinceStartOfDay(SleepSettings.shared.optimalSleepTime)
+        let wakeTarget = minutesSinceStartOfDay(SleepSettings.shared.optimalWakeTime)
+        let sleepActual = minutesSinceStartOfDay(sleepDate)
+        let wakeActual = minutesSinceStartOfDay(wakeDate)
 
-        let sleepTotal = (sleepComponents.hour ?? 0) * 60 + (sleepComponents.minute ?? 0)
-        let wakeTotal = (wakeComponents.hour ?? 0) * 60 + (wakeComponents.minute ?? 0)
+        let totalDeviation =
+            wrappedMinuteDifference(between: sleepActual, and: sleepTarget)
+            + wrappedMinuteDifference(between: wakeActual, and: wakeTarget)
 
-        var diff = wakeTotal - sleepTotal
-        if diff < 0 {
-            diff += 24 * 60
-        }
-
-        return diff
+        return totalDeviation / 2
     }
 
-    private var durationHours: Int {
-        durationMinutes / 60
+    private var goalMatchScore: Int {
+        let deduction = Int((Double(averageGoalDeviationMinutes) / 60.0) * 30.0)
+        return max(0, 100 - deduction)
     }
 
-    private var remainingDurationMinutes: Int {
-        durationMinutes % 60
-    }
-
-    private var durationText: String {
-        "\(durationHours)h \(remainingDurationMinutes)m"
-    }
-
-    private var durationStatusText: String {
-        switch durationHours {
-        case 0..<6:
-            return "Short night"
-        case 6..<7:
-            return "Almost ideal"
-        case 7...9:
-            return "Ideal range"
+    private var goalMatchColor: Color {
+        switch goalMatchScore {
+        case 85...:
+            return theme.success
+        case 70...84:
+            return theme.actionPrimary
         default:
-            return "Extra rest"
+            return theme.warning
         }
     }
 
-    private var durationStatusColor: Color {
-        (7...9).contains(durationHours) ? theme.success : theme.warning
+    private var goalMatchSubtitle: String {
+        switch averageGoalDeviationMinutes {
+        case 0:
+            return "Exactly on target"
+        case 1...5:
+            return "Within 5 min"
+        default:
+            return "\(averageGoalDeviationMinutes)m avg off goal"
+        }
     }
 
     private func track(_ event: String, extra: [String: String] = [:]) {
@@ -206,12 +201,12 @@ struct SleepSessionEditorView: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
                 wakeDayField
-                durationField
+                goalMatchField
             }
 
             VStack(spacing: 10) {
                 wakeDayField
-                durationField
+                goalMatchField
             }
         }
     }
@@ -238,25 +233,27 @@ struct SleepSessionEditorView: View {
         .background(compactPanelBackground(tint: theme.actionPrimary))
     }
 
-    private var durationField: some View {
+    private var goalMatchField: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Duration")
+            Text("Goal match")
                 .font(.caption)
                 .foregroundStyle(theme.textSecondary)
 
-            Text(durationText)
+            Text("\(goalMatchScore)%")
                 .font(.system(.headline, design: .rounded, weight: .bold))
                 .foregroundStyle(theme.textPrimary)
                 .monospacedDigit()
 
-            Text(durationStatusText)
+            Text(goalMatchSubtitle)
                 .font(.caption)
-                .foregroundStyle(durationStatusColor)
+                .foregroundStyle(goalMatchColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(compactPanelBackground(tint: durationStatusColor))
+        .background(compactPanelBackground(tint: goalMatchColor))
     }
 
     private var scheduleCard: some View {
@@ -414,6 +411,16 @@ struct SleepSessionEditorView: View {
                         .stroke(color.opacity(0.22), lineWidth: 1)
                 )
         )
+    }
+
+    private func minutesSinceStartOfDay(_ date: Date) -> Int {
+        let components = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return ((components.hour ?? 0) * 60) + (components.minute ?? 0)
+    }
+
+    private func wrappedMinuteDifference(between lhs: Int, and rhs: Int) -> Int {
+        let rawDifference = abs(lhs - rhs) % (24 * 60)
+        return min(rawDifference, (24 * 60) - rawDifference)
     }
 
     /// Synchronizes the sleep date to be properly connected to wake date.
