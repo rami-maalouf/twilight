@@ -98,9 +98,11 @@ private struct DynamicIslandTitleRow: View {
     HStack(spacing: 4) {
       Image(systemName: "moon.fill")
         .foregroundColor(accentColor)
-      Text("Twilight")
+      Text("Rejuvenating...")
         .font(.subheadline)
         .fontWeight(.semibold)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
     }
   }
 }
@@ -257,10 +259,12 @@ private struct LiveActivityRemainingText: View {
           .font(secondaryFont)
           .foregroundStyle(.secondary)
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
     } else {
       Text("Goal reached")
       .font(font)
       .foregroundStyle(accentColor)
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
   }
 }
@@ -285,6 +289,7 @@ struct TwilightWidgetLiveActivity: Widget {
             )
           }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
 
         if !context.state.isBreakActive {
           LiveActivityProgressBar(
@@ -305,6 +310,7 @@ struct TwilightWidgetLiveActivity: Widget {
             .foregroundStyle(.orange)
         }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, 16)
       .padding(.vertical, 12)
 
@@ -327,6 +333,7 @@ struct TwilightWidgetLiveActivity: Widget {
                   )
                 }
               }
+              .frame(maxWidth: .infinity, alignment: .leading)
 
               if !context.state.isBreakActive {
                 LiveActivityProgressBar(
@@ -344,6 +351,7 @@ struct TwilightWidgetLiveActivity: Widget {
                 .frame(maxWidth: .infinity, alignment: .leading)
               }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 4)
 
@@ -361,6 +369,7 @@ struct TwilightWidgetLiveActivity: Widget {
                 )
               }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 4)
           }
