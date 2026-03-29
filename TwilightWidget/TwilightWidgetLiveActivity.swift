@@ -34,6 +34,12 @@ struct TwilightWidgetAttributes: ActivityAttributes {
       max(0, goalEndTime.timeIntervalSinceNow)
     }
 
+    var countdownRange: ClosedRange<Date>? {
+      let now = Date()
+      guard goalEndTime > now else { return nil }
+      return now...goalEndTime
+    }
+
     var progressFraction: Double {
       guard sleepGoalSeconds > 0 else { return 0 }
       return min(elapsedSeconds / sleepGoalSeconds, 1.0)
@@ -47,26 +53,7 @@ struct TwilightWidgetAttributes: ActivityAttributes {
       let totalMinutes = max(0, Int(seconds) / 60)
       let hours = totalMinutes / 60
       let minutes = totalMinutes % 60
-      switch (hours, minutes) {
-      case (0, let minuteCount):
-        return "\(minuteCount)m"
-      case (let hourCount, 0):
-        return "\(hourCount)h"
-      default:
-        return "\(hours)h \(minutes)m"
-      }
-    }
-
-    func formattedHourMinuteDuration(_ seconds: Double, condensed: Bool = false) -> String {
-      let totalMinutes = max(0, Int(seconds) / 60)
-      let hours = totalMinutes / 60
-      let minutes = totalMinutes % 60
-      let separator = condensed ? "" : " "
-      return "\(hours)h\(separator)\(minutes)m"
-    }
-
-    var dynamicIslandElapsedLabel: String {
-      formattedHourMinuteDuration(elapsedSeconds)
+      return "\(hours)h \(minutes)m"
     }
 
     private var completedBreakDuration: TimeInterval {
@@ -86,120 +73,6 @@ struct TwilightWidgetAttributes: ActivityAttributes {
 
   var name: String
   var message: String
-}
-
-private struct SleepProgressSummary: View {
-  enum TimerDisplayStyle {
-    case liveTimer
-    case hoursAndMinutes
-  }
-
-  let state: TwilightWidgetAttributes.ContentState
-  let accentColor: Color
-  var compact: Bool = false
-  var timerDisplayStyle: TimerDisplayStyle = .liveTimer
-
-  private var accentGradient: LinearGradient {
-    LinearGradient(
-      colors: [
-        accentColor.opacity(0.95),
-        Color(red: 130 / 255, green: 237 / 255, blue: 1).opacity(0.95),
-      ],
-      startPoint: .leading,
-      endPoint: .trailing
-    )
-  }
-
-  @ViewBuilder
-  private var timerText: some View {
-    switch timerDisplayStyle {
-    case .liveTimer:
-      Text(
-        Date(timeIntervalSinceNow: state.getTimeIntervalSinceNow()),
-        style: .timer
-      )
-      .font(timerFont)
-      .foregroundStyle(.primary)
-      .monospacedDigit()
-      .lineLimit(1)
-      .minimumScaleFactor(0.75)
-    case .hoursAndMinutes:
-      Text(state.dynamicIslandElapsedLabel)
-        .font(timerFont)
-        .foregroundStyle(.primary)
-        .monospacedDigit()
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
-    }
-  }
-
-  private var timerFont: Font {
-    .system(
-      size: compact ? 30 : 42,
-      weight: .semibold,
-      design: .rounded
-    )
-  }
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: compact ? 8 : 10) {
-      Text("Rejuvenating")
-        .font(compact ? .caption2.weight(.medium) : .caption.weight(.medium))
-        .foregroundStyle(.secondary)
-
-      timerText
-
-      ZStack {
-        Capsule()
-          .fill(Color.white.opacity(0.10))
-
-        Capsule()
-          .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
-
-        ProgressView(timerInterval: state.progressDateRange, countsDown: false) {
-          SwiftUI.EmptyView()
-        } currentValueLabel: {
-          SwiftUI.EmptyView()
-        }
-        .progressViewStyle(.linear)
-        .tint(accentGradient)
-        .scaleEffect(x: 1, y: compact ? 1.45 : 1.7, anchor: .center)
-        .padding(.horizontal, 6)
-        .padding(.vertical, compact ? 5 : 6)
-
-        Capsule()
-          .fill(Color.white.opacity(0.28))
-          .frame(width: 3, height: compact ? 10 : 12)
-          .frame(maxWidth: .infinity, alignment: .trailing)
-          .padding(.trailing, 8)
-      }
-      .frame(height: compact ? 16 : 18)
-
-      if state.remainingSeconds > 0 {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-          Text(
-            timerInterval: Date.now...state.goalEndTime,
-            pauseTime: nil,
-            countsDown: true,
-            showsHours: true
-          )
-          .font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold))
-          .foregroundStyle(.primary)
-          .monospacedDigit()
-
-          Text("left")
-            .font(compact ? .caption2 : .caption)
-            .foregroundStyle(.secondary)
-        }
-        .fixedSize(horizontal: true, vertical: false)
-        .frame(maxWidth: .infinity, alignment: .leading)
-      } else {
-        Text("Optimal sleep reached")
-          .font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold))
-          .foregroundStyle(accentColor)
-      }
-    }
-  }
 }
 
 private struct DynamicIslandTitleRow: View {
@@ -273,42 +146,85 @@ private struct LiveActivityProgressBar: View {
 private struct LiveActivityTimerText: View {
   let state: TwilightWidgetAttributes.ContentState
   var font: Font
-  var condensed: Bool = false
 
-  private func elapsedSeconds(at date: Date) -> Double {
-    max(0, date.timeIntervalSince(state.adjustedStartTime))
-  }
+  private static let abbreviatedUnitLocale = Locale(identifier: "en_US")
+  private static let elapsedDurationFormat = Date.ComponentsFormatStyle(
+    style: .narrow,
+    locale: abbreviatedUnitLocale,
+    fields: [.hour, .minute]
+  )
 
   var body: some View {
-    TimelineView(.periodic(from: state.adjustedStartTime, by: 60)) { timeline in
-      Text(
-        state.formattedHourMinuteDuration(
-          elapsedSeconds(at: timeline.date),
-          condensed: condensed
+    Group {
+      if #available(iOS 18.0, *) {
+        Text(
+          .dateRange(startingAt: state.adjustedStartTime),
+          format: Self.elapsedDurationFormat
         )
-      )
-      .font(font)
-      .foregroundStyle(.primary)
-      .monospacedDigit()
-      .lineLimit(1)
-      .minimumScaleFactor(0.75)
+      } else {
+        Text(
+          Date(timeIntervalSinceNow: state.getTimeIntervalSinceNow()),
+          style: .timer
+        )
+      }
     }
+    .font(font)
+    .foregroundStyle(.primary)
+    .monospacedDigit()
+    .lineLimit(1)
+    .minimumScaleFactor(0.75)
+    .environment(\.locale, Self.abbreviatedUnitLocale)
   }
 }
 
-private struct LiveActivityElapsedSummaryText: View {
+private struct LiveActivityRemainingText: View {
   let state: TwilightWidgetAttributes.ContentState
+  let accentColor: Color
   var font: Font
+  var secondaryFont: Font
 
-  private func elapsedSeconds(at date: Date) -> Double {
-    max(0, date.timeIntervalSince(state.adjustedStartTime))
-  }
+  private static let abbreviatedUnitLocale = Locale(identifier: "en_US")
+  private static let remainingDurationFormat = Duration.UnitsFormatStyle(
+    allowedUnits: [.hours, .minutes],
+    width: .narrow,
+    maximumUnitCount: 2,
+    zeroValueUnits: .hide,
+    fractionalPart: .hide
+  )
 
   var body: some View {
-    TimelineView(.periodic(from: state.adjustedStartTime, by: 60)) { timeline in
-      Text("\(state.formattedDuration(elapsedSeconds(at: timeline.date))) asleep")
+    if let countdownRange = state.countdownRange {
+      HStack(alignment: .firstTextBaseline, spacing: 4) {
+        Group {
+          if #available(iOS 18.0, *) {
+            Text(
+              .durationOffset(to: state.goalEndTime),
+              format: Self.remainingDurationFormat.locale(Self.abbreviatedUnitLocale)
+            )
+          } else {
+            Text(
+              timerInterval: countdownRange,
+              pauseTime: nil,
+              countsDown: true,
+              showsHours: true
+            )
+          }
+        }
         .font(font)
         .foregroundStyle(.primary)
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .environment(\.locale, Self.abbreviatedUnitLocale)
+
+        Text("left")
+          .font(secondaryFont)
+          .foregroundStyle(.secondary)
+      }
+    } else {
+      Text("Goal reached")
+      .font(font)
+      .foregroundStyle(accentColor)
     }
   }
 }
@@ -340,38 +256,13 @@ struct TwilightWidgetLiveActivity: Widget {
             accentColor: tealColor
           )
 
-          HStack(alignment: .firstTextBaseline, spacing: 8) {
-            LiveActivityElapsedSummaryText(
-              state: context.state,
-              font: .caption.weight(.semibold)
-            )
-
-            Spacer(minLength: 8)
-
-            if context.state.remainingSeconds > 0 {
-              HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(
-                  timerInterval: Date.now...context.state.goalEndTime,
-                  pauseTime: nil,
-                  countsDown: true,
-                  showsHours: true
-                )
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.primary)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-
-                Text("left")
-                  .font(.caption)
-                  .foregroundStyle(.secondary)
-              }
-            } else {
-              Text("Goal reached")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(tealColor)
-            }
-          }
+          LiveActivityRemainingText(
+            state: context.state,
+            accentColor: tealColor,
+            font: .caption.weight(.semibold),
+            secondaryFont: .caption
+          )
+          .frame(maxWidth: .infinity, alignment: .leading)
         } else {
           Text("Break is active")
             .font(.caption.weight(.semibold))
@@ -408,38 +299,13 @@ struct TwilightWidgetLiveActivity: Widget {
                   compact: true
                 )
 
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                  LiveActivityElapsedSummaryText(
-                    state: context.state,
-                    font: .caption2.weight(.semibold)
-                  )
-
-                  Spacer(minLength: 8)
-
-                  if context.state.remainingSeconds > 0 {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                      Text(
-                        timerInterval: Date.now...context.state.goalEndTime,
-                        pauseTime: nil,
-                        countsDown: true,
-                        showsHours: true
-                      )
-                      .font(.caption2.weight(.semibold))
-                      .foregroundStyle(.primary)
-                      .monospacedDigit()
-                      .lineLimit(1)
-                      .minimumScaleFactor(0.75)
-
-                      Text("left")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    }
-                  } else {
-                    Text("Goal reached")
-                      .font(.caption2.weight(.semibold))
-                      .foregroundStyle(tealColor)
-                  }
-                }
+                LiveActivityRemainingText(
+                  state: context.state,
+                  accentColor: tealColor,
+                  font: .caption2.weight(.semibold),
+                  secondaryFont: .caption2
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
               }
             }
             .padding(.horizontal, 16)
@@ -474,8 +340,7 @@ struct TwilightWidgetLiveActivity: Widget {
         } else {
           LiveActivityTimerText(
             state: context.state,
-            font: .caption2.weight(.semibold),
-            condensed: true
+            font: .caption2.weight(.semibold)
           )
         }
       } minimal: {
