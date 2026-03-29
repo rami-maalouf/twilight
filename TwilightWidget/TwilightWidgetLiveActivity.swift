@@ -56,6 +56,22 @@ struct TwilightWidgetAttributes: ActivityAttributes {
       return "\(hours)h \(minutes)m"
     }
 
+    func compactFormattedDuration(_ seconds: Double) -> String {
+      let totalMinutes = max(0, Int(seconds) / 60)
+      let hours = totalMinutes / 60
+      let minutes = totalMinutes % 60
+
+      if hours == 0 {
+        return "\(minutes)m"
+      }
+
+      if minutes == 0 {
+        return "\(hours)h"
+      }
+
+      return "\(hours)h\(minutes)m"
+    }
+
     private var completedBreakDuration: TimeInterval {
       guard let breakStart = breakStartTime else {
         return 0
@@ -174,6 +190,26 @@ private struct LiveActivityTimerText: View {
     .lineLimit(1)
     .minimumScaleFactor(0.75)
     .environment(\.locale, Self.abbreviatedUnitLocale)
+  }
+}
+
+private struct CompactDynamicIslandTimerText: View {
+  let state: TwilightWidgetAttributes.ContentState
+
+  var body: some View {
+    TimelineView(.periodic(from: state.adjustedStartTime, by: 60)) { timeline in
+      Text(
+        state.compactFormattedDuration(
+          max(0, timeline.date.timeIntervalSince(state.adjustedStartTime))
+        )
+      )
+      .font(.caption2.weight(.semibold))
+      .foregroundStyle(.primary)
+      .monospacedDigit()
+      .lineLimit(1)
+      .minimumScaleFactor(0.6)
+      .frame(width: 44, alignment: .trailing)
+    }
   }
 }
 
@@ -338,10 +374,7 @@ struct TwilightWidgetLiveActivity: Widget {
           Image(systemName: "cup.and.heat.waves.fill")
             .foregroundStyle(.orange)
         } else {
-          LiveActivityTimerText(
-            state: context.state,
-            font: .caption2.weight(.semibold)
-          )
+          CompactDynamicIslandTimerText(state: context.state)
         }
       } minimal: {
         // Minimal state
