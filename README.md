@@ -6,7 +6,7 @@
 <a href="https://ko-fi.com/ramimaalouf" target="_blank"><img src="https://cdn.ko-fi.com/cdn/kofi-button.png?v=3" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
 </p> -->
 
-<h1 align="center"><a href="https://testflight.apple.com/join/Zj1W3kmf">Twilight</a></h1>
+<h1 align="center"><a href="https://apps.apple.com/ca/app/twilight-simple-sleep-tracker/id6757098758">Twilight</a></h1>
 
 <p align="center">
   <strong>A simple sleep tracker that actually works</strong>
@@ -27,7 +27,7 @@
 
 ## 📋 Requirements
 
-- iOS 16.0+
+- iOS 17.6+
 - iPhone with NFC capability (for NFC features)
 - Screen Time permissions (for app blocking)
 
@@ -35,7 +35,7 @@
 
 ### From the App Store
 
-1. Download Twilight from the [App Store](https://testflight.apple.com/join/Zj1W3kmf)
+1. Download Twilight from the [App Store](https://apps.apple.com/ca/app/twilight-simple-sleep-tracker/id6757098758)
 2. Grant Screen Time permissions when prompted (optional)
 3. Optionally set up NFC tags or a QR code and start tracking your sleep
 
@@ -140,10 +140,10 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 - [App Store](https://testflight.apple.com/join/Zj1W3kmf)
 - [GitHub Issues](https://github.com/psycho-baller/twilight/issues)
-- [Support the Project](https://testflight.apple.com/join/Zj1W3kmf) (via in-app purchases or [here](https://ko-fi.com/ramimaalouf))
+- [Support the Project](https://apps.apple.com/ca/app/twilight-simple-sleep-tracker/id6757098758) (via in-app purchases or [here](https://ko-fi.com/ramimaalouf))
 
 ---
 
 <p align="center">
-  Made with ❤️ by <a href="https://github.com/psycho-baller">Rami Maalouf</a>
+  Made with ❤️ by <a href="https://ramimaalouf.com">Rami Maalouf</a>
 </p>
