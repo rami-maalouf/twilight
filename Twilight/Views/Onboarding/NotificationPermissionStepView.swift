@@ -58,6 +58,7 @@ struct NotificationPermissionStepView: View {
                         .stroke(Color.white.opacity(0.1), lineWidth: 1)
                 )
                 .padding(.horizontal)
+                .fadeInSlide(delay: 0.0, slideOffset: 22, duration: 0.55)
 
                 VStack(spacing: 8) {
                     Text("Regain control of your sleep schedule")
@@ -77,6 +78,7 @@ struct NotificationPermissionStepView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 10)
+                .fadeInSlide(delay: 0.1, slideOffset: 20, duration: 0.55)
 
                 // Feature List
                 VStack(spacing: 12) {
@@ -100,6 +102,7 @@ struct NotificationPermissionStepView: View {
                     )
                 }
                 .padding(.horizontal)
+                .fadeInSlide(delay: 0.22, slideOffset: 24, duration: 0.55)
 
                 Spacer()
 
@@ -145,7 +148,8 @@ struct NotificationPermissionStepView: View {
                     }
                 }
                 .padding(.horizontal)
-                .padding(.bottom, 30)
+                .padding(.bottom, 18)
+                .fadeInSlide(delay: 0.34, slideOffset: 18, duration: 0.5)
             }
         }
         .navigationBarTitleDisplayMode(.inline)

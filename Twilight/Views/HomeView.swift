@@ -16,6 +16,9 @@ struct HomeView: View {
   @State private var selectedTab: AppTab = .home
   @State private var showErrorAlert = false
   @State private var currentErrorMessage: String?
+  @State private var showExitDemoConfirmation = false
+  @State private var isExitingDemo = false
+  @State private var demoExitErrorMessage: String?
 
   enum AppTab: String, Hashable {
       case home
@@ -27,6 +30,10 @@ struct HomeView: View {
   var sleepProfile: BlockedProfiles? {
       guard let sleepProfileID = sleepSettings.sleepProfileId else { return nil }
       return profiles.first(where: { $0.id == sleepProfileID })
+  }
+
+  private var isDemoSleepProfile: Bool {
+      DemoSleepDataManager.isCurrentProfileDemo(sleepProfile?.id ?? sleepSettings.sleepProfileId)
   }
 
   private func track(_ event: String, extra: [String: String] = [:]) {
@@ -110,6 +117,39 @@ struct HomeView: View {
                   }
               }
               .tint(themeManager.themeColor)
+              .overlay(alignment: .topTrailing) {
+                  if isDemoSleepProfile {
+                      demoExitButton
+                  }
+              }
+              .confirmationDialog(
+                  "Exit Demo?",
+                  isPresented: $showExitDemoConfirmation,
+                  titleVisibility: .visible
+              ) {
+                  Button("Exit Demo", role: .destructive) {
+                      exitDemoData()
+                  }
+
+                  Button("Cancel", role: .cancel) {}
+              } message: {
+                  Text("This removes the sample history and restores the data and sleep profile you were using before demo mode.")
+              }
+              .alert(
+                  "Couldn't Exit Demo",
+                  isPresented: Binding(
+                      get: { demoExitErrorMessage != nil },
+                      set: { newValue in
+                          if !newValue {
+                              demoExitErrorMessage = nil
+                          }
+                      }
+                  )
+              ) {
+                  Button("OK", role: .cancel) {}
+              } message: {
+                  Text(demoExitErrorMessage ?? "An unknown error occurred.")
+              }
           }
       }
       .onAppear {
@@ -126,6 +166,11 @@ struct HomeView: View {
       }
       .onChange(of: selectedTab) { _, newTab in
           track("App.Tab.Selected", extra: ["tab": newTab.rawValue.lowercased()])
+      }
+      .onChange(of: sleepSettings.isOnboarded) { _, isOnboarded in
+          if isOnboarded {
+              selectedTab = .home
+          }
       }
       .onChange(of: scenePhase) { _, newPhase in
           guard newPhase == .active else { return }
@@ -155,6 +200,59 @@ struct HomeView: View {
           }
       } message: {
           Text(currentErrorMessage ?? "An error occurred")
+      }
+  }
+
+  private var demoExitButton: some View {
+      Button {
+          guard !isExitingDemo else { return }
+          track("App.DemoData.ExitPrompt.Opened")
+          showExitDemoConfirmation = true
+      } label: {
+          HStack(spacing: 8) {
+              if isExitingDemo {
+                  ProgressView()
+                      .tint(.primary)
+              } else {
+                  Image(systemName: "xmark.circle.fill")
+                      .foregroundStyle(themeManager.themeColor)
+              }
+
+              Text(isExitingDemo ? "Exiting..." : "Exit Demo")
+                  .font(.subheadline.weight(.semibold))
+                  .foregroundStyle(.primary)
+          }
+          .padding(.horizontal, 14)
+          .padding(.vertical, 10)
+          .background(.ultraThinMaterial, in: Capsule())
+          .overlay(
+              Capsule()
+                  .stroke(Color.white.opacity(0.16), lineWidth: 1)
+          )
+          .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
+      }
+      .padding(.top, 10)
+      .padding(.trailing, 16)
+      .disabled(isExitingDemo)
+      .accessibilityLabel("Exit demo")
+  }
+
+  private func exitDemoData() {
+      guard !isExitingDemo else { return }
+
+      isExitingDemo = true
+
+      Task { @MainActor in
+          do {
+              try DemoSleepDataManager.removeDemoData(in: context)
+              selectedTab = .home
+              track("App.DemoData.Exited")
+          } catch {
+              demoExitErrorMessage = error.localizedDescription
+              track("App.DemoData.ExitFailed")
+          }
+
+          isExitingDemo = false
       }
   }
 

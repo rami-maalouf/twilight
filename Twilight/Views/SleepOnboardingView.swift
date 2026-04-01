@@ -22,6 +22,8 @@ struct SleepOnboardingView: View {
     // Notification Permission State
     @State private var notificationsAuthorized = false
     @State private var isConnectingHealthKit = false
+    @State private var isImportingDemoData = false
+    @State private var demoImportErrorMessage: String?
 
     // For NFC Writing
     @StateObject private var nfcWriter = NFCWriter()
@@ -39,6 +41,21 @@ struct SleepOnboardingView: View {
                 }
         }
         .tint(theme.accent)
+        .alert(
+            "Couldn't Load Demo Data",
+            isPresented: Binding(
+                get: { demoImportErrorMessage != nil },
+                set: { newValue in
+                    if !newValue {
+                        demoImportErrorMessage = nil
+                    }
+                }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(demoImportErrorMessage ?? "An unknown error occurred.")
+        }
         .onAppear {
             Analytics.track("Onboarding.Flow.Viewed")
             checkNotificationStatus()
@@ -51,7 +68,12 @@ struct SleepOnboardingView: View {
         switch step {
         case .featureOverview:
             HealthAndTrackingStepView(
+                theme: theme
+            )
+        case .appleHealth:
+            AppleHealthOnboardingStepView(
                 authorizationState: healthKitSyncManager.authorizationState,
+                isSyncEnabled: sleepSettings.healthSyncEnabled,
                 lastErrorMessage: healthKitSyncManager.lastErrorMessage,
                 isConnecting: isConnectingHealthKit,
                 onConnect: connectAppleHealth,
@@ -80,8 +102,15 @@ struct SleepOnboardingView: View {
                         withAnimation { scannedTag = tagId }
                     }
                 },
-                onFinish: { finishOnboarding(nfcTagId: scannedTag) },
-                onSkip: { finishOnboarding(nfcTagId: nil) },
+                onFinish: { path.append(.demoData) },
+                onSkip: { path.append(.demoData) },
+                theme: theme
+            )
+        case .demoData:
+            DemoSleepDataStepView(
+                isImporting: isImportingDemoData,
+                onExplore: importDemoDataAndFinish,
+                onSkip: { finishOnboarding(nfcTagId: scannedTag) },
                 theme: theme
             )
         }
@@ -98,8 +127,8 @@ struct SleepOnboardingView: View {
 
             Analytics.track(
                 connected
-                    ? "Onboarding.FeatureOverview.AppleHealth.Granted"
-                    : "Onboarding.FeatureOverview.AppleHealth.Denied",
+                    ? "Onboarding.AppleHealth.Granted"
+                    : "Onboarding.AppleHealth.Denied",
                 with: ["status": healthKitSyncManager.authorizationState.rawValue]
             )
         }
@@ -136,10 +165,10 @@ struct SleepOnboardingView: View {
         ])
 
         // Check if a sleep profile already exists - reuse it to preserve sleep data
-        if let existingProfileId = SleepSettings.shared.sleepProfileId {
+        if SleepSettings.shared.sleepProfileId != nil {
             // Profile already exists, just mark onboarding complete
             // Optionally update the NFC tag if one was written
-            if let nfcTagId = nfcTagId {
+            if nfcTagId != nil {
                 // Update the existing profile's NFC tag (fetch and update)
                 // For now just mark onboarding complete
             }
@@ -162,6 +191,28 @@ struct SleepOnboardingView: View {
 
         } catch {
             print("Error creating sleep profile: \(error)")
+        }
+    }
+
+    func importDemoDataAndFinish() {
+        guard !isImportingDemoData else { return }
+
+        isImportingDemoData = true
+
+        Task { @MainActor in
+            do {
+                _ = try DemoSleepDataManager.importDemoData(
+                    in: context,
+                    nfcTagId: scannedTag
+                )
+                WindDownNotificationManager.shared.updateNotification()
+                Analytics.track("Onboarding.DemoData.Import.Succeeded")
+            } catch {
+                demoImportErrorMessage = error.localizedDescription
+                Analytics.track("Onboarding.DemoData.Import.Failed")
+            }
+
+            isImportingDemoData = false
         }
     }
 }

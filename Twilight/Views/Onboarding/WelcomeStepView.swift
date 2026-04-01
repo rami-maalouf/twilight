@@ -52,11 +52,11 @@ struct WelcomeStepView: View {
                 VStack(spacing: 12) {
                     HStack(spacing: 10) {
                         trustCard(icon: "dollarsign", title: "No subscription", color: Color(hex: "#4CD964"), delay: 0)
-                        trustCard(icon: "mic.slash.fill", title: "No recording", color: Color(hex: "#FF6B6B"), delay: 0.1)
+                        trustCard(icon: "mic.slash.fill", title: "No recording", color: Color(hex: "#AF52DE"), delay: 0.1)
                     }
                     HStack(spacing: 10) {
                         trustCard(icon: "iphone.slash", title: "100% offline", color: Color(hex: "#5AC8FA"), delay: 0.2)
-                        trustCard(icon: "wave.3.right", title: "NFC enabled", color: Color(hex: "#AF52DE"), delay: 0.3)
+                        trustCard(icon: "heart.text.square.fill", title: "Apple Health sync", color: Color(hex: "#FF5A5F"), delay: 0.3)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -77,7 +77,7 @@ struct WelcomeStepView: View {
                     Analytics.track("Onboarding.Welcome.GetStarted.Tapped")
                 })
                 .padding(.horizontal)
-                .padding(.bottom, 30)
+                .padding(.bottom, 12)
                 .opacity(showButton ? 1 : 0)
                 .offset(y: showButton ? 0 : 20)
             }

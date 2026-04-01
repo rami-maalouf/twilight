@@ -8,11 +8,6 @@ struct SleepScheduleStepView: View {
     var theme: AppTheme
     @Environment(\.colorScheme) var colorScheme
 
-    // Entrance animation states
-    @State private var showHeader = false
-    @State private var showPicker = false
-    @State private var showButton = false
-
     var body: some View {
         ZStack {
             // Background
@@ -37,8 +32,7 @@ struct SleepScheduleStepView: View {
                     .multilineTextAlignment(.center)
                     .foregroundColor(theme.textSecondary)
                 }
-                .opacity(showHeader ? 1 : 0)
-                .offset(y: showHeader ? 0 : -20)
+                .fadeInSlide(delay: 0.0, slideOffset: 20, duration: 0.55)
                 .padding(.top, 20)
 
                 Spacer()
@@ -50,8 +44,7 @@ struct SleepScheduleStepView: View {
                     theme: theme,
                     size: 260
                 )
-                .opacity(showPicker ? 1 : 0)
-                .scaleEffect(showPicker ? 1 : 0.9)
+                .fadeInSlide(delay: 0.12, slideOffset: 24, duration: 0.6)
                 .onChange(of: sleepTime) { _, _ in
                     Analytics.track("Onboarding.SleepSchedule.SleepTime.Changed")
                 }
@@ -74,40 +67,53 @@ struct SleepScheduleStepView: View {
                         time: wakeTime
                     )
                 }
-                .opacity(showPicker ? 1 : 0)
+                .fadeInSlide(delay: 0.22, slideOffset: 18, duration: 0.55)
                 .padding(.top, 8)
 
                 Spacer()
-
-                // Continue button
-                NavigationLink(value: OnboardingStep.notifications) {
-                    HStack {
-                        Text("Continue")
-                        Image(systemName: "arrow.right")
-                    }
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(theme.actionPrimary)
-                    .foregroundColor(.white)
-                    .cornerRadius(30)
-                }
-                .simultaneousGesture(TapGesture().onEnded {
-                    Analytics.track("Onboarding.SleepSchedule.Continue.Tapped")
-                })
-                .padding(.horizontal)
-                .padding(.bottom, 30)
-                .opacity(showButton ? 1 : 0)
-                .offset(y: showButton ? 0 : 20)
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            actionArea
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(theme.backgroundGradient, for: .navigationBar)
         .toolbarColorScheme(colorScheme, for: .navigationBar)
         .onAppear {
             Analytics.track("Onboarding.SleepSchedule.Viewed")
-            startEntranceAnimations()
         }
+    }
+
+    private var actionArea: some View {
+        NavigationLink(value: OnboardingStep.notifications) {
+            HStack {
+                Text("Continue")
+                Image(systemName: "arrow.right")
+            }
+            .font(.headline)
+            .frame(maxWidth: .infinity)
+            .padding()
+            .background(theme.actionPrimary)
+            .foregroundColor(.white)
+            .cornerRadius(30)
+        }
+        .simultaneousGesture(TapGesture().onEnded {
+            Analytics.track("Onboarding.SleepSchedule.Continue.Tapped")
+        })
+        .fadeInSlide(delay: 0.32, slideOffset: 18, duration: 0.5)
+        .padding(.horizontal)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .background(
+            LinearGradient(
+                colors: [
+                    Color.clear,
+                    Color.black.opacity(colorScheme == .dark ? 0.22 : 0.06),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
     }
 
     // MARK: - Time Label
@@ -144,21 +150,6 @@ struct SleepScheduleStepView: View {
         )
     }
 
-    // MARK: - Animations
-
-    private func startEntranceAnimations() {
-        withAnimation(.easeOut(duration: 0.6)) {
-            showHeader = true
-        }
-
-        withAnimation(.easeOut(duration: 0.8).delay(0.2)) {
-            showPicker = true
-        }
-
-        withAnimation(.easeOut(duration: 0.5).delay(0.5)) {
-            showButton = true
-        }
-    }
 }
 
 #Preview {

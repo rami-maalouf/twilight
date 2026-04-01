@@ -267,6 +267,10 @@ struct SleepDashboardView: View {
 
                                                 if currentStreak > 0 {
                                                     StreakIndicatorView(streak: currentStreak)
+                                                        .fixedSize()
+                                                        .transaction { transaction in
+                                                            transaction.animation = nil
+                                                        }
                                                 }
                                             }
 
@@ -975,7 +979,7 @@ struct StatView: View {
 
 struct StreakIndicatorView: View {
     let streak: Int
-    @State private var isAnimating = false
+    private let flameSize: CGFloat = 20
 
     var body: some View {
         HStack(spacing: 4) {
@@ -988,13 +992,9 @@ struct StreakIndicatorView: View {
                         endPoint: .bottom
                     )
                 )
-                .shadow(color: .orange.opacity(0.6), radius: isAnimating ? 8 : 4, x: 0, y: 0)
-                .scaleEffect(isAnimating ? 1.1 : 1.0)
-                .opacity(isAnimating ? 1.0 : 0.8)
-                .animation(
-                    Animation.easeInOut(duration: 1.5).repeatForever(autoreverses: true),
-                    value: isAnimating
-                )
+                .shadow(color: .orange.opacity(0.35), radius: 4, x: 0, y: 0)
+                .opacity(0.92)
+                .frame(width: flameSize, height: flameSize)
 
             Text("\(streak)")
                 .font(.system(size: 16, weight: .bold, design: .rounded))
@@ -1006,6 +1006,7 @@ struct StreakIndicatorView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
+        .fixedSize()
         .background(
             Capsule()
                 .fill(Color.orange.opacity(0.1)) // Subtle highlight background
@@ -1014,8 +1015,8 @@ struct StreakIndicatorView: View {
                         .stroke(Color.orange.opacity(0.2), lineWidth: 1)
                 )
         )
-        .onAppear {
-            isAnimating = true
+        .transaction { transaction in
+            transaction.animation = nil
         }
     }
 }

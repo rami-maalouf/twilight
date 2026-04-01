@@ -2,10 +2,6 @@ import SwiftUI
 import TelemetryDeck
 
 struct HealthAndTrackingStepView: View {
-    let authorizationState: HealthKitSleepSyncManager.AuthorizationState
-    let lastErrorMessage: String?
-    let isConnecting: Bool
-    let onConnect: () -> Void
     let theme: AppTheme
 
     @Environment(\.colorScheme) private var colorScheme
@@ -15,41 +11,6 @@ struct HealthAndTrackingStepView: View {
             return "Use NFC, manual logs, Shortcuts, or Control Center to start and stop sleep in seconds."
         } else {
             return "Use NFC, manual logs, or Shortcuts to start and stop sleep in seconds."
-        }
-    }
-
-    private var healthStatusText: String? {
-        switch authorizationState {
-        case .authorized:
-            return "Apple Health connected. Twilight will sync completed sleep sessions there."
-        case .denied, .unavailable:
-            return lastErrorMessage ?? authorizationState.summary
-        case .notDetermined:
-            return lastErrorMessage
-        }
-    }
-
-    private var healthStatusColor: Color {
-        switch authorizationState {
-        case .authorized:
-            return theme.success
-        case .denied, .unavailable:
-            return theme.warning
-        case .notDetermined:
-            return theme.textSecondary
-        }
-    }
-
-    private var primaryButtonLabel: String {
-        switch authorizationState {
-        case .authorized:
-            return "Continue"
-        case .unavailable:
-            return "Continue"
-        case .denied:
-            return "Continue without Apple Health"
-        case .notDetermined:
-            return isConnecting ? "Connecting..." : "Connect Apple Health"
         }
     }
 
@@ -65,9 +26,11 @@ struct HealthAndTrackingStepView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
                         hero
+                            .fadeInSlide(delay: 0.0, slideOffset: 22, duration: 0.55)
                         metricsCard
+                            .fadeInSlide(delay: 0.12, slideOffset: 24, duration: 0.55)
                         trackingCard
-                        healthCard
+                            .fadeInSlide(delay: 0.24, slideOffset: 24, duration: 0.55)
                     }
                     .padding(.horizontal)
                     .padding(.top, 20)
@@ -75,8 +38,9 @@ struct HealthAndTrackingStepView: View {
                 }
 
                 actionArea
+                    .fadeInSlide(delay: 0.34, slideOffset: 18, duration: 0.5)
                     .padding(.horizontal)
-                    .padding(.bottom, 30)
+                    .padding(.bottom, 12)
                     .padding(.top, 12)
                     .background(
                         LinearGradient(
@@ -189,135 +153,22 @@ struct HealthAndTrackingStepView: View {
         .background(cardBackground(glow: Color(hex: "#AF52DE")))
     }
 
-    private var healthCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 10) {
-                Image(systemName: "heart.text.square.fill")
-                    .font(.title3)
-                    .foregroundColor(.red)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Text("Apple Health")
-                            .font(.headline)
-                            .foregroundColor(theme.textPrimary)
-
-                        Text("Optional")
-                            .font(.caption2)
-                            .fontWeight(.semibold)
-                            .foregroundColor(theme.textSecondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(theme.cardBackground.opacity(0.75))
-                            .cornerRadius(6)
-                    }
-
-                    Text("Connect Apple Health so Twilight can sync completed sleep sessions there automatically.")
-                        .font(.subheadline)
-                        .foregroundColor(theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
-            ViewThatFits(in: .vertical) {
-                HStack(spacing: 12) {
-                    benefitPill("Private")
-                    benefitPill("Sleep sessions only")
-                    benefitPill("Skip anytime")
-                }
-
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 12) {
-                        benefitPill("Private")
-                        benefitPill("Sleep sessions only")
-                    }
-
-                    benefitPill("Skip anytime")
-                }
-            }
-
-            if let healthStatusText {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: authorizationState == .authorized ? "checkmark.circle.fill" : "info.circle.fill")
-                        .foregroundColor(healthStatusColor)
-                        .padding(.top, 1)
-
-                    Text(healthStatusText)
-                        .font(.caption)
-                        .foregroundColor(theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(12)
-                .background(theme.cardBackground.opacity(0.55))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(healthStatusColor.opacity(0.25), lineWidth: 1)
-                )
-                .cornerRadius(14)
-            }
-        }
-        .padding(20)
-        .background(cardBackground(glow: .red))
-    }
-
     private var actionArea: some View {
-        VStack(spacing: 14) {
-            switch authorizationState {
-            case .authorized, .denied, .unavailable:
-                NavigationLink(value: OnboardingStep.sleepSchedule) {
-                    HStack {
-                        if authorizationState == .authorized {
-                            Image(systemName: "checkmark.circle.fill")
-                        } else if authorizationState == .denied {
-                            Image(systemName: "arrow.right.circle.fill")
-                        }
-                        Text(primaryButtonLabel)
-                    }
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(authorizationState == .authorized ? theme.success : theme.actionPrimary)
-                    .foregroundColor(authorizationState == .authorized ? .black : .white)
-                    .cornerRadius(30)
-                }
-                .simultaneousGesture(TapGesture().onEnded {
-                    Analytics.track("Onboarding.FeatureOverview.Continue.Tapped")
-                })
-            case .notDetermined:
-                Button(action: {
-                    Analytics.track("Onboarding.FeatureOverview.ConnectAppleHealth.Tapped")
-                    onConnect()
-                }) {
-                    HStack(spacing: 10) {
-                        if isConnecting {
-                            ProgressView()
-                                .tint(.white)
-                        } else {
-                            Image(systemName: "heart.fill")
-                        }
-                        Text(primaryButtonLabel)
-                    }
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(theme.actionPrimary)
-                    .foregroundColor(.white)
-                    .cornerRadius(30)
-                }
-                .disabled(isConnecting)
+        NavigationLink(value: OnboardingStep.appleHealth) {
+            HStack {
+                Text("Continue")
+                Image(systemName: "arrow.right")
             }
-
-            if authorizationState == .notDetermined {
-                NavigationLink(value: OnboardingStep.sleepSchedule) {
-                    Text("Skip for now")
-                        .font(.subheadline)
-                        .foregroundColor(theme.textSecondary)
-                }
-                .simultaneousGesture(TapGesture().onEnded {
-                    Analytics.track("Onboarding.FeatureOverview.SkipAppleHealth.Tapped")
-                })
-            }
+            .font(.headline)
+            .frame(maxWidth: .infinity)
+            .padding()
+            .background(theme.actionPrimary)
+            .foregroundColor(.white)
+            .cornerRadius(30)
         }
+        .simultaneousGesture(TapGesture().onEnded {
+            Analytics.track("Onboarding.FeatureOverview.Continue.Tapped")
+        })
     }
 
     private func sectionHeader(icon: String, title: String, subtitle: String) -> some View {
@@ -398,16 +249,6 @@ struct HealthAndTrackingStepView: View {
         .cornerRadius(16)
     }
 
-    private func benefitPill(_ text: String) -> some View {
-        Text(text)
-            .font(.caption.weight(.semibold))
-            .foregroundColor(theme.textPrimary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(theme.cardBackground.opacity(0.65))
-            .cornerRadius(999)
-    }
-
     private func cardBackground(glow: Color) -> some View {
         RoundedRectangle(cornerRadius: 24)
             .fill(theme.cardBackground)
@@ -422,10 +263,6 @@ struct HealthAndTrackingStepView: View {
 #Preview("Health Not Determined") {
     NavigationStack {
         HealthAndTrackingStepView(
-            authorizationState: .notDetermined,
-            lastErrorMessage: nil,
-            isConnecting: false,
-            onConnect: {},
             theme: ThemeManager.shared.currentTheme(for: .dark)
         )
     }
@@ -435,10 +272,6 @@ struct HealthAndTrackingStepView: View {
 #Preview("Health Authorized") {
     NavigationStack {
         HealthAndTrackingStepView(
-            authorizationState: .authorized,
-            lastErrorMessage: nil,
-            isConnecting: false,
-            onConnect: {},
             theme: ThemeManager.shared.currentTheme(for: .dark)
         )
     }

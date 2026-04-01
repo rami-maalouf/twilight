@@ -9,10 +9,11 @@ struct AlertIdentifier: Identifiable {
     enum AlertType {
         case error
         case deleteProfile
+        case removeDemoData
     }
 
     let id: AlertType
-    var errorMessage: String?
+    var errorMessage: String? = nil
 }
 
 struct BlockedProfileView: View {
@@ -154,6 +155,10 @@ struct BlockedProfileView: View {
     }
 
     private var healthKitStatusLabel: String {
+        if isDemoSleepProfile {
+            return "Demo only"
+        }
+
         switch healthKitSyncManager.authorizationState {
         case .authorized:
             return sleepSettings.healthSyncEnabled ? "Connected" : "Available"
@@ -167,6 +172,10 @@ struct BlockedProfileView: View {
     }
 
     private var healthKitStatusColor: Color {
+        if isDemoSleepProfile {
+            return .secondary
+        }
+
         switch healthKitSyncManager.authorizationState {
         case .authorized:
             return .green
@@ -178,6 +187,10 @@ struct BlockedProfileView: View {
     }
 
     private var healthKitSummaryText: String {
+        if isDemoSleepProfile {
+            return "This imported demo stays local to Twilight and never syncs to Apple Health."
+        }
+
         switch healthKitSyncManager.authorizationState {
         case .authorized:
             return sleepSettings.healthSyncEnabled
@@ -194,6 +207,10 @@ struct BlockedProfileView: View {
     }
 
     private let presentationStyle: PresentationStyle
+
+    private var isDemoSleepProfile: Bool {
+        DemoSleepDataManager.isCurrentProfileDemo(profile?.id ?? sleepSettings.sleepProfileId)
+    }
 
     init(
         profile: BlockedProfiles? = nil,
@@ -674,7 +691,9 @@ struct BlockedProfileView: View {
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 4)
+                            .contentShape(Rectangle())
                         }
                         .simultaneousGesture(TapGesture().onEnded {
                             track("Settings.AppleHealth.Opened")
@@ -768,6 +787,28 @@ struct BlockedProfileView: View {
                             }
                         }
                         .foregroundColor(theme.textPrimary)
+                    }
+
+                    if isDemoSleepProfile {
+                        Section("Demo Data") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("This sample was loaded from onboarding so you could explore the app with real sleep patterns.")
+                                    .font(.subheadline)
+                                    .foregroundColor(theme.textPrimary)
+
+                                Text("The dates are shifted for privacy. Exiting the sample removes the imported history and restores the sleep data you had before demo mode.")
+                                    .font(.caption)
+                                    .foregroundColor(theme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+
+                            Button(role: .destructive) {
+                                track("Settings.DemoData.RemovePrompt.Opened")
+                                alertIdentifier = AlertIdentifier(id: .removeDemoData)
+                            } label: {
+                                Text("Exit Demo and Continue in App")
+                            }
+                        }
                     }
 
                     Section("Development") {
@@ -1029,6 +1070,22 @@ struct BlockedProfileView: View {
                                             message: error.localizedDescription
                                         )
                                     }
+                                }
+                            }
+                        }
+                    )
+                case .removeDemoData:
+                    return Alert(
+                        title: Text("Remove Demo Data"),
+                        message: Text("This deletes the imported sample history and restores the sleep data and profile you were using before demo mode."),
+                        primaryButton: .cancel(),
+                        secondaryButton: .destructive(Text("Exit Demo")) {
+                            Task { @MainActor in
+                                do {
+                                    try DemoSleepDataManager.removeDemoData(in: modelContext)
+                                    dismissIfNeeded()
+                                } catch {
+                                    showError(message: error.localizedDescription)
                                 }
                             }
                         }

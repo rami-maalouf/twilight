@@ -17,6 +17,7 @@ struct AppleHealthSettingsView: View {
         case notDetermined
         case denied
         case unavailable
+        case demo
     }
 
     private var theme: AppTheme {
@@ -24,6 +25,10 @@ struct AppleHealthSettingsView: View {
     }
 
     private var connectionState: ConnectionState {
+        if DemoSleepDataManager.isCurrentProfileDemo(sleepSettings.sleepProfileId) {
+            return .demo
+        }
+
         switch healthKitSyncManager.authorizationState {
         case .authorized:
             return sleepSettings.healthSyncEnabled ? .connected : .readyToEnable
@@ -46,6 +51,8 @@ struct AppleHealthSettingsView: View {
             return theme.warning
         case .unavailable:
             return theme.textSecondary
+        case .demo:
+            return theme.textSecondary
         }
     }
 
@@ -61,6 +68,8 @@ struct AppleHealthSettingsView: View {
             return "Permission denied"
         case .unavailable:
             return "Unavailable"
+        case .demo:
+            return "Demo only"
         }
     }
 
@@ -76,6 +85,8 @@ struct AppleHealthSettingsView: View {
             return "Apple Health needs permission"
         case .unavailable:
             return "Apple Health is unavailable"
+        case .demo:
+            return "Demo data stays local"
         }
     }
 
@@ -88,9 +99,11 @@ struct AppleHealthSettingsView: View {
         case .notDetermined:
             return "Give Twilight permission once and completed sleep sessions will start syncing to Apple Health automatically."
         case .denied:
-            return "Twilight cannot write sleep sessions until Apple Health access is re-enabled in Settings."
+            return "Twilight cannot write sleep sessions until Apple Health access is enabled in Settings."
         case .unavailable:
             return "This device does not support Apple Health, so Twilight will keep sleep tracking local only."
+        case .demo:
+            return "This onboarding sample is for exploration only. Twilight keeps it local and will not export it to Apple Health."
         }
     }
 
@@ -106,6 +119,8 @@ struct AppleHealthSettingsView: View {
             return "Apple Health access is disabled for Twilight. Open Settings and allow Health access to reconnect."
         case .unavailable:
             return "Apple Health is unavailable on this device."
+        case .demo:
+            return "The imported demo is intentionally excluded from Apple Health syncing, even if permission is already granted."
         }
     }
 
@@ -123,6 +138,8 @@ struct AppleHealthSettingsView: View {
             return "Open Settings"
         case .unavailable:
             return nil
+        case .demo:
+            return nil
         }
     }
 
@@ -138,6 +155,8 @@ struct AppleHealthSettingsView: View {
             return "gearshape.fill"
         case .unavailable:
             return nil
+        case .demo:
+            return nil
         }
     }
 
@@ -150,6 +169,8 @@ struct AppleHealthSettingsView: View {
         case .denied:
             return theme.warning
         case .unavailable:
+            return theme.textSecondary
+        case .demo:
             return theme.textSecondary
         }
     }
@@ -170,8 +191,12 @@ struct AppleHealthSettingsView: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
                         heroCard
-                        benefitsCard
-                        permissionsCard
+                        if connectionState == .demo {
+                            demoCard
+                        } else {
+                            benefitsCard
+                            permissionsCard
+                        }
                         statusCard
 
                         if let lastErrorMessage = healthKitSyncManager.lastErrorMessage {
@@ -379,9 +404,46 @@ struct AppleHealthSettingsView: View {
                     text: "Twilight will keep syncing completed sleep sessions in the background whenever you finish a night."
                 )
             }
+
+            if connectionState == .demo {
+                tipCallout(
+                    icon: "sparkles",
+                    text: "If you want Apple Health sync later, exit the demo and keep going in Twilight with your own Sleep profile."
+                )
+            }
         }
         .padding(20)
         .background(cardBackground(glow: accentColor))
+    }
+
+    private var demoCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            sectionHeader(
+                icon: "person.crop.circle.badge.questionmark",
+                title: "Why sync is disabled",
+                subtitle: "The onboarding sample is meant to show Twilight's charts, logs, and trends without mixing demo history into your real Apple Health record."
+            )
+
+            VStack(alignment: .leading, spacing: 12) {
+                factRow(
+                    icon: "checkmark.circle.fill",
+                    title: "Dates are shifted for privacy",
+                    subtitle: "Only the sleep and wake timing patterns are carried forward."
+                )
+                factRow(
+                    icon: "checkmark.circle.fill",
+                    title: "Nothing exports to Apple Health",
+                    subtitle: "This sample stays inside Twilight until you remove it."
+                )
+                factRow(
+                    icon: "checkmark.circle.fill",
+                    title: "Your data comes back",
+                    subtitle: "Use the Exit Demo button or the Demo Data section in Settings to remove the sample and restore the sleep profile you were using before demo mode."
+                )
+            }
+        }
+        .padding(20)
+        .background(cardBackground(glow: theme.textSecondary))
     }
 
     private var actionArea: some View {
@@ -597,7 +659,7 @@ struct AppleHealthSettingsView: View {
             connectAppleHealth()
         case .denied:
             openSystemSettings()
-        case .unavailable:
+        case .unavailable, .demo:
             break
         }
     }

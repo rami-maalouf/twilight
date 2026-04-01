@@ -123,6 +123,7 @@ final class HealthKitSleepSyncManager: ObservableObject {
     refreshAuthorizationStatus()
     guard authorizationState == .authorized else { return }
     guard let sleepProfileId = sleepSettings.sleepProfileId else { return }
+    guard !DemoSleepDataManager.isCurrentProfileDemo(sleepProfileId) else { return }
 
     if forceResync {
       prepareCompletedSessionsForForcedResync(
@@ -164,6 +165,7 @@ final class HealthKitSleepSyncManager: ObservableObject {
     refreshAuthorizationStatus()
     guard authorizationState == .authorized else { return }
     guard let sleepProfileId = sleepSettings.sleepProfileId else { return }
+    guard !DemoSleepDataManager.isCurrentProfileDemo(sleepProfileId) else { return }
     guard session.blockedProfile.id == sleepProfileId else { return }
     guard session.endTime != nil else { return }
     guard session.isValidSession else { return }

@@ -34,6 +34,7 @@ struct NFCSetupStepView: View {
                     .shadow(color: .black.opacity(0.3), radius: 20, x: 0, y: 10)
                     .padding(.horizontal)
                     .padding(.top, 10)
+                    .fadeInSlide(delay: 0.0, slideOffset: 20, duration: 0.55)
 
                 Spacer().frame(height: 24)
 
@@ -63,55 +64,13 @@ struct NFCSetupStepView: View {
                     .foregroundColor(theme.textSecondary)
                     .padding(.horizontal, 24)
                 }
+                .fadeInSlide(delay: 0.12, slideOffset: 22, duration: 0.55)
 
                 Spacer()
-
-                // Actions at bottom
-                VStack(spacing: 16) {
-                    Button(action: {
-                        Analytics.track("Onboarding.NFCSetup.WriteTag.Tapped")
-                        onWrite()
-                    }) {
-                        HStack {
-                            Image(systemName: scannedTag != nil ? "checkmark.circle.fill" : "wave.3.right")
-                                .font(.title3)
-                            Text(scannedTag != nil ? "NFC Tag Written!" : "Write NFC Tag")
-                                .font(.headline)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(scannedTag != nil ? theme.success : theme.actionPrimary)
-                        .foregroundColor(scannedTag != nil ? .black : .white)
-                        .cornerRadius(30)
-                    }
-
-                    if scannedTag != nil {
-                        Button(action: {
-                            Analytics.track("Onboarding.NFCSetup.Continue.Tapped")
-                            onFinish()
-                        }) {
-                            Text("Continue")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity)
-                                .padding()
-                                .background(theme.actionPrimary)
-                                .foregroundColor(.white)
-                                .cornerRadius(30)
-                        }
-                    } else {
-                        Button(action: {
-                            Analytics.track("Onboarding.NFCSetup.Skip.Tapped")
-                            onSkip()
-                        }) {
-                            Text("I'll use the app instead")
-                                .font(.subheadline)
-                                .foregroundColor(theme.textSecondary)
-                        }
-                    }
-                }
-                .padding(.horizontal)
-                .padding(.bottom, 18)
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            actionArea
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(theme.backgroundGradient, for: .navigationBar)
@@ -119,6 +78,65 @@ struct NFCSetupStepView: View {
         .onAppear {
             Analytics.track("Onboarding.NFCSetup.Viewed")
         }
+    }
+
+    private var actionArea: some View {
+        VStack(spacing: 16) {
+            Button(action: {
+                Analytics.track("Onboarding.NFCSetup.WriteTag.Tapped")
+                onWrite()
+            }) {
+                HStack {
+                    Image(systemName: scannedTag != nil ? "checkmark.circle.fill" : "wave.3.right")
+                        .font(.title3)
+                    Text(scannedTag != nil ? "NFC Tag Written!" : "Write NFC Tag")
+                        .font(.headline)
+                }
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(scannedTag != nil ? theme.success : theme.actionPrimary)
+                .foregroundColor(scannedTag != nil ? .black : .white)
+                .cornerRadius(30)
+            }
+
+            if scannedTag != nil {
+                Button(action: {
+                    Analytics.track("Onboarding.NFCSetup.Continue.Tapped")
+                    onFinish()
+                }) {
+                    Text("Continue")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(theme.actionPrimary)
+                        .foregroundColor(.white)
+                        .cornerRadius(30)
+                }
+            } else {
+                Button(action: {
+                    Analytics.track("Onboarding.NFCSetup.Skip.Tapped")
+                    onSkip()
+                }) {
+                    Text("I'll use the app instead")
+                        .font(.subheadline)
+                        .foregroundColor(theme.textSecondary)
+                }
+            }
+        }
+        .fadeInSlide(delay: 0.28, slideOffset: 18, duration: 0.5)
+        .padding(.horizontal)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .background(
+            LinearGradient(
+                colors: [
+                    Color.clear,
+                    Color.black.opacity(colorScheme == .dark ? 0.22 : 0.06),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
     }
 }
 

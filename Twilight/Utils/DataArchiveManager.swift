@@ -176,6 +176,11 @@ enum DataArchiveManager {
     return payload
   }
 
+  static func decodeArchive(from url: URL) throws -> DataArchivePayload {
+    let data = try Data(contentsOf: url)
+    return try decodeArchive(from: data)
+  }
+
   static func previewImport(
     of payload: DataArchivePayload,
     in context: ModelContext
@@ -411,6 +416,22 @@ enum DataArchiveManager {
       attributes: nil
     )
     return directory
+  }
+
+  static func listAutomaticBackupURLs() throws -> [URL] {
+    let directory = try automaticBackupDirectory()
+    let urls = try FileManager.default.contentsOfDirectory(
+      at: directory,
+      includingPropertiesForKeys: nil,
+      options: [.skipsHiddenFiles]
+    )
+
+    return urls
+      .filter {
+        $0.pathExtension.lowercased() == "json"
+          && $0.lastPathComponent.hasPrefix("twilight_pre_import_backup_")
+      }
+      .sorted { $0.lastPathComponent > $1.lastPathComponent }
   }
 
   private static func automaticBackupFilename() -> String {
