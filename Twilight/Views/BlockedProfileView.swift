@@ -177,6 +177,22 @@ struct BlockedProfileView: View {
         }
     }
 
+    private var healthKitSummaryText: String {
+        switch healthKitSyncManager.authorizationState {
+        case .authorized:
+            return sleepSettings.healthSyncEnabled
+                ? "Completed sleep sessions sync to Apple Health automatically."
+                : "Permission is already granted. Tap to turn syncing back on."
+        case .denied:
+            return healthKitSyncManager.lastErrorMessage
+                ?? "Apple Health access is disabled for Twilight."
+        case .notDetermined:
+            return "Connect Apple Health so Twilight can export completed sleep sessions automatically."
+        case .unavailable:
+            return "Apple Health is unavailable on this device."
+        }
+    }
+
     private let presentationStyle: PresentationStyle
 
     init(
@@ -635,90 +651,34 @@ struct BlockedProfileView: View {
                         }
                     }
                     Section("Apple Health") {
-                        CustomToggle(
-                            title: "Sync Sleep to Apple Health",
-                            description:
-                                "Export completed sleep logs to Apple Health as soon as a sleep session has both a sleep and wake time.",
-                            isOn: $sleepSettings.healthSyncEnabled
-                        )
-                        .onChange(of: sleepSettings.healthSyncEnabled) { oldValue, newValue in
-                            guard newValue != oldValue else { return }
-                            track(
-                                "Settings.AppleHealth.Sync.ToggleChanged",
-                                extra: ["value": Analytics.boolString(newValue)]
-                            )
-                            if newValue {
-                                track("Settings.AppleHealth.Authorization.Requested")
-                                Task { @MainActor in
-                                    let enabled = await healthKitSyncManager.enableSync(in: modelContext)
-                                    track(
-                                        enabled
-                                            ? "Settings.AppleHealth.Authorization.Granted"
-                                            : "Settings.AppleHealth.Authorization.Denied",
-                                        extra: [
-                                            "status": healthKitSyncManager.authorizationState.rawValue
-                                        ]
-                                    )
-                                }
-                            } else {
-                                track("Settings.AppleHealth.Disabled")
-                                healthKitSyncManager.refreshAuthorizationStatus()
-                            }
-                        }
+                        NavigationLink {
+                            AppleHealthSettingsView()
+                        } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "heart.text.square.fill")
+                                        .foregroundColor(.red)
 
-                        HStack {
-                            Text("Status")
-                            Spacer()
-                            Text(healthKitStatusLabel)
-                                .foregroundStyle(healthKitStatusColor)
-                        }
+                                    Text("Apple Health")
+                                        .foregroundColor(theme.textPrimary)
 
-                        Text(healthKitSyncManager.authorizationState.summary)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-
-                        if sleepSettings.healthSyncEnabled
-                            && healthKitSyncManager.authorizationState == .authorized
-                        {
-                            Button {
-                                track("Settings.AppleHealth.Resync.Tapped")
-                                Task { @MainActor in
-                                    await healthKitSyncManager.forceResyncSleepHistory(in: modelContext)
-                                }
-                            } label: {
-                                HStack {
-                                    Text("Resync all sleep history")
                                     Spacer()
-                                    if healthKitSyncManager.isSyncingHistory {
-                                        ProgressView()
-                                            .controlSize(.small)
-                                    } else {
-                                        Image(systemName: "arrow.clockwise")
-                                            .font(.caption)
-                                    }
-                                }
-                            }
-                            .disabled(healthKitSyncManager.isSyncingHistory)
-                        }
 
-                        if healthKitSyncManager.authorizationState == .denied {
-                            Button {
-                                track("Settings.AppleHealth.SystemSettings.Tapped")
-                                if let url = URL(string: UIApplication.openSettingsURLString) {
-                                    UIApplication.shared.open(url)
+                                    Text(healthKitStatusLabel)
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(healthKitStatusColor)
                                 }
-                            } label: {
-                                Text("Open Settings to re-enable Apple Health")
-                                    .foregroundStyle(themeManager.themeColor)
+
+                                Text(healthKitSummaryText)
                                     .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
+                            .padding(.vertical, 4)
                         }
-
-                        if let lastErrorMessage = healthKitSyncManager.lastErrorMessage {
-                            Text(lastErrorMessage)
-                                .font(.caption)
-                                .foregroundStyle(.red)
-                        }
+                        .simultaneousGesture(TapGesture().onEnded {
+                            track("Settings.AppleHealth.Opened")
+                        })
                     }
                     Section {
                         Link(
