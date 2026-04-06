@@ -6,6 +6,7 @@ struct BlockedProfileListView: View {
   @Environment(\.modelContext) private var context
   @Environment(\.dismiss) private var dismiss
   @EnvironmentObject private var healthKitSyncManager: HealthKitSleepSyncManager
+  @ObservedObject private var sleepSettings = SleepSettings.shared
 
   @Query(sort: [
     SortDescriptor(\BlockedProfiles.order, order: .forward),
@@ -18,6 +19,17 @@ struct BlockedProfileListView: View {
   @State private var profileToEdit: BlockedProfiles?
   @State private var showErrorAlert = false
   @State private var editMode: EditMode = .inactive
+
+  private var isDemoSleepProfile: Bool {
+    DemoSleepDataManager.isCurrentProfileDemo(sleepSettings.sleepProfileId)
+  }
+
+  private var isDataExportPresented: Binding<Bool> {
+    Binding(
+      get: { showingDataExport && !isDemoSleepProfile },
+      set: { showingDataExport = $0 }
+    )
+  }
 
   private func track(_ event: String, extra: [String: String] = [:]) {
     Analytics.track(
@@ -84,11 +96,13 @@ struct BlockedProfileListView: View {
                 Label("Edit/Move", systemImage: "pencil")
               }
 
-              Button {
-                track("Profiles.List.DataManagement.Opened")
-                showingDataExport = true
-              } label: {
-                Label("Export Data", systemImage: "square.and.arrow.up")
+              if !isDemoSleepProfile {
+                Button {
+                  track("Profiles.List.DataManagement.Opened")
+                  showingDataExport = true
+                } label: {
+                  Label("Export Data", systemImage: "square.and.arrow.up")
+                }
               }
             } label: {
               Image(systemName: "ellipsis.circle")
@@ -108,7 +122,7 @@ struct BlockedProfileListView: View {
       .sheet(item: $profileToEdit) { profile in
         BlockedProfileView(profile: profile)
       }
-      .sheet(isPresented: $showingDataExport) {
+      .sheet(isPresented: isDataExportPresented) {
         BlockedProfileDataExportView()
       }
       .alert(

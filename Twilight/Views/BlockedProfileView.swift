@@ -208,6 +208,13 @@ struct BlockedProfileView: View {
 
     private let presentationStyle: PresentationStyle
 
+    private var isDataExportPresented: Binding<Bool> {
+        Binding(
+            get: { showingDataExport && !isDemoSleepProfile },
+            set: { showingDataExport = $0 }
+        )
+    }
+
     private var isDemoSleepProfile: Bool {
         DemoSleepDataManager.isCurrentProfileDemo(profile?.id ?? sleepSettings.sleepProfileId)
     }
@@ -773,20 +780,22 @@ struct BlockedProfileView: View {
                         Text("Would love to hear your feedback & suggestions!")
                     }
 
-                    Section("Data") {
-                        Button {
-                            track("Settings.DataManagement.Opened")
-                            showingDataExport = true
-                        } label: {
-                            HStack {
-                                Text("Import & Export Data")
-                                Spacer()
-                                Image(systemName: "externaldrive.badge.arrow.up.and.down")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                    if !isDemoSleepProfile {
+                        Section("Data") {
+                            Button {
+                                track("Settings.DataManagement.Opened")
+                                showingDataExport = true
+                            } label: {
+                                HStack {
+                                    Text("Import & Export Data")
+                                    Spacer()
+                                    Image(systemName: "externaldrive.badge.arrow.up.and.down")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
                             }
+                            .foregroundColor(theme.textPrimary)
                         }
-                        .foregroundColor(theme.textPrimary)
                     }
 
                     if isDemoSleepProfile {
@@ -976,7 +985,7 @@ struct BlockedProfileView: View {
             .sheet(isPresented: $showingSupportView) {
                 SupportView()
             }
-            .sheet(isPresented: $showingDataExport) {
+            .sheet(isPresented: isDataExportPresented) {
                 BlockedProfileDataExportView()
             }
             .background(
