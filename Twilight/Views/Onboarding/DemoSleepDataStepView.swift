@@ -79,10 +79,10 @@ struct DemoSleepDataStepView: View {
                 icon: "sparkles",
                 text: "See Twilight with real charts and trends right away"
             )
-            detailRow(
-                icon: "square.text.square",
-                text: "Browse a full sleep log instead of starting from a blank slate"
-            )
+//            detailRow(
+//                icon: "square.text.square",
+//                text: "Browse a full sleep log instead of starting from a blank slate"
+//            )
             detailRow(
                 icon: "chart.bar.xaxis",
                 text: "Get a feel for Twilight's insights before tracking your own nights"

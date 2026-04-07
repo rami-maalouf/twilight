@@ -110,9 +110,12 @@ enum DemoSleepDataManager {
     private static let boostedRecentDurationMaximum = 480
     private static let boostedRecentDurationStep = 15
     private static let boostedRecentDurationPatternCount = 7
-    private static let healthyDurationMinimum = 400
-    private static let healthyDurationMaximum = 515
-    private static let healthyDurationShorteningMinutes = 30
+    private static let healthyDurationMinimum = 395
+    private static let healthyDurationMaximum = 505
+    private static let healthyDurationShorteningMinutes = 35
+    private static let healthyDurationDipOneMinutes = 20
+    private static let healthyDurationDipTwoMinutes = 20
+    private static let healthyDurationBoostMinutes = 15
 
     private static var activePreset: DemoSleepDataPreset {
         DemoSleepDataPreset.active
@@ -762,6 +765,18 @@ enum DemoSleepDataManager {
 
             if index % 21 == 13 {
                 startMinute += 15
+            }
+
+            if index % 9 == 4 {
+                durationMinutes -= healthyDurationDipOneMinutes
+            }
+
+            if index % 13 == 7 {
+                durationMinutes += healthyDurationBoostMinutes
+            }
+
+            if index % 17 == 6 {
+                durationMinutes -= healthyDurationDipTwoMinutes
             }
 
             let boundedDurationMinutes = min(
