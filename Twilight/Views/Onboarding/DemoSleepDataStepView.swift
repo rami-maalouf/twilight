@@ -25,12 +25,12 @@ struct DemoSleepDataStepView: View {
                         .fadeInSlide(delay: 0.0, slideOffset: 20, duration: 0.55)
 
                     VStack(spacing: 8) {
-                        Text("Explore Rami's sleep data")
+                        Text(DemoSleepDataPreset.active.onboardingTitle)
                             .font(.title2.bold())
                             .foregroundColor(theme.textPrimary)
                             .multilineTextAlignment(.center)
 
-                        Text("Hello👋 I'm Rami, the person behind Twilight. Feel free to explore my own sleep data over the past 100 days to get a feel for how the app works")
+                        Text(DemoSleepDataPreset.active.onboardingDescription)
                             .font(.body)
                             .foregroundColor(theme.textSecondary)
                             .multilineTextAlignment(.center)
@@ -115,7 +115,11 @@ struct DemoSleepDataStepView: View {
                             .font(.headline)
                     }
 
-                    Text(isImporting ? "Loading Rami's Data..." : "Explore Rami's data")
+                    Text(
+                        isImporting
+                            ? DemoSleepDataPreset.active.loadingButtonTitle
+                            : DemoSleepDataPreset.active.exploreButtonTitle
+                    )
                         .font(.headline)
                 }
                 .frame(maxWidth: .infinity)

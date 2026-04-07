@@ -14,9 +14,85 @@ struct DemoSleepSessionSource {
     let durationMinutes: Int
 }
 
+private enum DemoSleepStartMinuteAdjustment {
+    case none
+    case recentAlignment
+}
+
+private enum DemoSleepDurationAdjustment {
+    case none
+    case recentBoost
+}
+
+enum DemoSleepDataPreset {
+    // Flip this one line to switch the onboarding demo dataset.
+    static let active: Self = .healthy
+
+    case rami
+    case healthy
+
+    var onboardingTitle: String {
+        switch self {
+        case .rami:
+            return "Explore Rami's sleep data"
+        case .healthy:
+            return "Explore sample data"
+        }
+    }
+
+    var onboardingDescription: String {
+        switch self {
+        case .rami:
+            return
+                "Hello👋 I'm Rami, the person behind Twilight. Feel free to explore my own sleep data over the past 100 days to get a feel for how the app works"
+        case .healthy:
+            return
+                "Try a steadier 100-day sample with more nights above 7 hours, healthier trends, and enough variation to still feel real."
+        }
+    }
+
+    var exploreButtonTitle: String {
+        switch self {
+        case .rami:
+            return "Explore Rami's data"
+        case .healthy:
+            return "Explore healthy sample"
+        }
+    }
+
+    var loadingButtonTitle: String {
+        switch self {
+        case .rami:
+            return "Loading Rami's Data..."
+        case .healthy:
+            return "Loading healthy sample..."
+        }
+    }
+
+    fileprivate var startMinuteAdjustment: DemoSleepStartMinuteAdjustment {
+        switch self {
+        case .rami:
+            return .recentAlignment
+        case .healthy:
+            return .none
+        }
+    }
+
+    fileprivate var durationAdjustment: DemoSleepDurationAdjustment {
+        switch self {
+        case .rami:
+            return .recentBoost
+        case .healthy:
+            return .none
+        }
+    }
+}
+
 @MainActor
 enum DemoSleepDataManager {
-    static let profileID = UUID(uuidString: "D122B33A-0F7A-47A0-8C73-BB6D8ACCEB3E")!
+    static let profileID = UUID(
+        uuidString: "D122B33A-0F7A-47A0-8C73-BB6D8ACCEB3E"
+    )!
 
     private static let restoreBackupPathKey = "demoRestoreBackupPath"
     private static let optimalSleepMinutes = 0
@@ -34,6 +110,10 @@ enum DemoSleepDataManager {
     private static let boostedRecentDurationMaximum = 480
     private static let boostedRecentDurationStep = 15
     private static let boostedRecentDurationPatternCount = 7
+
+    private static var activePreset: DemoSleepDataPreset {
+        DemoSleepDataPreset.active
+    }
 
     static func isCurrentProfileDemo(_ profileID: UUID?) -> Bool {
         profileID == Self.profileID
@@ -53,14 +133,20 @@ enum DemoSleepDataManager {
     static func removeDemoData(in context: ModelContext) throws {
         let restorePayload = try resolveRestorePayload(in: context)
 
-        if let profile = try BlockedProfiles.findProfile(byID: profileID, in: context) {
+        if let profile = try BlockedProfiles.findProfile(
+            byID: profileID,
+            in: context
+        ) {
             try BlockedProfiles.deleteProfile(profile, in: context)
         }
 
         try context.save()
 
         if let restorePayload {
-            _ = try DataArchiveManager.importArchive(restorePayload, in: context)
+            _ = try DataArchiveManager.importArchive(
+                restorePayload,
+                in: context
+            )
         } else {
             try restoreFallbackState(in: context)
         }
@@ -70,7 +156,9 @@ enum DemoSleepDataManager {
         WindDownNotificationManager.shared.updateNotification()
     }
 
-    private static func resolveRestorePayload(in context: ModelContext) throws -> DataArchivePayload? {
+    private static func resolveRestorePayload(in context: ModelContext) throws
+        -> DataArchivePayload?
+    {
         let currentNonDemoProfileIDs = Set(
             try BlockedProfiles.fetchProfiles(in: context)
                 .filter { $0.id != profileID }
@@ -79,8 +167,13 @@ enum DemoSleepDataManager {
 
         if let storedRestoreBackupURL,
             FileManager.default.fileExists(atPath: storedRestoreBackupURL.path),
-            let payload = try? DataArchiveManager.decodeArchive(from: storedRestoreBackupURL),
-            isRestorablePayload(payload, matchingAnyOf: currentNonDemoProfileIDs)
+            let payload = try? DataArchiveManager.decodeArchive(
+                from: storedRestoreBackupURL
+            ),
+            isRestorablePayload(
+                payload,
+                matchingAnyOf: currentNonDemoProfileIDs
+            )
         {
             return payload
         }
@@ -94,7 +187,10 @@ enum DemoSleepDataManager {
         for url in try DataArchiveManager.listAutomaticBackupURLs() {
             guard
                 let payload = try? DataArchiveManager.decodeArchive(from: url),
-                isRestorablePayload(payload, matchingAnyOf: currentNonDemoProfileIDs)
+                isRestorablePayload(
+                    payload,
+                    matchingAnyOf: currentNonDemoProfileIDs
+                )
             else {
                 continue
             }
@@ -110,8 +206,12 @@ enum DemoSleepDataManager {
         _ payload: DataArchivePayload,
         matchingAnyOf currentNonDemoProfileIDs: Set<UUID>
     ) -> Bool {
-        guard payload.sleepSettings.sleepProfileId != profileID else { return false }
-        guard !payload.profiles.contains(where: { $0.id == profileID }) else { return false }
+        guard payload.sleepSettings.sleepProfileId != profileID else {
+            return false
+        }
+        guard !payload.profiles.contains(where: { $0.id == profileID }) else {
+            return false
+        }
         guard
             !payload.profiles.isEmpty
                 || !payload.sessions.isEmpty
@@ -164,7 +264,8 @@ enum DemoSleepDataManager {
         SleepSettings.shared.isOnboarded = true
     }
 
-    private static func ensurePostDemoAppState(in context: ModelContext) throws {
+    private static func ensurePostDemoAppState(in context: ModelContext) throws
+    {
         let nonDemoProfiles = try BlockedProfiles.fetchProfiles(in: context)
             .filter { $0.id != profileID }
 
@@ -184,7 +285,9 @@ enum DemoSleepDataManager {
         try restoreFallbackState(in: context)
     }
 
-    private static func mostRecentNonDemoProfile(in context: ModelContext) throws -> BlockedProfiles? {
+    private static func mostRecentNonDemoProfile(in context: ModelContext)
+        throws -> BlockedProfiles?
+    {
         try BlockedProfiles.fetchProfiles(in: context)
             .filter { $0.id != profileID }
             .sorted {
@@ -198,7 +301,9 @@ enum DemoSleepDataManager {
 
     private static var storedRestoreBackupURL: URL? {
         guard
-            let path = UserDefaults.standard.string(forKey: restoreBackupPathKey),
+            let path = UserDefaults.standard.string(
+                forKey: restoreBackupPathKey
+            ),
             !path.isEmpty
         else {
             return nil
@@ -273,7 +378,8 @@ enum DemoSleepDataManager {
                 breakEndTimeZoneIdentifier: nil,
                 forceStarted: false,
                 needsHealthKitSync: false,
-                healthKitSyncVersion: BlockedProfileSession.minimumHealthKitSyncVersion
+                healthKitSyncVersion: BlockedProfileSession
+                    .minimumHealthKitSyncVersion
             )
         }
 
@@ -290,7 +396,8 @@ enum DemoSleepDataManager {
                 optimalSleepMinutes: optimalSleepMinutes,
                 optimalWakeMinutes: optimalWakeMinutes,
                 sleepProfileId: profileID,
-                windDownReminderEnabled: SleepSettings.shared.windDownReminderEnabled,
+                windDownReminderEnabled: SleepSettings.shared
+                    .windDownReminderEnabled,
                 healthSyncEnabled: false
             ),
             appearance: DataArchiveAppearanceSettings(
@@ -318,12 +425,17 @@ enum DemoSleepDataManager {
         relativeTo anchorDay: Date
     ) -> Date {
         let calendar = demoCalendar
-        let day = calendar.date(byAdding: .day, value: dayOffset, to: anchorDay) ?? anchorDay
+        let day =
+            calendar.date(byAdding: .day, value: dayOffset, to: anchorDay)
+            ?? anchorDay
         let startOfDay = calendar.startOfDay(for: day)
-        return calendar.date(byAdding: .minute, value: minute, to: startOfDay) ?? startOfDay
+        return calendar.date(byAdding: .minute, value: minute, to: startOfDay)
+            ?? startOfDay
     }
 
-    private static func makeSessionSeeds(relativeTo _: Date) -> [DemoSleepSessionSeed] {
+    private static func makeSessionSeeds(relativeTo _: Date)
+        -> [DemoSleepSessionSeed]
+    {
         sessionSources.enumerated().map { index, source in
             let endDayOffset = index - (sessionSources.count - 1)
             let adjustedStartMinute = adjustedStartMinute(
@@ -338,7 +450,8 @@ enum DemoSleepDataManager {
             let crossesMidnight = endMinute >= 24 * 60
 
             return DemoSleepSessionSeed(
-                startDayOffset: crossesMidnight ? endDayOffset - 1 : endDayOffset,
+                startDayOffset: crossesMidnight
+                    ? endDayOffset - 1 : endDayOffset,
                 startMinute: adjustedStartMinute,
                 endDayOffset: endDayOffset,
                 endMinute: crossesMidnight ? endMinute - (24 * 60) : endMinute
@@ -346,29 +459,46 @@ enum DemoSleepDataManager {
         }
     }
 
-    private static func adjustedStartMinute(for sourceMinute: Int, sessionIndex: Int) -> Int {
-        let softenedStartMinute = softenedNormalizedStartMinute(for: sourceMinute)
+    private static func adjustedStartMinute(
+        for sourceMinute: Int,
+        sessionIndex: Int
+    ) -> Int {
+        let softenedStartMinute = softenedNormalizedStartMinute(
+            for: sourceMinute
+        )
 
-        if let remappedRecentStartMinute = remappedRecentStartMinute(
-            from: softenedStartMinute,
-            sourceMinute: sourceMinute,
-            sessionIndex: sessionIndex
-        ) {
-            return roundedToNearestFiveMinutes(remappedRecentStartMinute)
+        if activePreset.startMinuteAdjustment == .recentAlignment {
+            if let remappedRecentStartMinute = remappedRecentStartMinute(
+                from: softenedStartMinute,
+                sourceMinute: sourceMinute,
+                sessionIndex: sessionIndex
+            ) {
+                return roundedToNearestFiveMinutes(remappedRecentStartMinute)
+            }
         }
 
         return roundedToNearestFiveMinutes(softenedStartMinute % (24 * 60))
     }
 
-    private static func softenedNormalizedStartMinute(for sourceMinute: Int) -> Int {
-        var adjustedNormalizedStartMinute = normalizedBedtimeMinute(sourceMinute)
+    private static func softenedNormalizedStartMinute(for sourceMinute: Int)
+        -> Int
+    {
+        var adjustedNormalizedStartMinute = normalizedBedtimeMinute(
+            sourceMinute
+        )
 
         if adjustedNormalizedStartMinute < normalizedLowerStartBound {
-            let difference = normalizedLowerStartBound - adjustedNormalizedStartMinute
-            adjustedNormalizedStartMinute += Int((Double(difference) * outlierAdjustmentFactor).rounded())
+            let difference =
+                normalizedLowerStartBound - adjustedNormalizedStartMinute
+            adjustedNormalizedStartMinute += Int(
+                (Double(difference) * outlierAdjustmentFactor).rounded()
+            )
         } else if adjustedNormalizedStartMinute > normalizedUpperStartBound {
-            let difference = adjustedNormalizedStartMinute - normalizedUpperStartBound
-            adjustedNormalizedStartMinute -= Int((Double(difference) * outlierAdjustmentFactor).rounded())
+            let difference =
+                adjustedNormalizedStartMinute - normalizedUpperStartBound
+            adjustedNormalizedStartMinute -= Int(
+                (Double(difference) * outlierAdjustmentFactor).rounded()
+            )
         }
 
         return adjustedNormalizedStartMinute
@@ -379,7 +509,10 @@ enum DemoSleepDataManager {
         sourceMinute: Int,
         sessionIndex: Int
     ) -> Int? {
-        let startIndex = max(sessionSources.count - recentAlignmentSessionCount, 0)
+        let startIndex = max(
+            sessionSources.count - recentAlignmentSessionCount,
+            0
+        )
         guard sessionIndex >= startIndex else { return nil }
 
         let recentSources = Array(sessionSources[startIndex...])
@@ -396,15 +529,19 @@ enum DemoSleepDataManager {
                 return lhsSoftenedStartMinute < rhsSoftenedStartMinute
             }
 
-            if recentSources[lhs].startMinute != recentSources[rhs].startMinute {
-                return recentSources[lhs].startMinute < recentSources[rhs].startMinute
+            if recentSources[lhs].startMinute != recentSources[rhs].startMinute
+            {
+                return recentSources[lhs].startMinute
+                    < recentSources[rhs].startMinute
             }
 
             return lhs < rhs
         }
 
         guard
-            let recentRank = orderedRecentIndices.firstIndex(of: localSessionIndex)
+            let recentRank = orderedRecentIndices.firstIndex(
+                of: localSessionIndex
+            )
         else {
             return softenedStartMinute % (24 * 60)
         }
@@ -413,17 +550,15 @@ enum DemoSleepDataManager {
         if orderedRecentIndices.count <= 1 {
             normalizedRank = 0.5
         } else {
-            normalizedRank = Double(recentRank) / Double(orderedRecentIndices.count - 1)
+            normalizedRank =
+                Double(recentRank) / Double(orderedRecentIndices.count - 1)
         }
 
         let mappedMinute = Int(
-            (
-                Double(recentBedtimeLowerBound)
-                    + (
-                        Double(recentBedtimeUpperBound - recentBedtimeLowerBound)
-                            * normalizedRank
-                    )
-            ).rounded()
+            (Double(recentBedtimeLowerBound)
+                + (Double(recentBedtimeUpperBound - recentBedtimeLowerBound)
+                    * normalizedRank))
+                .rounded()
         )
         let jitterSeed = (sourceMinute * 31) + (sessionIndex * 17)
         let jitterRange = (recentBedtimeJitterAmplitude * 2) + 1
@@ -439,15 +574,17 @@ enum DemoSleepDataManager {
         for sourceDurationMinutes: Int,
         sessionIndex: Int
     ) -> Int {
+        guard activePreset.durationAdjustment == .recentBoost else {
+            return sourceDurationMinutes
+        }
+
         let startIndex = max(sessionSources.count - lastFewDaysSessionCount, 0)
         guard sessionIndex >= startIndex else { return sourceDurationMinutes }
 
-        let minimumDuration = boostedRecentDurationMinimum
-            + (
-                (
-                    (sessionIndex * 17) + sourceDurationMinutes
-                ) % boostedRecentDurationPatternCount
-            ) * boostedRecentDurationStep
+        let minimumDuration =
+            boostedRecentDurationMinimum
+            + (((sessionIndex * 17) + sourceDurationMinutes)
+                % boostedRecentDurationPatternCount) * boostedRecentDurationStep
 
         return min(
             max(sourceDurationMinutes, minimumDuration),
@@ -465,12 +602,17 @@ enum DemoSleepDataManager {
     }
 
     private static var sessionSources: [DemoSleepSessionSource] {
-        leadInSessionSources + recordedSessionSources
+        switch activePreset {
+        case .rami:
+            ramiLeadInSessionSources + ramiRecordedSessionSources
+        case .healthy:
+            healthySessionSources
+        }
     }
 
     // The available export on disk spans 89 calendar days, so prepend an 11-night lead-in
     // shaped from the same early-period distribution to keep the demo at a full 100 days.
-    private static let leadInSessionSources: [DemoSleepSessionSource] = [
+    private static let ramiLeadInSessionSources: [DemoSleepSessionSource] = [
         DemoSleepSessionSource(startMinute: 85, durationMinutes: 402),
         DemoSleepSessionSource(startMinute: 145, durationMinutes: 352),
         DemoSleepSessionSource(startMinute: 170, durationMinutes: 330),
@@ -486,7 +628,7 @@ enum DemoSleepDataManager {
 
     // These preserve the real nightly durations from the exported sleep history while letting
     // the generator slightly soften only the most extreme bedtimes.
-    private static let recordedSessionSources: [DemoSleepSessionSource] = [
+    private static let ramiRecordedSessionSources: [DemoSleepSessionSource] = [
         DemoSleepSessionSource(startMinute: 100, durationMinutes: 395),
         DemoSleepSessionSource(startMinute: 156, durationMinutes: 358),
         DemoSleepSessionSource(startMinute: 179, durationMinutes: 324),
@@ -577,4 +719,57 @@ enum DemoSleepDataManager {
         DemoSleepSessionSource(startMinute: 395, durationMinutes: 465),
         DemoSleepSessionSource(startMinute: 453, durationMinutes: 347),
     ]
+
+    private static let healthySessionSources: [DemoSleepSessionSource] = {
+        let bedtimePattern = [
+            1410, 15, 1430, 35, 10, 85, 55, 1425, 25, 75, 100, 45, 1405, 60,
+        ]
+        let durationPattern = [
+            455, 440, 475, 430, 460, 420, 495, 445, 470, 435, 485, 450, 465,
+            425,
+        ]
+
+        return (0..<100).map { index in
+            var startMinute = bedtimePattern[index % bedtimePattern.count]
+            var durationMinutes = durationPattern[index % durationPattern.count]
+
+            if index < 18 {
+                startMinute += 25
+                durationMinutes -= 20
+            } else if index >= 70 {
+                startMinute -= 15
+                durationMinutes += 20
+            } else if index >= 45 {
+                startMinute -= 5
+                durationMinutes += 10
+            }
+
+            startMinute += ((((index * 19) % 7) - 3) * 5)
+            durationMinutes += ((((index * 11) % 5) - 2) * 5)
+
+            if index % 16 == 5 {
+                startMinute += 25
+                durationMinutes -= 15
+            }
+
+            if index % 19 == 8 {
+                startMinute -= 15
+                durationMinutes += 20
+            }
+
+            if index % 21 == 13 {
+                startMinute += 15
+            }
+
+            return DemoSleepSessionSource(
+                startMinute: wrappedClockMinute(startMinute),
+                durationMinutes: min(max(durationMinutes, 400), 515)
+            )
+        }
+    }()
+
+    private static func wrappedClockMinute(_ minute: Int) -> Int {
+        let dayMinutes = 24 * 60
+        return ((minute % dayMinutes) + dayMinutes) % dayMinutes
+    }
 }
