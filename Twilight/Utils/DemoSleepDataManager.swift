@@ -47,7 +47,7 @@ enum DemoSleepDataPreset {
                 "Hello👋 I'm Rami, the person behind Twilight. Feel free to explore my own sleep data over the past 100 days to get a feel for how the app works"
         case .healthy:
             return
-                "Try a steadier 100-day sample with more nights above 7 hours, healthier trends, and enough variation to still feel real."
+                "Here's how Twilight will look like if you stay consistent and "
         }
     }
 
@@ -110,6 +110,9 @@ enum DemoSleepDataManager {
     private static let boostedRecentDurationMaximum = 480
     private static let boostedRecentDurationStep = 15
     private static let boostedRecentDurationPatternCount = 7
+    private static let healthyDurationMinimum = 400
+    private static let healthyDurationMaximum = 515
+    private static let healthyDurationShorteningMinutes = 30
 
     private static var activePreset: DemoSleepDataPreset {
         DemoSleepDataPreset.active
@@ -761,9 +764,14 @@ enum DemoSleepDataManager {
                 startMinute += 15
             }
 
+            let boundedDurationMinutes = min(
+                max(durationMinutes, healthyDurationMinimum),
+                healthyDurationMaximum
+            )
+
             return DemoSleepSessionSource(
                 startMinute: wrappedClockMinute(startMinute),
-                durationMinutes: min(max(durationMinutes, 400), 515)
+                durationMinutes: boundedDurationMinutes - healthyDurationShorteningMinutes
             )
         }
     }()
