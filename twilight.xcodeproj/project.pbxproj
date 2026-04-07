@@ -16,6 +16,7 @@
 		80FF388E2D80DB540032BC5E /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 80C6CAFA2D4301B3008680F4 /* WidgetKit.framework */; };
 		80FF388F2D80DB540032BC5E /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 80C6CAFC2D4301B3008680F4 /* SwiftUI.framework */; };
 		80FF389C2D80DB560032BC5E /* TwilightWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 80FF388D2D80DB540032BC5E /* TwilightWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000012F10000000000001 /* TwilightDeviceActivityReport.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = A10000022F10000000000001 /* TwilightDeviceActivityReport.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -40,6 +41,13 @@
 			remoteGlobalIDString = 80FF388C2D80DB540032BC5E;
 			remoteInfo = TwilightWidgetExtension;
 		};
+		A100000B2F10000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 801B208D2CB363A10073E9E2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000062F10000000000001;
+			remoteInfo = TwilightDeviceActivityReport;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -52,6 +60,17 @@
 				80FF389C2D80DB560032BC5E /* TwilightWidgetExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A100000F2F10000000000001 /* Embed ExtensionKit Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			files = (
+				A10000012F10000000000001 /* TwilightDeviceActivityReport.appex in Embed ExtensionKit Extensions */,
+			);
+			name = "Embed ExtensionKit Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -69,6 +88,7 @@
 		80C6CAFC2D4301B3008680F4 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		80DBF6132CB776D100EEA8A6 /* DeviceActivity.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = DeviceActivity.framework; path = System/Library/Frameworks/DeviceActivity.framework; sourceTree = SDKROOT; };
 		80FF388D2D80DB540032BC5E /* TwilightWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TwilightWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000022F10000000000001 /* TwilightDeviceActivityReport.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = TwilightDeviceActivityReport.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -149,6 +169,22 @@
 			);
 			target = 80FF388C2D80DB540032BC5E /* TwilightWidgetExtension */;
 		};
+		A10000042F10000000000001 /* Exceptions for "TwilightDeviceActivityReport" folder in "TwilightDeviceActivityReport" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A10000062F10000000000001 /* TwilightDeviceActivityReport */;
+		};
+		A10000052F10000000000001 /* Exceptions for "Twilight" folder in "TwilightDeviceActivityReport" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Models/Schedule.swift,
+				Models/Shared.swift,
+				Utils/PhoneUsageSleepInference.swift,
+			);
+			target = A10000062F10000000000001 /* TwilightDeviceActivityReport */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -166,6 +202,7 @@
 			exceptions = (
 				807B2B8A2CC0ACCD00944D2B /* Exceptions for "Twilight" folder in "twilight" target */,
 				801C99CE2E9C9B9D000E07CD /* Exceptions for "Twilight" folder in "TwilightWidgetExtension" target */,
+				A10000052F10000000000001 /* Exceptions for "Twilight" folder in "TwilightDeviceActivityReport" target */,
 				804415942DE7E94B0000CAE4 /* Exceptions for "Twilight" folder in "TwilightDeviceMonitor" target */,
 				803899772EF736BA009988BB /* Exceptions for "Twilight" folder in "TwilightShieldConfig" target */,
 			);
@@ -187,6 +224,14 @@
 				80FF38A02D80DB560032BC5E /* Exceptions for "TwilightWidget" folder in "TwilightWidgetExtension" target */,
 			);
 			path = TwilightWidget;
+			sourceTree = "<group>";
+		};
+		A10000032F10000000000001 /* TwilightDeviceActivityReport */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A10000042F10000000000001 /* Exceptions for "TwilightDeviceActivityReport" folder in "TwilightDeviceActivityReport" target */,
+			);
+			path = TwilightDeviceActivityReport;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -242,6 +287,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000092F10000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -250,6 +302,7 @@
 			children = (
 				801B20972CB363A10073E9E2 /* Twilight */,
 				80FF38902D80DB540032BC5E /* TwilightWidget */,
+				A10000032F10000000000001 /* TwilightDeviceActivityReport */,
 				8017130C2DE6C78C00B77FE1 /* TwilightDeviceMonitor */,
 				808A3C4F2E4ACD18002A7812 /* TwilightShieldConfig */,
 				80DBF6122CB776D100EEA8A6 /* Frameworks */,
@@ -264,6 +317,7 @@
 				801B20A62CB363A20073E9E2 /* twilightTests.xctest */,
 				801B20B02CB363A20073E9E2 /* twilightUITests.xctest */,
 				80FF388D2D80DB540032BC5E /* TwilightWidgetExtension.appex */,
+				A10000022F10000000000001 /* TwilightDeviceActivityReport.appex */,
 				8017130A2DE6C78C00B77FE1 /* TwilightDeviceMonitor.appex */,
 				808A3C4A2E4ACD18002A7812 /* TwilightShieldConfig.appex */,
 			);
@@ -315,11 +369,13 @@
 				801B20912CB363A10073E9E2 /* Sources */,
 				801B20922CB363A10073E9E2 /* Frameworks */,
 				801B20932CB363A10073E9E2 /* Resources */,
+				A100000F2F10000000000001 /* Embed ExtensionKit Extensions */,
 				80DBF61D2CB776D100EEA8A6 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A100000A2F10000000000001 /* PBXTargetDependency */,
 				80FF389B2D80DB560032BC5E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
@@ -418,6 +474,28 @@
 			productReference = 80FF388D2D80DB540032BC5E /* TwilightWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A10000062F10000000000001 /* TwilightDeviceActivityReport */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A100000E2F10000000000001 /* Build configuration list for PBXNativeTarget "TwilightDeviceActivityReport" */;
+			buildPhases = (
+				A10000082F10000000000001 /* Sources */,
+				A10000092F10000000000001 /* Frameworks */,
+				A10000072F10000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000032F10000000000001 /* TwilightDeviceActivityReport */,
+			);
+			name = TwilightDeviceActivityReport;
+			packageProductDependencies = (
+			);
+			productName = TwilightDeviceActivityReport;
+			productReference = A10000022F10000000000001 /* TwilightDeviceActivityReport.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -448,6 +526,9 @@
 					80FF388C2D80DB540032BC5E = {
 						CreatedOnToolsVersion = 16.2;
 					};
+					A10000062F10000000000001 = {
+						CreatedOnToolsVersion = 17.0;
+					};
 				};
 			};
 			buildConfigurationList = 801B20902CB363A10073E9E2 /* Build configuration list for PBXProject "twilight" */;
@@ -472,6 +553,7 @@
 				801B20A52CB363A20073E9E2 /* twilightTests */,
 				801B20AF2CB363A20073E9E2 /* twilightUITests */,
 				80FF388C2D80DB540032BC5E /* TwilightWidgetExtension */,
+				A10000062F10000000000001 /* TwilightDeviceActivityReport */,
 				801713092DE6C78C00B77FE1 /* TwilightDeviceMonitor */,
 				808A3C492E4ACD18002A7812 /* TwilightShieldConfig */,
 			);
@@ -515,6 +597,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		80FF388B2D80DB540032BC5E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000072F10000000000001 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -566,6 +655,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000082F10000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -583,6 +679,11 @@
 			isa = PBXTargetDependency;
 			target = 80FF388C2D80DB540032BC5E /* TwilightWidgetExtension */;
 			targetProxy = 80FF389A2D80DB560032BC5E /* PBXContainerItemProxy */;
+		};
+		A100000A2F10000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000062F10000000000001 /* TwilightDeviceActivityReport */;
+			targetProxy = A100000B2F10000000000001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1084,6 +1185,73 @@
 			};
 			name = Release;
 		};
+		A100000C2F10000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TwilightDeviceActivityReport/TwilightDeviceActivityReport.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3V2UU7RRK9;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TwilightDeviceActivityReport/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TwilightDeviceActivityReport;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.5;
+				PRODUCT_BUNDLE_IDENTIFIER = studio.orbitlabs.twilight.SleepActivityReport;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRIP_INSTALLED_PRODUCT = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A100000D2F10000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TwilightDeviceActivityReport/TwilightDeviceActivityReport.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3V2UU7RRK9;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TwilightDeviceActivityReport/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TwilightDeviceActivityReport;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.5;
+				PRODUCT_BUNDLE_IDENTIFIER = studio.orbitlabs.twilight.SleepActivityReport;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRIP_INSTALLED_PRODUCT = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1149,6 +1317,15 @@
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
+		};
+		A100000E2F10000000000001 /* Build configuration list for PBXNativeTarget "TwilightDeviceActivityReport" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A100000C2F10000000000001 /* Debug */,
+				A100000D2F10000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 

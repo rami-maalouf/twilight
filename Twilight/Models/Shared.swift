@@ -13,6 +13,10 @@ enum SharedData {
     case completedScheduleSessions
     case pendingExternalAction
     case sleepProfileId
+    case optimalSleepMinutes
+    case optimalWakeMinutes
+    case autoTrackingMode
+    case latestSleepInferenceSnapshot
   }
 
   enum ExternalAction: String {
@@ -194,6 +198,48 @@ enum SharedData {
     }
     set {
       suite.set(newValue?.uuidString, forKey: Key.sleepProfileId.rawValue)
+    }
+  }
+
+  static var sharedOptimalSleepMinutes: Int? {
+    get {
+      let value = suite.object(forKey: Key.optimalSleepMinutes.rawValue) as? Int
+      return value
+    }
+    set {
+      suite.set(newValue, forKey: Key.optimalSleepMinutes.rawValue)
+    }
+  }
+
+  static var sharedOptimalWakeMinutes: Int? {
+    get {
+      let value = suite.object(forKey: Key.optimalWakeMinutes.rawValue) as? Int
+      return value
+    }
+    set {
+      suite.set(newValue, forKey: Key.optimalWakeMinutes.rawValue)
+    }
+  }
+
+  static var sharedAutoTrackingMode: String? {
+    get {
+      suite.string(forKey: Key.autoTrackingMode.rawValue)
+    }
+    set {
+      suite.set(newValue, forKey: Key.autoTrackingMode.rawValue)
+    }
+  }
+
+  static var latestSleepInferenceSnapshotData: Data? {
+    get {
+      suite.data(forKey: Key.latestSleepInferenceSnapshot.rawValue)
+    }
+    set {
+      if let newValue {
+        suite.set(newValue, forKey: Key.latestSleepInferenceSnapshot.rawValue)
+      } else {
+        suite.removeObject(forKey: Key.latestSleepInferenceSnapshot.rawValue)
+      }
     }
   }
 

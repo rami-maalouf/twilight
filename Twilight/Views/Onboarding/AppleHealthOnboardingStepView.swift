@@ -110,7 +110,7 @@ struct AppleHealthOnboardingStepView: View {
                 Benefit(
                     id: "privacy",
                     icon: "lock.fill",
-                    title: "Only sleep sessions, and you can change this later"
+                    title: "All of this stays on your device"
                 ),
             ]
         }
@@ -121,7 +121,7 @@ struct AppleHealthOnboardingStepView: View {
         case .denied:
             return lastErrorMessage ?? "Apple Health access is currently off for Twilight."
         case .readyToEnable, .notDetermined:
-            return "Twilight never reads extra health data here."
+            return "Sync happens locally on your device. Nothing is sent to outside servers."
         case .connected, .unavailable:
             return nil
         }
