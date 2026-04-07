@@ -36,7 +36,7 @@ enum DemoSleepDataPreset {
         case .rami:
             return "Explore Rami's sleep data"
         case .healthy:
-            return "Explore sample data"
+            return "Get a glimpse of your future stats"
         }
     }
 
@@ -47,7 +47,7 @@ enum DemoSleepDataPreset {
                 "Hello👋 I'm Rami, the person behind Twilight. Feel free to explore my own sleep data over the past 100 days to get a feel for how the app works"
         case .healthy:
             return
-                "Here's how Twilight will look like if you stay consistent and "
+                "Here's how Twilight will look like if you stay consistent and get good sleep for the next 100 days"
         }
     }
 
@@ -56,7 +56,7 @@ enum DemoSleepDataPreset {
         case .rami:
             return "Explore Rami's data"
         case .healthy:
-            return "Explore healthy sample"
+            return "Explore my data"
         }
     }
 
@@ -65,7 +65,7 @@ enum DemoSleepDataPreset {
         case .rami:
             return "Loading Rami's Data..."
         case .healthy:
-            return "Loading healthy sample..."
+            return "Loading your future data..."
         }
     }
 
