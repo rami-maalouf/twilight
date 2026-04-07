@@ -194,10 +194,8 @@ struct AppleHealthSettingsView: View {
                         if connectionState == .demo {
                             demoCard
                         } else {
-                            benefitsCard
-                            permissionsCard
+                            statusCard
                         }
-                        statusCard
 
                         if let lastErrorMessage = healthKitSyncManager.lastErrorMessage {
                             errorCard(message: lastErrorMessage)
@@ -283,10 +281,17 @@ struct AppleHealthSettingsView: View {
                     .foregroundColor(theme.textPrimary.opacity(0.8))
                     .padding(.top, 1)
 
-                Text("Your sleep logs stay in Twilight whether or not you connect Apple Health. This screen only controls syncing for completed nights.")
-                    .font(.caption)
-                    .foregroundColor(theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Your sleep logs stay in Twilight whether or not you connect Apple Health.")
+                        .font(.caption)
+                        .foregroundColor(theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text("Everything stays on your device.")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(theme.textPrimary.opacity(0.88))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(12)
             .background(theme.cardBackground.opacity(0.55))
@@ -300,75 +305,12 @@ struct AppleHealthSettingsView: View {
         .background(cardBackground(glow: accentColor))
     }
 
-    private var benefitsCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            sectionHeader(
-                icon: "sparkles.rectangle.stack.fill",
-                title: "Why connect it",
-                subtitle: "Make Apple Health feel like a natural extension of Twilight instead of another place you need to manage manually."
-            )
-
-            VStack(spacing: 12) {
-                featureRow(
-                    icon: "arrow.triangle.2.circlepath.circle.fill",
-                    color: theme.actionPrimary,
-                    title: "Automatic sync after each completed night",
-                    subtitle: "Twilight sends finished sleep sessions to Apple Health as soon as a session has both a sleep and wake time."
-                )
-                featureRow(
-                    icon: "pencil.and.scribble",
-                    color: .orange,
-                    title: "Edits and deletions stay aligned",
-                    subtitle: "Twilight reads the sleep entries it creates so changes you make in the app stay in sync."
-                )
-                featureRow(
-                    icon: "clock.arrow.circlepath",
-                    color: .pink,
-                    title: "Resync your backlog anytime",
-                    subtitle: "If you already have nights logged in Twilight, you can push your full history back into Apple Health from here."
-                )
-            }
-        }
-        .padding(20)
-        .background(cardBackground(glow: theme.actionPrimary))
-    }
-
-    private var permissionsCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            sectionHeader(
-                icon: "hand.raised.fill",
-                title: "What Twilight can access",
-                subtitle: "Only the Apple Health data needed to keep your sleep log in sync."
-            )
-
-            VStack(alignment: .leading, spacing: 12) {
-                factRow(
-                    icon: "checkmark.circle.fill",
-                    title: "Writes completed sleep sessions",
-                    subtitle: "Twilight exports the sleep sessions you finish inside the app."
-                )
-                factRow(
-                    icon: "checkmark.circle.fill",
-                    title: "Reads the matching sleep entries it created",
-                    subtitle: "That lets Twilight keep edits and deletions in sync instead of leaving stale Apple Health entries behind."
-                )
-                factRow(
-                    icon: "checkmark.circle.fill",
-                    title: "You stay in control",
-                    subtitle: "You can turn syncing off from this screen at any time without removing your local Twilight logs."
-                )
-            }
-        }
-        .padding(20)
-        .background(cardBackground(glow: .red))
-    }
-
     private var statusCard: some View {
         VStack(alignment: .leading, spacing: 16) {
             sectionHeader(
                 icon: "waveform.path.ecg.text.page.fill",
-                title: "Current status",
-                subtitle: "This is the live state of Twilight's Apple Health connection right now."
+                title: "Connection",
+                subtitle: "A quick view of your Apple Health sync."
             )
 
             HStack {
@@ -384,31 +326,10 @@ struct AppleHealthSettingsView: View {
                 .foregroundColor(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if connectionState == .readyToEnable {
+            if let connectionHint {
                 tipCallout(
-                    icon: "bolt.fill",
-                    text: "Permission is already granted, so turning sync back on is immediate."
-                )
-            }
-
-            if connectionState == .denied {
-                tipCallout(
-                    icon: "gearshape.fill",
-                    text: "Open the iPhone Settings app, then re-enable Health access for Twilight."
-                )
-            }
-
-            if connectionState == .connected {
-                tipCallout(
-                    icon: "checkmark.seal.fill",
-                    text: "Twilight will keep syncing completed sleep sessions in the background whenever you finish a night."
-                )
-            }
-
-            if connectionState == .demo {
-                tipCallout(
-                    icon: "sparkles",
-                    text: "If you want Apple Health sync later, exit the demo and keep going in Twilight with your own Sleep profile."
+                    icon: connectionHint.icon,
+                    text: connectionHint.text
                 )
             }
         }
@@ -468,6 +389,19 @@ struct AppleHealthSettingsView: View {
                     disableSync()
                 }
             }
+        }
+    }
+
+    private var connectionHint: (icon: String, text: String)? {
+        switch connectionState {
+        case .readyToEnable:
+            return ("bolt.fill", "Permission is already granted, so you can turn sync back on right away.")
+        case .denied:
+            return ("gearshape.fill", "Re-enable Health access for Twilight in the Settings app.")
+        case .connected:
+            return ("checkmark.seal.fill", "Twilight will keep completed nights in sync automatically.")
+        default:
+            return nil
         }
     }
 

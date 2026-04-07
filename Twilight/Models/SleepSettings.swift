@@ -12,6 +12,7 @@ final class SleepSettings: ObservableObject {
     private let kIsOnboarded = "isOnboarded"
     private let kWindDownReminderEnabled = "windDownReminderEnabled"
     private let kHealthSyncEnabled = "healthSyncEnabled"
+    private let kAutoTrackingMode = "autoTrackingMode"
 
     @Published var isOnboarded: Bool {
         didSet {
@@ -24,10 +25,12 @@ final class SleepSettings: ObservableObject {
             return dateFromMinutes(storedSleepMinutes())
         }
         set {
+            objectWillChange.send()
             let minutes = minutesFromDate(newValue)
             UserDefaults.standard.set(minutes, forKey: kOptimalSleepMinutes)
             // Keep the legacy key populated for compatibility.
             UserDefaults.standard.set(dateFromMinutes(minutes), forKey: kOptimalSleepTime)
+            SharedData.sharedOptimalSleepMinutes = minutes
         }
     }
 
@@ -36,10 +39,12 @@ final class SleepSettings: ObservableObject {
             return dateFromMinutes(storedWakeMinutes())
         }
         set {
+            objectWillChange.send()
             let minutes = minutesFromDate(newValue)
             UserDefaults.standard.set(minutes, forKey: kOptimalWakeMinutes)
             // Keep the legacy key populated for compatibility.
             UserDefaults.standard.set(dateFromMinutes(minutes), forKey: kOptimalWakeTime)
+            SharedData.sharedOptimalWakeMinutes = minutes
         }
     }
 
@@ -74,6 +79,7 @@ final class SleepSettings: ObservableObject {
             return UserDefaults.standard.bool(forKey: kWindDownReminderEnabled)
         }
         set {
+            objectWillChange.send()
             UserDefaults.standard.set(newValue, forKey: kWindDownReminderEnabled)
         }
     }
@@ -99,6 +105,26 @@ final class SleepSettings: ObservableObject {
         }
     }
 
+    var autoTrackingMode: AutoTrackingMode {
+        get {
+            guard
+                let rawValue = UserDefaults.standard.string(forKey: kAutoTrackingMode),
+                let mode = AutoTrackingMode(rawValue: rawValue)
+            else {
+                return .manual
+            }
+            return mode
+        }
+        set {
+            objectWillChange.send()
+            UserDefaults.standard.set(newValue.rawValue, forKey: kAutoTrackingMode)
+            SharedData.sharedAutoTrackingMode = newValue.rawValue
+            if newValue == .manual {
+                SharedData.latestSleepInferenceSnapshotData = nil
+            }
+        }
+    }
+
     private init() {
         self.isOnboarded = UserDefaults.standard.bool(forKey: kIsOnboarded)
         SharedData.sharedSleepProfileId = sleepProfileId
@@ -113,6 +139,10 @@ final class SleepSettings: ObservableObject {
            let legacyWake = UserDefaults.standard.object(forKey: kOptimalWakeTime) as? Date {
             UserDefaults.standard.set(minutesFromDate(legacyWake), forKey: kOptimalWakeMinutes)
         }
+
+        SharedData.sharedOptimalSleepMinutes = storedSleepMinutes()
+        SharedData.sharedOptimalWakeMinutes = storedWakeMinutes()
+        SharedData.sharedAutoTrackingMode = autoTrackingMode.rawValue
     }
 
     private func storedSleepMinutes() -> Int {

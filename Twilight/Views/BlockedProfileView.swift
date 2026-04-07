@@ -126,6 +126,7 @@ struct BlockedProfileView: View {
     @State private var showingSleepTips = false
     @State private var showingSupportView = false
     @State private var showingDataExport = false
+    @State private var showingAppleHealthSettings = false
 
     @State private var selectedActivity = FamilyActivitySelection()
     @State private var selectedStrategy: BlockingStrategy? = nil
@@ -217,6 +218,15 @@ struct BlockedProfileView: View {
 
     private var isDemoSleepProfile: Bool {
         DemoSleepDataManager.isCurrentProfileDemo(profile?.id ?? sleepSettings.sleepProfileId)
+    }
+
+    private var automaticTrackingBinding: Binding<Bool> {
+        Binding(
+            get: { sleepSettings.autoTrackingMode.isPhoneUsageEstimateEnabled },
+            set: { isEnabled in
+                sleepSettings.autoTrackingMode = isEnabled ? .phoneUsageEstimate : .manual
+            }
+        )
     }
 
     init(
@@ -421,6 +431,28 @@ struct BlockedProfileView: View {
                         //     isOn: $useSleepSchedule,
                         //     isDisabled: isBlocking
                         // )
+                    }
+
+                    Section("Tracking") {
+                        CustomToggle(
+                            title: "Automatic Wake Detection",
+                            description:
+                                "Estimate when you woke up from sustained iPhone usage after a quiet night. Twilight will ask you to review the suggestion before it becomes a sleep log.",
+                            isOn: automaticTrackingBinding,
+                            isDisabled: isDemoSleepProfile,
+                            errorMessage: isDemoSleepProfile
+                                ? "Automatic tracking is unavailable while demo sleep data is active."
+                                : nil,
+                            analyticsEvent:
+                                "Settings.Tracking.AutoWakeDetection.Toggled",
+                            analyticsParameters: analyticsContext
+                        )
+
+                        if automaticTrackingBinding.wrappedValue {
+                            Text("Twilight only saves an estimate after you confirm or edit it on the Home screen.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
 
                     // App blocking UI removed
@@ -675,8 +707,9 @@ struct BlockedProfileView: View {
                         }
                     }
                     Section("Apple Health") {
-                        NavigationLink {
-                            AppleHealthSettingsView()
+                        Button {
+                            track("Settings.AppleHealth.Opened")
+                            showingAppleHealthSettings = true
                         } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack(spacing: 10) {
@@ -691,6 +724,10 @@ struct BlockedProfileView: View {
                                     Text(healthKitStatusLabel)
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(healthKitStatusColor)
+
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
                                 }
 
                                 Text(healthKitSummaryText)
@@ -702,9 +739,7 @@ struct BlockedProfileView: View {
                             .padding(.vertical, 4)
                             .contentShape(Rectangle())
                         }
-                        .simultaneousGesture(TapGesture().onEnded {
-                            track("Settings.AppleHealth.Opened")
-                        })
+                        .buttonStyle(.plain)
                     }
                     Section {
                         Link(
@@ -987,6 +1022,9 @@ struct BlockedProfileView: View {
             }
             .sheet(isPresented: isDataExportPresented) {
                 BlockedProfileDataExportView()
+            }
+            .navigationDestination(isPresented: $showingAppleHealthSettings) {
+                AppleHealthSettingsView()
             }
             .background(
                 TextFieldAlert(

@@ -15,7 +15,8 @@ private let container: ModelContainer = {
   do {
     return try ModelContainer(
       for: BlockedProfileSession.self,
-      BlockedProfiles.self
+      BlockedProfiles.self,
+      SleepInferenceCandidate.self
     )
   } catch {
     fatalError("Couldn't create ModelContainer: \(error)")

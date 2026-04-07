@@ -1,4 +1,5 @@
 import Charts
+import DeviceActivity
 import SwiftData
 import SwiftUI
 
@@ -13,6 +14,8 @@ struct SleepDashboardView: View {
     @Query private var profiles: [BlockedProfiles]
     @Query(sort: \BlockedProfileSession.startTime, order: .reverse) private
         var sessions: [BlockedProfileSession]
+    @Query(sort: \SleepInferenceCandidate.generatedAt, order: .reverse) private
+        var inferenceCandidates: [SleepInferenceCandidate]
 
     @State private var viewMode: ViewMode = .week
     @State private var showingMetricsInfo = false
@@ -22,6 +25,10 @@ struct SleepDashboardView: View {
     @State private var currentStreak: Int = 0
     @State private var durationChangePercent: Double? = nil
     @State private var currentGreeting: String = ""
+    @State private var reportReloadID = UUID()
+    @State private var isProcessingInference = false
+    @State private var inferenceErrorMessage: String?
+    @State private var editingInferenceDraft: SleepInferenceEditDraft?
 
     enum ViewMode: String, CaseIterable, Identifiable {
         case week = "Week"
@@ -56,6 +63,42 @@ struct SleepDashboardView: View {
         ThemeManager.shared.currentTheme(for: colorScheme)
     }
 
+    private var isDemoSleepProfile: Bool {
+        DemoSleepDataManager.isCurrentProfileDemo(sleepProfile?.id ?? sleepSettings.sleepProfileId)
+    }
+
+    private var optimalSleepMinutes: Int {
+        minutesSinceStartOfDay(sleepSettings.optimalSleepTime)
+    }
+
+    private var optimalWakeMinutes: Int {
+        minutesSinceStartOfDay(sleepSettings.optimalWakeTime)
+    }
+
+    private var autoTrackingReportFilter: DeviceActivityFilter? {
+        guard
+            sleepSettings.autoTrackingMode.isPhoneUsageEstimateEnabled,
+            !isDemoSleepProfile,
+            sleepProfile != nil,
+            let sleepDate = PhoneUsageSleepInferenceEngine.latestCompletedSleepDate(
+                optimalSleepMinutes: optimalSleepMinutes,
+                optimalWakeMinutes: optimalWakeMinutes
+            ),
+            let window = PhoneUsageSleepInferenceEngine.analysisWindow(
+                for: sleepDate,
+                optimalSleepMinutes: optimalSleepMinutes,
+                optimalWakeMinutes: optimalWakeMinutes
+            )
+        else {
+            return nil
+        }
+
+        return DeviceActivityFilter(
+            segment: .hourly(during: window),
+            devices: .all
+        )
+    }
+
     private struct SessionRefreshToken: Equatable {
         let id: String
         let startTime: Date
@@ -81,6 +124,18 @@ struct SleepDashboardView: View {
                 startTimeZoneIdentifier: session.startTimeZoneIdentifier,
                 endTimeZoneIdentifier: session.endTimeZoneIdentifier
             )
+        }
+    }
+
+    private var pendingInferenceCandidate: SleepInferenceCandidate? {
+        guard let profileID = sleepProfile?.id else {
+            return nil
+        }
+
+        return inferenceCandidates.first { candidate in
+            candidate.blockedProfileID == profileID
+                && candidate.status == .pending
+                && !candidateHasConfirmedSession(candidate)
         }
     }
 
@@ -147,6 +202,14 @@ struct SleepDashboardView: View {
                 StarfieldView(starCount: 40, showShootingStars: true)
                     .ignoresSafeArea()
 
+                if let autoTrackingReportFilter {
+                    AutomaticSleepTrackingReportHost(
+                        filter: autoTrackingReportFilter,
+                        reloadID: reportReloadID,
+                        onRefreshAttempt: refreshInferenceCandidate
+                    )
+                }
+
                 ScrollView {
                     VStack(spacing: 16) {
                         // Header
@@ -172,6 +235,28 @@ struct SleepDashboardView: View {
                             Spacer()
                         }
                         .padding(.horizontal)
+
+                        if let pendingInferenceCandidate {
+                            AutomaticSleepEstimateCard(
+                                candidate: pendingInferenceCandidate,
+                                isBusy: isProcessingInference,
+                                onSave: {
+                                    track("Dashboard.AutoTracking.SaveTapped")
+                                    startAcceptInferenceCandidate(pendingInferenceCandidate)
+                                },
+                                onEdit: {
+                                    track("Dashboard.AutoTracking.EditTapped")
+                                    editingInferenceDraft = SleepInferenceEditDraft(
+                                        candidate: pendingInferenceCandidate
+                                    )
+                                },
+                                onDismiss: {
+                                    track("Dashboard.AutoTracking.DismissTapped")
+                                    dismissInferenceCandidate(pendingInferenceCandidate)
+                                }
+                            )
+                            .padding(.horizontal)
+                        }
 
                             // Analytics Section
                         VStack(alignment: .leading, spacing: 16) {
@@ -395,6 +480,30 @@ struct SleepDashboardView: View {
                     .presentationDetents([.fraction(0.6), .large])
                     .presentationDragIndicator(.visible)
             }
+            .sheet(item: $editingInferenceDraft) { draft in
+                SleepInferenceReviewSheet(candidate: draft.candidate) { start, end in
+                    try await acceptInferenceCandidate(
+                        draft.candidate,
+                        start: start,
+                        end: end
+                    )
+                }
+            }
+            .alert(
+                "Couldn't Save Estimate",
+                isPresented: Binding(
+                    get: { inferenceErrorMessage != nil },
+                    set: { newValue in
+                        if !newValue {
+                            inferenceErrorMessage = nil
+                        }
+                    }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(inferenceErrorMessage ?? "An unknown error occurred.")
+            }
             .onAppear {
                 track(
                     "Dashboard.Viewed",
@@ -402,6 +511,8 @@ struct SleepDashboardView: View {
                 )
                 updateGreeting()
                 updateChartData()
+                refreshInferenceCandidate()
+                triggerAutomaticTrackingRefresh()
             }
             .onChange(of: viewMode) { _, newValue in
                 Analytics.track(
@@ -412,15 +523,28 @@ struct SleepDashboardView: View {
             .onChange(of: profileSessionRefreshTokens) { _, _ in
                 updateChartData()
                 updateGreeting()
+                refreshInferenceCandidate()
             }
             .onChange(of: scenePhase) { _, newPhase in
                 guard newPhase == .active else { return }
                 updateChartData()
                 updateGreeting()
+                refreshInferenceCandidate()
+                triggerAutomaticTrackingRefresh()
             }
             .onChange(of: strategyManager.activeSession) { _, _ in
                 updateChartData()
                 updateGreeting()
+            }
+            .onChange(of: sleepSettings.autoTrackingMode.rawValue) { _, _ in
+                refreshInferenceCandidate()
+                triggerAutomaticTrackingRefresh()
+            }
+            .onChange(of: sleepSettings.optimalSleepTime) { _, _ in
+                triggerAutomaticTrackingRefresh()
+            }
+            .onChange(of: sleepSettings.optimalWakeTime) { _, _ in
+                triggerAutomaticTrackingRefresh()
             }
         }
     }
@@ -483,6 +607,70 @@ struct SleepDashboardView: View {
             optimalSleepTime: sleepSettings.optimalSleepTime,
             optimalWakeTime: sleepSettings.optimalWakeTime,
             isSleeping: isSleeping
+        )
+    }
+
+    private func minutesSinceStartOfDay(_ date: Date) -> Int {
+        let components = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return ((components.hour ?? 0) * 60) + (components.minute ?? 0)
+    }
+
+    private func candidateHasConfirmedSession(_ candidate: SleepInferenceCandidate) -> Bool {
+        profileSessions.contains { session in
+            Calendar.current.isDate(session.sleepDate, inSameDayAs: candidate.sleepDate)
+        }
+    }
+
+    private func refreshInferenceCandidate() {
+        SleepInferenceManager.refreshCandidateFromSharedSnapshot(in: context)
+    }
+
+    private func triggerAutomaticTrackingRefresh() {
+        guard autoTrackingReportFilter != nil else {
+            return
+        }
+
+        reportReloadID = UUID()
+    }
+
+    @MainActor
+    private func dismissInferenceCandidate(_ candidate: SleepInferenceCandidate) {
+        SleepInferenceManager.dismiss(candidate, in: context)
+    }
+
+    @MainActor
+    private func startAcceptInferenceCandidate(
+        _ candidate: SleepInferenceCandidate,
+        start: Date? = nil,
+        end: Date? = nil
+    ) {
+        Task { @MainActor in
+            do {
+                try await acceptInferenceCandidate(candidate, start: start, end: end)
+            } catch {
+                inferenceErrorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    @MainActor
+    private func acceptInferenceCandidate(
+        _ candidate: SleepInferenceCandidate,
+        start: Date? = nil,
+        end: Date? = nil
+    ) async throws {
+        guard !isProcessingInference else {
+            return
+        }
+
+        isProcessingInference = true
+        defer { isProcessingInference = false }
+
+        _ = try await SleepInferenceManager.accept(
+            candidate,
+            start: start,
+            end: end,
+            in: context
         )
     }
 }
