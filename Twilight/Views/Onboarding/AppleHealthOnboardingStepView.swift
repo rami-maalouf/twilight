@@ -57,7 +57,7 @@ struct AppleHealthOnboardingStepView: View {
         case .connected:
             return "Apple Health connected"
         case .readyToEnable, .notDetermined:
-            return "Connect Apple Health"
+            return "Sync with Apple Health"
         case .denied:
             return "Apple Health needs permission"
         case .unavailable:
@@ -72,7 +72,7 @@ struct AppleHealthOnboardingStepView: View {
         case .readyToEnable:
             return "Permission is already granted. Turn syncing back on whenever you want."
         case .notDetermined:
-            return "Save completed sleep sessions to Apple Health. Connect now or skip for later."
+            return "Save completed sleep sessions to Apple Health. Continue to review Apple's permission request."
         case .denied:
             return "Access is off for Twilight. Enable it in Settings or continue without it."
         case .unavailable:
@@ -134,7 +134,7 @@ struct AppleHealthOnboardingStepView: View {
         case .readyToEnable:
             return isConnecting ? "Turning on sync..." : "Turn on Apple Health sync"
         case .notDetermined:
-            return isConnecting ? "Connecting..." : "Connect Apple Health"
+            return isConnecting ? "Continuing..." : "Continue"
         case .denied:
             return "Open Settings"
         }
@@ -243,6 +243,7 @@ struct AppleHealthOnboardingStepView: View {
             primaryAction
             secondaryAction
         }
+        .frame(maxWidth: 640)
         .fadeInSlide(delay: 0.38, slideOffset: 18, duration: 0.5)
         .padding(.horizontal)
         .padding(.top, 12)
@@ -322,7 +323,11 @@ struct AppleHealthOnboardingStepView: View {
             })
         case .readyToEnable, .notDetermined:
             Button {
-                Analytics.track("Onboarding.AppleHealth.Connect.Tapped")
+                Analytics.track(
+                    screenState == .notDetermined
+                        ? "Onboarding.AppleHealth.Continue.Tapped"
+                        : "Onboarding.AppleHealth.Connect.Tapped"
+                )
                 onConnect()
             } label: {
                 HStack(spacing: 10) {
@@ -366,15 +371,17 @@ struct AppleHealthOnboardingStepView: View {
         switch screenState {
         case .connected, .unavailable:
             SwiftUI.EmptyView()
-        case .readyToEnable, .notDetermined, .denied:
+        case .readyToEnable, .denied:
             NavigationLink(value: OnboardingStep.sleepSchedule) {
-                Text("Skip for now")
+                Text("Continue without Apple Health")
                     .font(.subheadline)
                     .foregroundColor(theme.textSecondary)
             }
             .simultaneousGesture(TapGesture().onEnded {
                 Analytics.track("Onboarding.AppleHealth.Skip.Tapped")
             })
+        case .notDetermined:
+            SwiftUI.EmptyView()
         }
     }
 }

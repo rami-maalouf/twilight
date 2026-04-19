@@ -131,6 +131,8 @@ struct SleepOnboardingView: View {
                     : "Onboarding.AppleHealth.Denied",
                 with: ["status": healthKitSyncManager.authorizationState.rawValue]
             )
+
+            advanceFromAppleHealth()
         }
     }
 
@@ -214,6 +216,12 @@ struct SleepOnboardingView: View {
 
             isImportingDemoData = false
         }
+    }
+
+    @MainActor
+    private func advanceFromAppleHealth() {
+        guard path.last == .appleHealth else { return }
+        path.append(.sleepSchedule)
     }
 }
 
