@@ -28,6 +28,7 @@ struct SleepDashboardView: View {
         case week = "Week"
         case movingAverage = "7-Night Avg"
         case alignment = "Score"
+        case coreAlignment = "Core"
 
         var id: String { self.rawValue }
     }
@@ -154,35 +155,20 @@ struct SleepDashboardView: View {
                         // Header
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(
-                                    currentGreeting.isEmpty
-                                        ? (isSleeping
-                                            ? "Good Night 🌙" : "Good Morning ☀️")
-                                        : currentGreeting
-                                )
-                                .font(.largeTitle)
-                                .bold()
-                                .foregroundColor(theme.textPrimary)
-                                .onTapGesture {
-                                    track("Dashboard.Greeting.Tapped")
-                                    shuffleGreeting()
-                                }
-                                Text(Date(), style: .date)
-                                    .font(.subheadline)
-                                    .foregroundColor(theme.textSecondary)
-                            }
-                            Spacer()
-                        }
-                        .padding(.horizontal)
-
-                            // Analytics Section
-                        VStack(alignment: .leading, spacing: 16) {
-                            HStack {
-                                HStack(spacing: 6) {
-                                    Text("Analytics")
-                                        .font(.title2)
-                                        .bold()
-                                        .foregroundColor(theme.textPrimary)
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text(
+                                        currentGreeting.isEmpty
+                                            ? (isSleeping
+                                                ? "Good Night 🌙" : "Good Morning ☀️")
+                                            : currentGreeting
+                                    )
+                                    .font(.largeTitle)
+                                    .bold()
+                                    .foregroundColor(theme.textPrimary)
+                                    .onTapGesture {
+                                        track("Dashboard.Greeting.Tapped")
+                                        shuffleGreeting()
+                                    }
 
                                     Button(action: {
                                         track("Dashboard.MetricsInfo.Opened")
@@ -194,6 +180,17 @@ struct SleepDashboardView: View {
                                     }
                                 }
 
+                                Text(Date(), style: .date)
+                                    .font(.subheadline)
+                                    .foregroundColor(theme.textSecondary)
+                            }
+                            Spacer()
+                        }
+                        .padding(.horizontal)
+
+                            // Analytics Section
+                        VStack(alignment: .leading, spacing: 16) {
+                            HStack {
                                 Spacer()
                                 Picker("View Mode", selection: $viewMode) {
                                     ForEach(ViewMode.allCases) { mode in
@@ -201,7 +198,7 @@ struct SleepDashboardView: View {
                                     }
                                 }
                                 .pickerStyle(.segmented)
-                                .frame(width: 280)
+                                .frame(width: 310)
                             }
                             .padding(.horizontal)
 
@@ -224,6 +221,15 @@ struct SleepDashboardView: View {
                             case .alignment:
                                 HomeSleepAlignmentCard(
                                     series: alignmentSeries,
+                                    title: "Sleep Alignment Score",
+                                    includesTimingAndPhase: true,
+                                    theme: theme
+                                )
+                            case .coreAlignment:
+                                HomeSleepAlignmentCard(
+                                    series: alignmentSeries,
+                                    title: "Core Sleep Score",
+                                    includesTimingAndPhase: false,
                                     theme: theme
                                 )
                             }
@@ -502,30 +508,63 @@ struct SleepDashboardView: View {
 
 private struct HomeSleepAlignmentCard: View {
     let series: [SleepAlignmentScorePoint]
+    let title: String
+    let includesTimingAndPhase: Bool
     let theme: AppTheme
 
     @State private var selectedDate: Date?
+
+    private let maximumScore = 100.0
+    private let targetScore = 70.0
+    private let ignoredComponentThreshold = 0.05
 
     fileprivate struct AlignmentComponent: Identifiable {
         let id: String
         let title: String
         let score: Double
         let tint: Color
+        let isIgnored: Bool
     }
 
-    private var plottedSeries: [SleepAlignmentScorePoint] {
-        series
+    private struct AlignmentDisplayPoint: Identifiable {
+        var id: Date { date }
+        let date: Date
+        let dailyScore: Double
+        let trendScore: Double
+        let source: SleepAlignmentScorePoint
     }
 
-    private var latestPoint: SleepAlignmentScorePoint? {
+    private var plottedSeries: [AlignmentDisplayPoint] {
+        var previousTrendScore: Double?
+        return series.map { point in
+            let dailyScore = compositeScore(for: point)
+            let trendScore =
+                if let previousTrendScore {
+                    (0.8 * previousTrendScore) + (0.2 * dailyScore)
+                } else {
+                    dailyScore
+                }
+
+            previousTrendScore = trendScore
+
+            return AlignmentDisplayPoint(
+                date: point.date,
+                dailyScore: dailyScore,
+                trendScore: trendScore,
+                source: point
+            )
+        }
+    }
+
+    private var latestPoint: AlignmentDisplayPoint? {
         plottedSeries.last
     }
 
-    private var selectedPoint: SleepAlignmentScorePoint? {
+    private var selectedPoint: AlignmentDisplayPoint? {
         nearestPoint(to: selectedDate) ?? latestPoint
     }
 
-    private var weekAgoPoint: SleepAlignmentScorePoint? {
+    private var weekAgoPoint: AlignmentDisplayPoint? {
         guard plottedSeries.count > 7 else { return nil }
         return plottedSeries[plottedSeries.count - 8]
     }
@@ -563,7 +602,9 @@ private struct HomeSleepAlignmentCard: View {
 
     private var weakestComponent: AlignmentComponent? {
         guard let selectedPoint else { return nil }
-        return components(for: selectedPoint).min { $0.score < $1.score }
+        return components(for: selectedPoint.source)
+            .filter { !$0.isIgnored }
+            .min { $0.score < $1.score }
     }
 
     private var selectionBinding: Binding<Date?> {
@@ -578,7 +619,7 @@ private struct HomeSleepAlignmentCard: View {
         }
     }
 
-    private func nearestPoint(to date: Date?) -> SleepAlignmentScorePoint? {
+    private func nearestPoint(to date: Date?) -> AlignmentDisplayPoint? {
         guard let date else { return nil }
         return plottedSeries.min(by: {
             abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
@@ -586,32 +627,76 @@ private struct HomeSleepAlignmentCard: View {
     }
 
     private func components(for point: SleepAlignmentScorePoint) -> [AlignmentComponent] {
-        [
+        let components = [
             AlignmentComponent(
                 id: "duration",
                 title: "Duration",
                 score: point.durationScore,
-                tint: theme.actionPrimary
+                tint: theme.actionPrimary,
+                isIgnored: isIgnored(point.durationScore)
             ),
             AlignmentComponent(
                 id: "timing",
                 title: "Timing",
                 score: point.timingScore,
-                tint: .green
+                tint: .green,
+                isIgnored: isIgnored(point.timingScore)
             ),
             AlignmentComponent(
                 id: "phase",
                 title: "Phase",
                 score: point.phaseScore,
-                tint: .indigo
+                tint: .indigo,
+                isIgnored: isIgnored(point.phaseScore)
             ),
             AlignmentComponent(
                 id: "consistency",
                 title: "Consistency",
                 score: point.consistencyScore,
-                tint: .orange
+                tint: .orange,
+                isIgnored: isIgnored(point.consistencyScore)
             ),
         ]
+
+        guard !includesTimingAndPhase else { return components }
+        return components.filter { $0.id == "duration" || $0.id == "consistency" }
+    }
+
+    private func compositeScore(for point: SleepAlignmentScorePoint) -> Double {
+        if includesTimingAndPhase {
+            return extrapolatedCompositeScore([
+                (score: point.durationScore, weight: 0.35),
+                (score: point.timingScore, weight: 0.30),
+                (score: point.phaseScore, weight: 0.20),
+                (score: point.consistencyScore, weight: 0.15),
+            ])
+        }
+
+        return extrapolatedCompositeScore([
+            (score: point.durationScore, weight: 0.35),
+            (score: point.consistencyScore, weight: 0.15),
+        ])
+    }
+
+    private func extrapolatedCompositeScore(_ components: [(score: Double, weight: Double)])
+        -> Double
+    {
+        let activeComponents = components.compactMap { component -> (score: Double, weight: Double)? in
+            let score = min(max(component.score, 0), 1)
+            guard score > ignoredComponentThreshold, component.weight > 0 else { return nil }
+            return (score: score, weight: component.weight)
+        }
+        let activeWeight = activeComponents.reduce(0.0) { $0 + $1.weight }
+        guard activeWeight > 0 else { return 0 }
+
+        let weightedScore = activeComponents.reduce(1.0) { product, component in
+            product * pow(component.score, component.weight / activeWeight)
+        }
+        return min(max(weightedScore * maximumScore, 0), maximumScore)
+    }
+
+    private func isIgnored(_ score: Double) -> Bool {
+        score >= 0 && score <= ignoredComponentThreshold
     }
 
     private func formatScore(_ value: Double?) -> String {
@@ -628,7 +713,7 @@ private struct HomeSleepAlignmentCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Sleep Alignment Score")
+                Text(title)
                     .font(.headline)
                     .foregroundColor(theme.textPrimary)
 
@@ -675,7 +760,11 @@ private struct HomeSleepAlignmentCard: View {
                             x: .value("Date", point.date, unit: .day),
                             y: .value("Daily score", point.dailyScore)
                         )
-                        .foregroundStyle(theme.actionPrimary.opacity(0.28))
+                        .foregroundStyle(
+                            point.dailyScore >= targetScore
+                                ? .green.opacity(0.68)
+                                : theme.actionPrimary.opacity(0.28)
+                        )
                     }
 
                     ForEach(plottedSeries) { point in
@@ -688,7 +777,7 @@ private struct HomeSleepAlignmentCard: View {
                         .interpolationMethod(.catmullRom)
                     }
 
-                    RuleMark(y: .value("Excellent", 85))
+                    RuleMark(y: .value("Target", targetScore))
                         .foregroundStyle(.green.opacity(0.65))
                         .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
 
@@ -708,7 +797,7 @@ private struct HomeSleepAlignmentCard: View {
                 .chartXSelection(value: selectionBinding)
                 .chartYScale(domain: 0...100)
                 .chartYAxis {
-                    AxisMarks(position: .leading, values: [0, 25, 50, 75, 100]) { value in
+                    AxisMarks(position: .leading, values: [0, 25, 50, 70, 100]) { value in
                         if let score = value.as(Int.self) {
                             AxisValueLabel("\(score)")
                         }
@@ -733,14 +822,14 @@ private struct HomeSleepAlignmentCard: View {
 
                     Spacer()
 
-                    Text("85+ excellent")
+                    Text("70 target")
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.green)
                 }
 
                 if let selectedPoint {
                     VStack(spacing: 8) {
-                        ForEach(components(for: selectedPoint)) { component in
+                        ForEach(components(for: selectedPoint.source)) { component in
                             AlignmentComponentRow(component: component, theme: theme)
                         }
                     }
@@ -785,12 +874,13 @@ private struct AlignmentComponentRow: View {
             ProgressView(value: component.score, total: 1.0)
                 .tint(component.tint)
                 .progressViewStyle(.linear)
+                .opacity(component.isIgnored ? 0.45 : 1.0)
 
-            Text("\(Int(percent.rounded()))")
+            Text(component.isIgnored ? "Ignored" : "\(Int(percent.rounded()))")
                 .font(.caption.weight(.semibold))
-                .foregroundColor(theme.textPrimary)
+                .foregroundColor(component.isIgnored ? theme.textSecondary : theme.textPrimary)
                 .monospacedDigit()
-                .frame(width: 28, alignment: .trailing)
+                .frame(width: 48, alignment: .trailing)
         }
     }
 }

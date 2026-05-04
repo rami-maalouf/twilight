@@ -91,6 +91,7 @@ struct SleepAlignmentScorePoint: Identifiable {
 @MainActor
 struct SleepMetricsAnalyzer {
     private let calendar = Calendar.current
+    private let minimumIncludedComponentScore = 0.05
 
     let records: [SleepNightRecord]
     let targetDurationHours: Double
@@ -411,7 +412,8 @@ struct SleepMetricsAnalyzer {
     func sleepAlignmentSeries(
         _ records: [SleepNightRecord],
         consistencyWindow: Int = 14,
-        trendAlpha: Double = 0.2
+        trendAlpha: Double = 0.2,
+        maximumScore: Double = 100.0
     ) -> [SleepAlignmentScorePoint] {
         guard !records.isEmpty, targetDurationHours > 0 else { return [] }
         guard let targetSleepOffset else { return [] }
@@ -439,11 +441,12 @@ struct SleepMetricsAnalyzer {
             let windowStart = max(records.startIndex, index - consistencyWindow + 1)
             let consistencyScore = consistencyAlignmentScore(records[windowStart...index])
 
-            let dailyScore = 100.0
-                * pow(durationScore, 0.35)
-                * pow(timingScore, 0.30)
-                * pow(phaseScore, 0.20)
-                * pow(consistencyScore, 0.15)
+            let dailyScore = maximumScore * extrapolatedAlignmentScore([
+                (score: durationScore, weight: 0.35),
+                (score: timingScore, weight: 0.30),
+                (score: phaseScore, weight: 0.20),
+                (score: consistencyScore, weight: 0.15),
+            ])
             let trendScore =
                 if let previousTrendScore {
                     ((1.0 - trendAlpha) * previousTrendScore) + (trendAlpha * dailyScore)
@@ -455,8 +458,8 @@ struct SleepMetricsAnalyzer {
 
             return SleepAlignmentScorePoint(
                 date: record.date,
-                dailyScore: clampedScore(dailyScore),
-                trendScore: clampedScore(trendScore),
+                dailyScore: clampedScore(dailyScore, maximumScore: maximumScore),
+                trendScore: clampedScore(trendScore, maximumScore: maximumScore),
                 durationScore: durationScore,
                 timingScore: timingScore,
                 phaseScore: phaseScore,
@@ -758,6 +761,22 @@ struct SleepMetricsAnalyzer {
         )
     }
 
+    private func extrapolatedAlignmentScore(_ components: [(score: Double, weight: Double)])
+        -> Double
+    {
+        let activeComponents = components.compactMap { component -> (score: Double, weight: Double)? in
+            let score = clamp(component.score, lower: 0, upper: 1)
+            guard score > minimumIncludedComponentScore, component.weight > 0 else { return nil }
+            return (score: score, weight: component.weight)
+        }
+        let activeWeight = activeComponents.reduce(0.0) { $0 + $1.weight }
+        guard activeWeight > 0 else { return 0 }
+
+        return activeComponents.reduce(1.0) { product, component in
+            product * pow(component.score, component.weight / activeWeight)
+        }
+    }
+
     private func standardDeviation(_ values: [Double]) -> Double {
         guard values.count >= 2 else { return 0 }
         let mean = values.reduce(0.0, +) / Double(values.count)
@@ -767,8 +786,8 @@ struct SleepMetricsAnalyzer {
         return sqrt(variance)
     }
 
-    private func clampedScore(_ value: Double) -> Double {
-        clamp(value, lower: 0, upper: 100)
+    private func clampedScore(_ value: Double, maximumScore: Double) -> Double {
+        clamp(value, lower: 0, upper: maximumScore)
     }
 
     private func clamp(_ value: Double, lower: Double, upper: Double) -> Double {
