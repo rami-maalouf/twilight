@@ -77,6 +77,17 @@ struct SleepTrendPeriod: Identifiable {
     let sparkline: [Double]
 }
 
+struct SleepAlignmentScorePoint: Identifiable {
+    var id: Date { date }
+    let date: Date
+    let dailyScore: Double
+    let trendScore: Double
+    let durationScore: Double
+    let timingScore: Double
+    let phaseScore: Double
+    let consistencyScore: Double
+}
+
 @MainActor
 struct SleepMetricsAnalyzer {
     private let calendar = Calendar.current
@@ -397,6 +408,63 @@ struct SleepMetricsAnalyzer {
         }
     }
 
+    func sleepAlignmentSeries(
+        _ records: [SleepNightRecord],
+        consistencyWindow: Int = 14,
+        trendAlpha: Double = 0.2
+    ) -> [SleepAlignmentScorePoint] {
+        guard !records.isEmpty, targetDurationHours > 0 else { return [] }
+        guard let targetSleepOffset else { return [] }
+
+        let targetMidpoint = targetSleepOffset + (targetDurationHours / 2.0)
+        let targetWakeOffset = targetSleepOffset + targetDurationHours
+        var previousTrendScore: Double?
+
+        return records.indices.map { index in
+            let record = records[index]
+            let durationScore = durationAlignmentScore(
+                actualHours: record.durationHours,
+                targetHours: targetDurationHours
+            )
+            let timingScore = timingAlignmentScore(
+                record: record,
+                targetSleepOffset: targetSleepOffset,
+                targetWakeOffset: targetWakeOffset
+            )
+            let phaseScore = phaseAlignmentScore(
+                actualMidpoint: record.midpointOffset,
+                targetMidpoint: targetMidpoint
+            )
+
+            let windowStart = max(records.startIndex, index - consistencyWindow + 1)
+            let consistencyScore = consistencyAlignmentScore(records[windowStart...index])
+
+            let dailyScore = 100.0
+                * pow(durationScore, 0.35)
+                * pow(timingScore, 0.30)
+                * pow(phaseScore, 0.20)
+                * pow(consistencyScore, 0.15)
+            let trendScore =
+                if let previousTrendScore {
+                    ((1.0 - trendAlpha) * previousTrendScore) + (trendAlpha * dailyScore)
+                } else {
+                    dailyScore
+                }
+
+            previousTrendScore = trendScore
+
+            return SleepAlignmentScorePoint(
+                date: record.date,
+                dailyScore: clampedScore(dailyScore),
+                trendScore: clampedScore(trendScore),
+                durationScore: durationScore,
+                timingScore: timingScore,
+                phaseScore: phaseScore,
+                consistencyScore: consistencyScore
+            )
+        }
+    }
+
     func weekdayAverages(_ records: [SleepNightRecord]) -> [SleepWeekdayAverage] {
         var totals: [Int: (duration: Double, nights: Int)] = [:]
 
@@ -636,5 +704,70 @@ struct SleepMetricsAnalyzer {
     private func wrappedHourDifference(_ lhs: Double, _ rhs: Double) -> Double {
         let raw = abs(lhs - rhs).truncatingRemainder(dividingBy: 24)
         return min(raw, 24 - raw)
+    }
+
+    private func durationAlignmentScore(
+        actualHours: Double,
+        targetHours: Double
+    ) -> Double {
+        let scale = actualHours <= targetHours ? 1.25 : 2.0
+        let deviation = abs(actualHours - targetHours)
+        return exp(-pow(deviation / scale, 2.0))
+    }
+
+    private func timingAlignmentScore(
+        record: SleepNightRecord,
+        targetSleepOffset: Double,
+        targetWakeOffset: Double
+    ) -> Double {
+        let actualStart = record.bedtimeOffset
+        let actualEnd = record.bedtimeOffset + record.durationHours
+        let overlapHours = max(
+            0.0,
+            min(actualEnd, targetWakeOffset) - max(actualStart, targetSleepOffset)
+        )
+        let outsideWindowHours = max(0.0, record.durationHours - overlapHours)
+        let overlapScore = overlapHours / max(targetDurationHours, 0.01)
+        return clamp(overlapScore - (0.15 * outsideWindowHours), lower: 0, upper: 1)
+    }
+
+    private func phaseAlignmentScore(
+        actualMidpoint: Double,
+        targetMidpoint: Double
+    ) -> Double {
+        let deviation = wrappedHourDifference(actualMidpoint, targetMidpoint)
+        return exp(-0.5 * pow(deviation / 1.5, 2.0))
+    }
+
+    private func consistencyAlignmentScore<C: Collection>(_ records: C) -> Double
+    where C.Element == SleepNightRecord {
+        guard records.count >= 2 else { return 1.0 }
+
+        let midpointStdDev = standardDeviation(records.map(\.midpointOffset))
+        let durationStdDev = standardDeviation(records.map(\.durationHours))
+        return exp(
+            -0.5
+                * (
+                    pow(midpointStdDev / 1.25, 2.0)
+                        + pow(durationStdDev / 1.5, 2.0)
+                )
+        )
+    }
+
+    private func standardDeviation(_ values: [Double]) -> Double {
+        guard values.count >= 2 else { return 0 }
+        let mean = values.reduce(0.0, +) / Double(values.count)
+        let variance = values.reduce(0.0) { partial, value in
+            partial + pow(value - mean, 2.0)
+        } / Double(values.count)
+        return sqrt(variance)
+    }
+
+    private func clampedScore(_ value: Double) -> Double {
+        clamp(value, lower: 0, upper: 100)
+    }
+
+    private func clamp(_ value: Double, lower: Double, upper: Double) -> Double {
+        min(max(value, lower), upper)
     }
 }

@@ -18,6 +18,7 @@ struct SleepDashboardView: View {
     @State private var showingMetricsInfo = false
     @State private var chartData: [DailySleepData] = []
     @State private var movingAverageSeries: [SleepMovingAveragePoint] = []
+    @State private var alignmentSeries: [SleepAlignmentScorePoint] = []
     @State private var movingAverageTargetHours: Double = 8.0
     @State private var currentStreak: Int = 0
     @State private var durationChangePercent: Double? = nil
@@ -26,6 +27,7 @@ struct SleepDashboardView: View {
     enum ViewMode: String, CaseIterable, Identifiable {
         case week = "Week"
         case movingAverage = "7-Night Avg"
+        case alignment = "Score"
 
         var id: String { self.rawValue }
     }
@@ -199,12 +201,12 @@ struct SleepDashboardView: View {
                                     }
                                 }
                                 .pickerStyle(.segmented)
-                                .frame(width: 210)
+                                .frame(width: 280)
                             }
                             .padding(.horizontal)
 
-                            if viewMode == .week {
-                                // Separated Chart Component
+                            switch viewMode {
+                            case .week:
                                 SleepChartView(
                                     chartData: chartData,
                                     optimalSleepTime: sleepSettings
@@ -213,10 +215,15 @@ struct SleepDashboardView: View {
                                         .optimalWakeTime,
                                     insightItems: weeklyInsightItems
                                 )
-                            } else {
+                            case .movingAverage:
                                 HomeMovingAverageCard(
                                     series: movingAverageSeries,
                                     targetDurationHours: movingAverageTargetHours,
+                                    theme: theme
+                                )
+                            case .alignment:
+                                HomeSleepAlignmentCard(
+                                    series: alignmentSeries,
                                     theme: theme
                                 )
                             }
@@ -429,6 +436,7 @@ struct SleepDashboardView: View {
         guard sleepSettings.sleepProfileId != nil else {
             chartData = []
             movingAverageSeries = []
+            alignmentSeries = []
             movingAverageTargetHours = 8.0
             currentStreak = 0
             durationChangePercent = nil
@@ -448,6 +456,11 @@ struct SleepDashboardView: View {
         movingAverageSeries = Array(
             metricsAnalyzer
                 .movingAverageSeries(metricsAnalyzer.records(in: .all), window: 7)
+                .suffix(90)
+        )
+        alignmentSeries = Array(
+            metricsAnalyzer
+                .sleepAlignmentSeries(metricsAnalyzer.records(in: .all))
                 .suffix(90)
         )
 
@@ -484,6 +497,301 @@ struct SleepDashboardView: View {
             optimalWakeTime: sleepSettings.optimalWakeTime,
             isSleeping: isSleeping
         )
+    }
+}
+
+private struct HomeSleepAlignmentCard: View {
+    let series: [SleepAlignmentScorePoint]
+    let theme: AppTheme
+
+    @State private var selectedDate: Date?
+
+    fileprivate struct AlignmentComponent: Identifiable {
+        let id: String
+        let title: String
+        let score: Double
+        let tint: Color
+    }
+
+    private var plottedSeries: [SleepAlignmentScorePoint] {
+        series
+    }
+
+    private var latestPoint: SleepAlignmentScorePoint? {
+        plottedSeries.last
+    }
+
+    private var selectedPoint: SleepAlignmentScorePoint? {
+        nearestPoint(to: selectedDate) ?? latestPoint
+    }
+
+    private var weekAgoPoint: SleepAlignmentScorePoint? {
+        guard plottedSeries.count > 7 else { return nil }
+        return plottedSeries[plottedSeries.count - 8]
+    }
+
+    private var weekDeltaScore: Double? {
+        guard
+            let latest = latestPoint,
+            let weekAgo = weekAgoPoint
+        else { return nil }
+        return latest.trendScore - weekAgo.trendScore
+    }
+
+    private var selectedDailyDelta: Double? {
+        guard
+            let selectedPoint,
+            let index = plottedSeries.firstIndex(where: { $0.date == selectedPoint.date }),
+            index > 0
+        else { return nil }
+        return selectedPoint.dailyScore - plottedSeries[index - 1].dailyScore
+    }
+
+    private var trendDirectionText: String {
+        guard let delta = weekDeltaScore else { return "Need >7 nights" }
+        if delta > 1.0 { return "Improving" }
+        if delta < -1.0 { return "Declining" }
+        return "Stable"
+    }
+
+    private var trendColor: Color {
+        guard let delta = weekDeltaScore else { return theme.textSecondary }
+        if delta > 1.0 { return .green }
+        if delta < -1.0 { return .red }
+        return .orange
+    }
+
+    private var weakestComponent: AlignmentComponent? {
+        guard let selectedPoint else { return nil }
+        return components(for: selectedPoint).min { $0.score < $1.score }
+    }
+
+    private var selectionBinding: Binding<Date?> {
+        Binding {
+            selectedDate
+        } set: { newValue in
+            guard let newValue else {
+                selectedDate = nil
+                return
+            }
+            selectedDate = nearestPoint(to: newValue)?.date
+        }
+    }
+
+    private func nearestPoint(to date: Date?) -> SleepAlignmentScorePoint? {
+        guard let date else { return nil }
+        return plottedSeries.min(by: {
+            abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
+        })
+    }
+
+    private func components(for point: SleepAlignmentScorePoint) -> [AlignmentComponent] {
+        [
+            AlignmentComponent(
+                id: "duration",
+                title: "Duration",
+                score: point.durationScore,
+                tint: theme.actionPrimary
+            ),
+            AlignmentComponent(
+                id: "timing",
+                title: "Timing",
+                score: point.timingScore,
+                tint: .green
+            ),
+            AlignmentComponent(
+                id: "phase",
+                title: "Phase",
+                score: point.phaseScore,
+                tint: .indigo
+            ),
+            AlignmentComponent(
+                id: "consistency",
+                title: "Consistency",
+                score: point.consistencyScore,
+                tint: .orange
+            ),
+        ]
+    }
+
+    private func formatScore(_ value: Double?) -> String {
+        guard let value else { return "-" }
+        return "\(Int(value.rounded()))"
+    }
+
+    private func formatSignedScore(_ value: Double?) -> String {
+        guard let value else { return "-" }
+        let rounded = Int(value.rounded())
+        return rounded >= 0 ? "+\(rounded)" : "\(rounded)"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Sleep Alignment Score")
+                    .font(.headline)
+                    .foregroundColor(theme.textPrimary)
+
+                Spacer()
+
+                Text(formatScore(latestPoint?.trendScore))
+                    .font(.headline.weight(.semibold))
+                    .foregroundColor(theme.actionPrimary)
+            }
+
+            if plottedSeries.isEmpty {
+                Text("Track a completed night with an ideal sleep and wake time to unlock your alignment trend.")
+                    .font(.subheadline)
+                    .foregroundColor(theme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 24)
+            } else {
+                HStack(spacing: 8) {
+                    MovingAverageInsightPill(
+                        title: "daily",
+                        value: formatScore(selectedPoint?.dailyScore),
+                        subtitle: formatSignedScore(selectedDailyDelta),
+                        tint: theme.actionPrimary
+                    )
+
+                    MovingAverageInsightPill(
+                        title: "trend",
+                        value: formatScore(selectedPoint?.trendScore),
+                        subtitle: trendDirectionText,
+                        tint: trendColor
+                    )
+
+                    MovingAverageInsightPill(
+                        title: "main drag",
+                        value: weakestComponent?.title ?? "-",
+                        subtitle: formatScore((weakestComponent?.score).map { $0 * 100 }),
+                        tint: weakestComponent?.tint ?? theme.textSecondary
+                    )
+                }
+
+                Chart {
+                    ForEach(plottedSeries) { point in
+                        BarMark(
+                            x: .value("Date", point.date, unit: .day),
+                            y: .value("Daily score", point.dailyScore)
+                        )
+                        .foregroundStyle(theme.actionPrimary.opacity(0.28))
+                    }
+
+                    ForEach(plottedSeries) { point in
+                        LineMark(
+                            x: .value("Date", point.date, unit: .day),
+                            y: .value("Trend score", point.trendScore)
+                        )
+                        .foregroundStyle(.green)
+                        .lineStyle(StrokeStyle(lineWidth: 3))
+                        .interpolationMethod(.catmullRom)
+                    }
+
+                    RuleMark(y: .value("Excellent", 85))
+                        .foregroundStyle(.green.opacity(0.65))
+                        .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
+
+                    if let selectedPoint {
+                        RuleMark(x: .value("Selected", selectedPoint.date, unit: .day))
+                            .foregroundStyle(.white.opacity(0.4))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+
+                        PointMark(
+                            x: .value("Date", selectedPoint.date, unit: .day),
+                            y: .value("Trend score", selectedPoint.trendScore)
+                        )
+                        .foregroundStyle(.white)
+                        .symbolSize(56)
+                    }
+                }
+                .chartXSelection(value: selectionBinding)
+                .chartYScale(domain: 0...100)
+                .chartYAxis {
+                    AxisMarks(position: .leading, values: [0, 25, 50, 75, 100]) { value in
+                        if let score = value.as(Int.self) {
+                            AxisValueLabel("\(score)")
+                        }
+                    }
+                }
+                .chartXAxis {
+                    AxisMarks(values: .automatic(desiredCount: 5)) { _ in
+                        AxisValueLabel(format: .dateTime.month().day())
+                    }
+                }
+                .frame(height: 220)
+
+                HStack {
+                    Text(
+                        selectedPoint?.date.formatted(
+                            date: .abbreviated,
+                            time: .omitted
+                        ) ?? "Latest"
+                    )
+                    .font(.caption)
+                    .foregroundColor(theme.textSecondary)
+
+                    Spacer()
+
+                    Text("85+ excellent")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.green)
+                }
+
+                if let selectedPoint {
+                    VStack(spacing: 8) {
+                        ForEach(components(for: selectedPoint)) { component in
+                            AlignmentComponentRow(component: component, theme: theme)
+                        }
+                    }
+                    .padding(.top, 2)
+                }
+            }
+        }
+        .padding()
+        .background(.thinMaterial)
+        .cornerRadius(20)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(
+                    LinearGradient(
+                        colors: [.white.opacity(0.4), .white.opacity(0.1)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+        )
+        .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: 5)
+        .padding(.horizontal)
+    }
+}
+
+private struct AlignmentComponentRow: View {
+    let component: HomeSleepAlignmentCard.AlignmentComponent
+    let theme: AppTheme
+
+    private var percent: Double {
+        component.score * 100.0
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(component.title)
+                .font(.caption.weight(.semibold))
+                .foregroundColor(theme.textSecondary)
+                .frame(width: 82, alignment: .leading)
+
+            ProgressView(value: component.score, total: 1.0)
+                .tint(component.tint)
+                .progressViewStyle(.linear)
+
+            Text("\(Int(percent.rounded()))")
+                .font(.caption.weight(.semibold))
+                .foregroundColor(theme.textPrimary)
+                .monospacedDigit()
+                .frame(width: 28, alignment: .trailing)
+        }
     }
 }
 
