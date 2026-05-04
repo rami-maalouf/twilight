@@ -275,7 +275,7 @@ struct SleepMetricsView: View {
                                         )
                                         .foregroundStyle(
                                             point.durationHours >= targetDurationHours
-                                                ? theme.actionPrimary.opacity(0.7)
+                                                ? Color.green.opacity(0.68)
                                                 : Color.orange.opacity(0.65)
                                         )
                                         .cornerRadius(4)
@@ -286,7 +286,7 @@ struct SleepMetricsView: View {
                                             x: .value("Date", point.date, unit: .day),
                                             y: .value("7-night average", point.movingAverageHours ?? 0)
                                         )
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(theme.actionPrimary)
                                         .lineStyle(StrokeStyle(lineWidth: 2.5))
                                         .interpolationMethod(.catmullRom)
                                     }

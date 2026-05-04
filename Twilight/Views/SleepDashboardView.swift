@@ -534,6 +534,12 @@ private struct HomeSleepAlignmentCard: View {
         let source: SleepAlignmentScorePoint
     }
 
+    private struct AlignmentStreakAnnotation: Identifiable {
+        var id: Date { endPoint.date }
+        let endPoint: AlignmentDisplayPoint
+        let length: Int
+    }
+
     private var plottedSeries: [AlignmentDisplayPoint] {
         var previousTrendScore: Double?
         return series.map { point in
@@ -586,6 +592,40 @@ private struct HomeSleepAlignmentCard: View {
         return selectedPoint.dailyScore - plottedSeries[index - 1].dailyScore
     }
 
+    private var targetStreak: Int {
+        plottedSeries.reversed().prefix { $0.dailyScore >= targetScore }.count
+    }
+
+    private var targetStreakAnnotations: [AlignmentStreakAnnotation] {
+        var annotations: [AlignmentStreakAnnotation] = []
+        var activeStartIndex: Int?
+
+        for index in plottedSeries.indices {
+            let isTargetHit = plottedSeries[index].dailyScore >= targetScore
+
+            if isTargetHit {
+                activeStartIndex = activeStartIndex ?? index
+            } else if let startIndex = activeStartIndex {
+                appendStreakAnnotation(
+                    from: startIndex,
+                    through: index - 1,
+                    to: &annotations
+                )
+                activeStartIndex = nil
+            }
+        }
+
+        if let startIndex = activeStartIndex {
+            appendStreakAnnotation(
+                from: startIndex,
+                through: plottedSeries.index(before: plottedSeries.endIndex),
+                to: &annotations
+            )
+        }
+
+        return annotations
+    }
+
     private var trendDirectionText: String {
         guard let delta = weekDeltaScore else { return "Need >7 nights" }
         if delta > 1.0 { return "Improving" }
@@ -624,6 +664,21 @@ private struct HomeSleepAlignmentCard: View {
         return plottedSeries.min(by: {
             abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
         })
+    }
+
+    private func appendStreakAnnotation(
+        from startIndex: Int,
+        through endIndex: Int,
+        to annotations: inout [AlignmentStreakAnnotation]
+    ) {
+        let length = plottedSeries.distance(from: startIndex, to: endIndex) + 1
+        guard length > 1 else { return }
+        annotations.append(
+            AlignmentStreakAnnotation(
+                endPoint: plottedSeries[endIndex],
+                length: length
+            )
+        )
     }
 
     private func components(for point: SleepAlignmentScorePoint) -> [AlignmentComponent] {
@@ -717,6 +772,10 @@ private struct HomeSleepAlignmentCard: View {
                     .font(.headline)
                     .foregroundColor(theme.textPrimary)
 
+                if targetStreak > 1 {
+                    ChartTargetStreakBadge(streak: targetStreak)
+                }
+
                 Spacer()
 
                 Text(formatScore(latestPoint?.trendScore))
@@ -763,7 +822,7 @@ private struct HomeSleepAlignmentCard: View {
                         .foregroundStyle(
                             point.dailyScore >= targetScore
                                 ? .green.opacity(0.68)
-                                : theme.actionPrimary.opacity(0.28)
+                                : Color.orange.opacity(0.65)
                         )
                     }
 
@@ -772,9 +831,20 @@ private struct HomeSleepAlignmentCard: View {
                             x: .value("Date", point.date, unit: .day),
                             y: .value("Trend score", point.trendScore)
                         )
-                        .foregroundStyle(.green)
+                        .foregroundStyle(theme.actionPrimary)
                         .lineStyle(StrokeStyle(lineWidth: 3))
                         .interpolationMethod(.catmullRom)
+                    }
+
+                    ForEach(targetStreakAnnotations) { streak in
+                        PointMark(
+                            x: .value("Streak end", streak.endPoint.date, unit: .day),
+                            y: .value("Streak score", min(streak.endPoint.dailyScore + 6, 100))
+                        )
+                        .foregroundStyle(.clear)
+                        .annotation(position: .top, alignment: .center) {
+                            ChartTargetStreakBadge(streak: streak.length)
+                        }
                     }
 
                     RuleMark(y: .value("Target", targetScore))
@@ -809,23 +879,6 @@ private struct HomeSleepAlignmentCard: View {
                     }
                 }
                 .frame(height: 220)
-
-                HStack {
-                    Text(
-                        selectedPoint?.date.formatted(
-                            date: .abbreviated,
-                            time: .omitted
-                        ) ?? "Latest"
-                    )
-                    .font(.caption)
-                    .foregroundColor(theme.textSecondary)
-
-                    Spacer()
-
-                    Text("70 target")
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(.green)
-                }
 
                 if let selectedPoint {
                     VStack(spacing: 8) {
@@ -882,6 +935,34 @@ private struct AlignmentComponentRow: View {
                 .monospacedDigit()
                 .frame(width: 48, alignment: .trailing)
         }
+    }
+}
+
+private struct ChartTargetStreakBadge: View {
+    let streak: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("🔥")
+                .font(.system(size: 12))
+                .shadow(color: .orange.opacity(0.35), radius: 3, x: 0, y: 0)
+
+            Text("\(streak)")
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .foregroundColor(.primary)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .fixedSize()
+        .background(
+            Capsule()
+                .fill(Color.orange.opacity(0.1))
+                .overlay(
+                    Capsule()
+                        .stroke(Color.orange.opacity(0.2), lineWidth: 1)
+                )
+        )
     }
 }
 
