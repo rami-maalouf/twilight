@@ -493,7 +493,7 @@ struct SleepMetricsAnalyzer {
     }
 
     func durationBuckets(_ records: [SleepNightRecord]) -> [SleepDurationBucket] {
-        let labels = ["<5h", "5-6h", "6-7h", "7-8h", "8-9h", "9h+"]
+        let labels = ["<5h", "5-5.5h", "5.5-6h", "6-6.5h", "6.5-7h", "7-7.5h", "7.5-8h", "8h+"]
         guard !records.isEmpty else {
             return labels.map { SleepDurationBucket(label: $0, count: 0, share: 0) }
         }
@@ -504,16 +504,20 @@ struct SleepMetricsAnalyzer {
             switch duration {
             case ..<5:
                 counts[0] += 1
-            case ..<6:
+            case ..<5.5:
                 counts[1] += 1
-            case ..<7:
+            case ..<6:
                 counts[2] += 1
-            case ..<8:
+            case ..<6.5:
                 counts[3] += 1
-            case ..<9:
+            case ..<7:
                 counts[4] += 1
-            default:
+            case ..<7.5:
                 counts[5] += 1
+            case ..<8:
+                counts[6] += 1
+            default:
+                counts[7] += 1
             }
         }
 
