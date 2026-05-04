@@ -91,7 +91,7 @@ struct SleepAlignmentScorePoint: Identifiable {
 @MainActor
 struct SleepMetricsAnalyzer {
     private let calendar = Calendar.current
-    private let minimumIncludedComponentScore = 0.05
+    private let minimumIncludedComponentScore = 0.01
 
     let records: [SleepNightRecord]
     let targetDurationHours: Double
