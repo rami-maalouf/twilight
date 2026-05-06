@@ -5,9 +5,16 @@ class TipManager: ObservableObject {
   @Published var purchasedProductIDs = Set<String>()
   @Published var purchaseError: String?
 
+  @Published var loadingProducts = false
   @Published var loadingTip = false
 
-  private let productID = "tip_developer_support"
+  static let donationProductID = "studio.orbitlabs.twilight.tip.developer.support"
+
+  private let productID = TipManager.donationProductID
+
+  private var donationProduct: Product? {
+    products.first { $0.id == productID }
+  }
 
   // Computed property to check if tip has been purchased
   var hasPurchasedTip: Bool {
@@ -45,6 +52,8 @@ class TipManager: ObservableObject {
 
   @MainActor
   private func handleVerifiedTransaction(_ transaction: Transaction) async {
+    guard transaction.productID == productID else { return }
+
     // Add the purchased product identifier to the purchased set
     purchasedProductIDs.insert(transaction.productID)
 
@@ -63,12 +72,20 @@ class TipManager: ObservableObject {
 
   @MainActor
   func loadProducts() async {
+    loadingProducts = true
+    defer { loadingProducts = false }
+
     do {
       // Request products from the App Store
       products = try await Product.products(for: [productID])
 
       // Check current entitlements
       await checkEntitlements()
+
+      if products.isEmpty {
+        purchaseError =
+          "Donation product is not available. Confirm \(productID) exists in App Store Connect and is cleared for sale."
+      }
 
       // Debug logging
       print(
@@ -87,7 +104,9 @@ class TipManager: ObservableObject {
     for await result in Transaction.currentEntitlements {
       switch result {
       case .verified(let transaction):
-        purchasedProductIDs.insert(transaction.productID)
+        if transaction.productID == productID {
+          purchasedProductIDs.insert(transaction.productID)
+        }
       case .unverified:
         continue
       }
@@ -96,7 +115,7 @@ class TipManager: ObservableObject {
 
   @MainActor
   func purchase() async throws {
-    guard let product = products.first else {
+    guard let product = donationProduct else {
       throw StoreError.noProduct
     }
 
@@ -118,11 +137,32 @@ class TipManager: ObservableObject {
           "Purchase verification failed: \(error.localizedDescription)"
       }
     case .userCancelled:
-      purchaseError = "Purchase was cancelled"
+      purchaseError = nil
     case .pending:
       purchaseError = "Purchase is pending"
     @unknown default:
       purchaseError = "Unknown purchase result"
+    }
+  }
+
+  @MainActor
+  func restorePurchases() {
+    Task {
+      loadingTip = true
+      purchaseError = nil
+
+      do {
+        try await AppStore.sync()
+        await checkEntitlements()
+
+        if !hasPurchasedTip {
+          purchaseError = "No previous donation was found for this Apple ID."
+        }
+      } catch {
+        purchaseError = "Restore failed: \(error.localizedDescription)"
+      }
+
+      loadingTip = false
     }
   }
 
@@ -133,9 +173,14 @@ class TipManager: ObservableObject {
       purchaseError = nil  // Clear any previous error
 
       do {
+        if donationProduct == nil {
+          await loadProducts()
+        }
+
         try await purchase()
       } catch StoreError.noProduct {
-        purchaseError = "No product available for purchase"
+        purchaseError =
+          "Donation product is not available. Confirm \(productID) exists in App Store Connect and is cleared for sale."
       } catch {
         purchaseError = "Purchase failed: \(error.localizedDescription)"
       }

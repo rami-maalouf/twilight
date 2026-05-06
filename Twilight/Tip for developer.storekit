@@ -20,13 +20,13 @@
       "internalID" : "7808C96D",
       "localizations" : [
         {
-          "description" : "",
-          "displayName" : "",
+          "description" : "A one-time tip to support ongoing Twilight development.",
+          "displayName" : "Support Twilight",
           "locale" : "en_US"
         }
       ],
-      "productID" : "tip_developer_support",
-      "referenceName" : "Tip for developer ",
+      "productID" : "studio.orbitlabs.twilight.tip.developer.support",
+      "referenceName" : "Support Twilight",
       "type" : "NonConsumable"
     }
   ],

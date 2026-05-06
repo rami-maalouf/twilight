@@ -113,11 +113,12 @@ struct SupportView: View {
       Spacer()
 
       ActionButton(
-        title: donationManager.hasPurchasedTip ? "Thank you for the donation" : "Donate",
+        title: donationButtonTitle,
         backgroundColor: donationManager.hasPurchasedTip ? .gray : themeManager.themeColor,
         iconName: "heart.fill",
         iconColor: donationManager.hasPurchasedTip ? .red : nil,
-        isLoading: donationManager.loadingTip,
+        isLoading: donationManager.loadingTip || donationManager.loadingProducts,
+        isDisabled: donationManager.hasPurchasedTip,
         action: {
           if !donationManager.hasPurchasedTip {
             Analytics.track("Support.Donate.Tapped")
@@ -126,6 +127,19 @@ struct SupportView: View {
         }
       )
       .fadeInSlide(delay: 0.6)
+
+      if !donationManager.hasPurchasedTip {
+        Button {
+          Analytics.track("Support.Donate.RestoreTapped")
+          donationManager.restorePurchases()
+        } label: {
+          Text("Restore Donation")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(themeManager.themeColor)
+        }
+        .disabled(donationManager.loadingTip || donationManager.loadingProducts)
+        .fadeInSlide(delay: 0.7)
+      }
     }
     .padding(.horizontal, 20)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -133,6 +147,33 @@ struct SupportView: View {
     .onAppear {
         Analytics.track("Support.Viewed")
     }
+    .alert(
+      "Donation",
+      isPresented: Binding(
+        get: { donationManager.purchaseError != nil },
+        set: { newValue in
+          if !newValue {
+            donationManager.purchaseError = nil
+          }
+        }
+      )
+    ) {
+      Button("OK", role: .cancel) {}
+    } message: {
+      Text(donationManager.purchaseError ?? "Please try again later.")
+    }
+  }
+
+  private var donationButtonTitle: String {
+    if donationManager.hasPurchasedTip {
+      return "Thank you for the donation"
+    }
+
+    if donationManager.loadingProducts {
+      return "Loading Donation..."
+    }
+
+    return "Donate"
   }
 }
 
