@@ -1,6 +1,6 @@
 {
   "name": "xcode build server",
-  "version": "0.6",
+  "version": "0.7",
   "bspVersion": "2.0",
   "languages": ["c", "cpp", "objective-c", "objective-cpp", "swift"],
   "argv": ["/opt/homebrew/bin/xcode-build-server"],
