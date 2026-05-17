@@ -17,7 +17,7 @@ struct QRCodeView: View {
   @State private var qrCodeImage: UIImage? = nil
 
   var body: some View {
-    NavigationView {
+    NavigationStack {
       VStack(spacing: 30) {
         // Profile name heading
         Text(profileName)

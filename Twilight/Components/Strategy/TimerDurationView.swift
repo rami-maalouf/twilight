@@ -251,7 +251,7 @@ struct TimerDurationPreviewSheetHost: View {
   var body: some View {
     Color.clear
       .sheet(isPresented: $show) {
-        NavigationView {
+        NavigationStack {
           TimerDurationView(
             profileName: "Work Focus",
             onDurationSelected: { timerData in

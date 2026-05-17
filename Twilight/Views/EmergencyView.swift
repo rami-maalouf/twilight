@@ -215,7 +215,7 @@ struct EmergencyPreviewSheetHost: View {
   var body: some View {
     Color.clear
       .sheet(isPresented: $show) {
-        NavigationView { EmergencyView() }
+        NavigationStack { EmergencyView() }
           .presentationDetents([.medium])
           .presentationDragIndicator(.visible)
       }

@@ -178,7 +178,7 @@ struct SupportView: View {
 }
 
 #Preview {
-  NavigationView {
+  NavigationStack {
     SupportView()
       .environmentObject(TipManager())
   }
