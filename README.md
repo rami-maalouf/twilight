@@ -58,7 +58,7 @@
 ### Building the Project
 
 ```bash
-git clone https://github.com/psycho-baller/twilight.git
+git clone https://github.com/rami-maalouf/twilight.git
 cd twilight
 open twilight.xcodeproj
 ```
@@ -115,8 +115,8 @@ We love contributions! Here's how to jump in:
 
 Something not working as expected? We're here to help.
 
-- **Bug Reports**: [Open an issue](https://github.com/psycho-baller/twilight/issues) with detailed steps to reproduce
-- **Feature Requests**: Share your ideas via [GitHub Issues](https://github.com/psycho-baller/twilight/issues)
+- **Bug Reports**: [Open an issue](https://github.com/rami-maalouf/twilight/issues) with detailed steps to reproduce
+- **Feature Requests**: Share your ideas via [GitHub Issues](https://github.com/rami-maalouf/twilight/issues)
 - **Questions**: Use GitHub Discussions for general questions
 
 When reporting issues, please include:
@@ -139,7 +139,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## 🔗 Links
 
 - [App Store](https://testflight.apple.com/join/Zj1W3kmf)
-- [GitHub Issues](https://github.com/psycho-baller/twilight/issues)
+- [GitHub Issues](https://github.com/rami-maalouf/twilight/issues)
 - [Support the Project](https://apps.apple.com/ca/app/twilight-simple-sleep-tracker/id6757098758) (via in-app purchases or [here](https://ko-fi.com/ramimaalouf))
 
 ---
