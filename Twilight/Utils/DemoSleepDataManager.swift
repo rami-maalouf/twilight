@@ -110,12 +110,8 @@ enum DemoSleepDataManager {
     private static let boostedRecentDurationMaximum = 480
     private static let boostedRecentDurationStep = 15
     private static let boostedRecentDurationPatternCount = 7
-    private static let healthyDurationMinimum = 395
-    private static let healthyDurationMaximum = 505
-    private static let healthyDurationShorteningMinutes = 35
-    private static let healthyDurationDipOneMinutes = 20
-    private static let healthyDurationDipTwoMinutes = 20
-    private static let healthyDurationBoostMinutes = 15
+    private static let healthyDurationMinimum = 300
+    private static let healthyDurationMaximum = 570
 
     private static var activePreset: DemoSleepDataPreset {
         DemoSleepDataPreset.active
@@ -439,18 +435,22 @@ enum DemoSleepDataManager {
             ?? startOfDay
     }
 
-    private static func makeSessionSeeds(relativeTo _: Date)
+    private static func makeSessionSeeds(relativeTo latestSleepDay: Date)
         -> [DemoSleepSessionSeed]
     {
-        sessionSources.enumerated().map { index, source in
-            let endDayOffset = index - (sessionSources.count - 1)
+        let sources = sessionSources(relativeTo: latestSleepDay)
+
+        return sources.enumerated().map { index, source in
+            let endDayOffset = index - (sources.count - 1)
             let adjustedStartMinute = adjustedStartMinute(
                 for: source.startMinute,
-                sessionIndex: index
+                sessionIndex: index,
+                sessionSources: sources
             )
             let adjustedDurationMinutes = adjustedDurationMinutes(
                 for: source.durationMinutes,
-                sessionIndex: index
+                sessionIndex: index,
+                sessionCount: sources.count
             )
             let endMinute = adjustedStartMinute + adjustedDurationMinutes
             let crossesMidnight = endMinute >= 24 * 60
@@ -467,7 +467,8 @@ enum DemoSleepDataManager {
 
     private static func adjustedStartMinute(
         for sourceMinute: Int,
-        sessionIndex: Int
+        sessionIndex: Int,
+        sessionSources: [DemoSleepSessionSource]
     ) -> Int {
         let softenedStartMinute = softenedNormalizedStartMinute(
             for: sourceMinute
@@ -477,7 +478,8 @@ enum DemoSleepDataManager {
             if let remappedRecentStartMinute = remappedRecentStartMinute(
                 from: softenedStartMinute,
                 sourceMinute: sourceMinute,
-                sessionIndex: sessionIndex
+                sessionIndex: sessionIndex,
+                sessionSources: sessionSources
             ) {
                 return roundedToNearestFiveMinutes(remappedRecentStartMinute)
             }
@@ -513,7 +515,8 @@ enum DemoSleepDataManager {
     private static func remappedRecentStartMinute(
         from softenedStartMinute: Int,
         sourceMinute: Int,
-        sessionIndex: Int
+        sessionIndex: Int,
+        sessionSources: [DemoSleepSessionSource]
     ) -> Int? {
         let startIndex = max(
             sessionSources.count - recentAlignmentSessionCount,
@@ -578,13 +581,14 @@ enum DemoSleepDataManager {
 
     private static func adjustedDurationMinutes(
         for sourceDurationMinutes: Int,
-        sessionIndex: Int
+        sessionIndex: Int,
+        sessionCount: Int
     ) -> Int {
         guard activePreset.durationAdjustment == .recentBoost else {
             return sourceDurationMinutes
         }
 
-        let startIndex = max(sessionSources.count - lastFewDaysSessionCount, 0)
+        let startIndex = max(sessionCount - lastFewDaysSessionCount, 0)
         guard sessionIndex >= startIndex else { return sourceDurationMinutes }
 
         let minimumDuration =
@@ -607,12 +611,14 @@ enum DemoSleepDataManager {
         return rounded % (24 * 60)
     }
 
-    private static var sessionSources: [DemoSleepSessionSource] {
+    private static func sessionSources(relativeTo latestSleepDay: Date)
+        -> [DemoSleepSessionSource]
+    {
         switch activePreset {
         case .rami:
-            ramiLeadInSessionSources + ramiRecordedSessionSources
+            return ramiLeadInSessionSources + ramiRecordedSessionSources
         case .healthy:
-            healthySessionSources
+            return healthySessionSources(relativeTo: latestSleepDay)
         }
     }
 
@@ -726,57 +732,69 @@ enum DemoSleepDataManager {
         DemoSleepSessionSource(startMinute: 453, durationMinutes: 347),
     ]
 
-    private static let healthySessionSources: [DemoSleepSessionSource] = {
-        let bedtimePattern = [
-            1410, 15, 1430, 35, 10, 85, 55, 1425, 25, 75, 100, 45, 1405, 60,
+    private static func healthySessionSources(relativeTo latestSleepDay: Date)
+        -> [DemoSleepSessionSource]
+    {
+        let bedtimeVariationPattern = [
+            -35, 10, 55, -15, 80, 25, -45, 40, -5, 65, -30, 15, 95,
+            -55, 35, 0, 50, -20, 70, 20, -40, 45, -10, 85, -25, 30,
+            110, -60,
         ]
         let durationPattern = [
-            455, 440, 475, 430, 460, 420, 495, 445, 470, 435, 485, 450, 465,
-            425,
+            470, 420, 455, 385, 510, 360, 445, 495, 405, 435, 540, 330,
+            465, 390, 500, 410, 450, 370, 520, 430, 475, 345, 490, 400,
+            455, 380, 530, 425,
         ]
 
         return (0..<100).map { index in
-            var startMinute = bedtimePattern[index % bedtimePattern.count]
+            let endDayOffset = index - 99
+            let sleepDay = demoCalendar.date(
+                byAdding: .day,
+                value: endDayOffset,
+                to: latestSleepDay
+            ) ?? latestSleepDay
+            let wakeWeekday = demoCalendar.component(.weekday, from: sleepDay)
+            let isWeekendWake = wakeWeekday == 1 || wakeWeekday == 7
+
+            var startMinute =
+                (23 * 60 + 45)
+                + bedtimeVariationPattern[
+                    index % bedtimeVariationPattern.count
+                ]
             var durationMinutes = durationPattern[index % durationPattern.count]
 
-            if index < 18 {
-                startMinute += 25
+            if isWeekendWake {
+                startMinute += 65
+                durationMinutes += 30
+            } else if wakeWeekday == 2 {
+                durationMinutes -= 25
+            }
+
+            if index < 25 {
+                startMinute += 35
                 durationMinutes -= 20
-            } else if index >= 70 {
+            } else if index >= 75 {
                 startMinute -= 15
-                durationMinutes += 20
-            } else if index >= 45 {
-                startMinute -= 5
                 durationMinutes += 10
             }
 
-            startMinute += ((((index * 19) % 7) - 3) * 5)
-            durationMinutes += ((((index * 11) % 5) - 2) * 5)
-
-            if index % 16 == 5 {
-                startMinute += 25
-                durationMinutes -= 15
+            if index % 18 == 4 {
+                startMinute += 70
+                durationMinutes -= 90
             }
 
-            if index % 19 == 8 {
-                startMinute -= 15
+            if index % 23 == 8 {
+                durationMinutes += 65
+            }
+
+            if index % 27 == 14 {
+                startMinute -= 40
+                durationMinutes += 50
+            }
+
+            if index % 31 == 22 {
+                startMinute += 100
                 durationMinutes += 20
-            }
-
-            if index % 21 == 13 {
-                startMinute += 15
-            }
-
-            if index % 9 == 4 {
-                durationMinutes -= healthyDurationDipOneMinutes
-            }
-
-            if index % 13 == 7 {
-                durationMinutes += healthyDurationBoostMinutes
-            }
-
-            if index % 17 == 6 {
-                durationMinutes -= healthyDurationDipTwoMinutes
             }
 
             let boundedDurationMinutes = min(
@@ -786,10 +804,10 @@ enum DemoSleepDataManager {
 
             return DemoSleepSessionSource(
                 startMinute: wrappedClockMinute(startMinute),
-                durationMinutes: boundedDurationMinutes - healthyDurationShorteningMinutes
+                durationMinutes: boundedDurationMinutes
             )
         }
-    }()
+    }
 
     private static func wrappedClockMinute(_ minute: Int) -> Int {
         let dayMinutes = 24 * 60
