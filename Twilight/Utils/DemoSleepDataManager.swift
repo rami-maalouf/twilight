@@ -96,7 +96,7 @@ enum DemoSleepDataManager {
 
     private static let restoreBackupPathKey = "demoRestoreBackupPath"
     private static let optimalSleepMinutes = 0
-    private static let optimalWakeMinutes = 420
+    private static let optimalWakeMinutes = 7 * 60 + 20
     private static let sessionTimeZone = TimeZone.autoupdatingCurrent
     private static let normalizedLowerStartBound = 23 * 60 + 30
     private static let normalizedUpperStartBound = (24 * 60) + (6 * 60) + 15

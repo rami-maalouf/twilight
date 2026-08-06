@@ -36,6 +36,10 @@ struct HomeView: View {
       DemoSleepDataManager.isCurrentProfileDemo(sleepProfile?.id ?? sleepSettings.sleepProfileId)
   }
 
+  private var showsDemoExitControl: Bool {
+      false
+  }
+
   private func track(_ event: String, extra: [String: String] = [:]) {
       Analytics.track(
           event,
@@ -118,7 +122,7 @@ struct HomeView: View {
               }
               .tint(themeManager.themeColor)
               .overlay(alignment: .topTrailing) {
-                  if isDemoSleepProfile {
+                  if isDemoSleepProfile && showsDemoExitControl {
                       demoExitButton
                   }
               }
