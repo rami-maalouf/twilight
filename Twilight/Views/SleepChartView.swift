@@ -225,6 +225,7 @@ struct SleepChartView: View {
                     }
                 }
                 .frame(height: insightItems.isEmpty ? 300 : 255)
+                .accessibilityIdentifier("demo.dashboard.chart.week")
             }
             .padding()
             .background(.thinMaterial)

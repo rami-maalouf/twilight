@@ -277,6 +277,7 @@ struct SleepSessionEditorView: View {
                 size: 220
             )
             .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("circular-time-picker")
             .onChange(of: sleepDate) { _, _ in
                 syncSleepDateWithWakeDate()
                 track("Logs.SessionEditor.SleepTime.Changed")
@@ -353,6 +354,7 @@ struct SleepSessionEditorView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                 .shadow(color: theme.actionPrimary.opacity(0.35), radius: 16, x: 0, y: 8)
             }
+            .accessibilityIdentifier("save-log")
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 10)

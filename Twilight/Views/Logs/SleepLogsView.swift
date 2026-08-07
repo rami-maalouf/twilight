@@ -99,6 +99,7 @@ struct SleepLogsView: View {
                     }) {
                         Image(systemName: "plus")
                     }
+                    .accessibilityIdentifier("add-log")
                 }
                 if showsDoneButton {
                     ToolbarItem(placement: .topBarLeading) {

@@ -48,7 +48,9 @@ struct TwilightApp: App {
     TimersUtil.registerBackgroundTasks()
 
     // Schedule wind-down reminder notification on launch
-    WindDownNotificationManager.shared.updateNotification()
+    if !ProcessInfo.processInfo.arguments.contains("-automation-demo") {
+      WindDownNotificationManager.shared.updateNotification()
+    }
 
     let asyncDependency: @Sendable () async -> (ModelContainer) = {
       @MainActor in

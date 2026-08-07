@@ -19,6 +19,7 @@ struct HomeView: View {
   @State private var showExitDemoConfirmation = false
   @State private var isExitingDemo = false
   @State private var demoExitErrorMessage: String?
+  @State private var didBootstrapAutomationDemo = false
 
   enum AppTab: String, Hashable {
       case home
@@ -157,6 +158,20 @@ struct HomeView: View {
           }
       }
       .onAppear {
+          if ProcessInfo.processInfo.arguments.contains("-automation-demo"),
+              !didBootstrapAutomationDemo
+          {
+              didBootstrapAutomationDemo = true
+              do {
+                  _ = try DemoSleepDataManager.importDemoData(
+                      in: context,
+                      nfcTagId: nil
+                  )
+              } catch {
+                  currentErrorMessage = error.localizedDescription
+                  showErrorAlert = true
+              }
+          }
           track("App.Home.Viewed")
           if sleepSettings.isOnboarded {
               track("App.Tab.Selected", extra: ["tab": selectedTab.rawValue.lowercased()])

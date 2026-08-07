@@ -32,6 +32,15 @@ struct SleepDashboardView: View {
         case coreAlignment = "Core"
 
         var id: String { self.rawValue }
+
+        var automationIdentifier: String {
+            switch self {
+            case .week: "week"
+            case .movingAverage: "7-night-avg"
+            case .alignment: "score"
+            case .coreAlignment: "core"
+            }
+        }
     }
 
     private enum DashboardHistoryRange: String {
@@ -243,7 +252,11 @@ struct SleepDashboardView: View {
 
                                 Picker("View Mode", selection: $viewMode) {
                                     ForEach(ViewMode.allCases) { mode in
-                                        Text(mode.rawValue).tag(mode)
+                                        Text(mode.rawValue)
+                                            .tag(mode)
+                                            .accessibilityIdentifier(
+                                                "demo.dashboard.mode.\(mode.automationIdentifier)"
+                                            )
                                     }
                                 }
                                 .pickerStyle(.segmented)
@@ -414,6 +427,7 @@ struct SleepDashboardView: View {
                                         .foregroundColor(.white)
                                         .cornerRadius(15)
                                 }
+                                .accessibilityIdentifier("demo.dashboard.go-to-sleep")
 
                                 Text(
                                     "Tap to start or scan your NFC tag to automatically start"
@@ -901,6 +915,7 @@ private struct HomeSleepAlignmentCard: View {
                     }
                 }
                 .frame(height: 220)
+                .accessibilityIdentifier("demo.dashboard.chart.score")
 
                 if let selectedPoint {
                     HStack {
@@ -1423,6 +1438,7 @@ private struct HomeMovingAverageCard: View {
                     plotArea.clipped()
                 }
                 .frame(height: 220)
+                .accessibilityIdentifier("demo.dashboard.chart.moving-average")
 
                 HStack {
                     Text(

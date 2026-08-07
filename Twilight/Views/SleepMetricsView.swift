@@ -739,6 +739,7 @@ struct SleepMetricsView: View {
                     .padding(.horizontal, 20)
                     .padding(.vertical, 16)
                 }
+                .accessibilityIdentifier("demo.metrics.scroll")
             }
             .navigationTitle("Metrics")
             .toolbar {
