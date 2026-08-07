@@ -14,7 +14,10 @@ struct SleepDashboardView: View {
     @Query(sort: \BlockedProfileSession.startTime, order: .reverse) private
         var sessions: [BlockedProfileSession]
 
-    @State private var viewMode: ViewMode = .week
+    @State private var viewMode: ViewMode =
+        ProcessInfo.processInfo.arguments.contains("-automation-demo")
+        ? .movingAverage
+        : .week
     @State private var dashboardHistoryRange: DashboardHistoryRange = .ninetyDays
     @State private var showingMetricsInfo = false
     @State private var chartData: [DailySleepData] = []
