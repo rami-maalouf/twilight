@@ -2,6 +2,39 @@ import Charts
 import SwiftData
 import SwiftUI
 
+private enum DashboardHistoryRange: String {
+    case ninetyDays = "90D"
+    case all = "All"
+}
+
+private enum DashboardMovingAverageWindow: Int, CaseIterable, Identifiable {
+    case sevenNight = 7
+    case thirtyNight = 30
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .sevenNight: "7-Night"
+        case .thirtyNight: "Monthly"
+        }
+    }
+
+    var nightCount: Int { rawValue }
+
+    var lookbackLabel: String {
+        "vs \(nightCount)d ago"
+    }
+
+    var emptyStateText: String {
+        "Track at least \(nightCount) nights to unlock your rolling average trend."
+    }
+
+    var needMoreNightsText: String {
+        "Need >\(nightCount * 2) nights"
+    }
+}
+
 struct SleepDashboardView: View {
     @ObservedObject var sleepSettings = SleepSettings.shared
     @Environment(\.modelContext) private var context
@@ -19,9 +52,11 @@ struct SleepDashboardView: View {
         ? .movingAverage
         : .week
     @State private var dashboardHistoryRange: DashboardHistoryRange = .ninetyDays
+    @State private var movingAverageWindow: DashboardMovingAverageWindow = .sevenNight
     @State private var showingMetricsInfo = false
     @State private var chartData: [DailySleepData] = []
-    @State private var movingAverageSeries: [SleepMovingAveragePoint] = []
+    @State private var sevenNightSeries: [SleepMovingAveragePoint] = []
+    @State private var thirtyNightSeries: [SleepMovingAveragePoint] = []
     @State private var alignmentSeries: [SleepAlignmentScorePoint] = []
     @State private var movingAverageTargetHours: Double = 8.0
     @State private var currentStreak: Int = 0
@@ -30,7 +65,7 @@ struct SleepDashboardView: View {
 
     enum ViewMode: String, CaseIterable, Identifiable {
         case week = "Week"
-        case movingAverage = "7-Night Avg"
+        case movingAverage = "Trend"
         case alignment = "Score"
         case coreAlignment = "Core"
 
@@ -39,16 +74,11 @@ struct SleepDashboardView: View {
         var automationIdentifier: String {
             switch self {
             case .week: "week"
-            case .movingAverage: "7-night-avg"
+            case .movingAverage: "trend"
             case .alignment: "score"
             case .coreAlignment: "core"
             }
         }
-    }
-
-    private enum DashboardHistoryRange: String {
-        case ninetyDays = "90D"
-        case all = "All"
     }
 
     var sleepProfile: BlockedProfiles? {
@@ -145,17 +175,17 @@ struct SleepDashboardView: View {
         ]
     }
 
-    private var showsHistoryRangeToggle: Bool {
-        switch viewMode {
-        case .movingAverage, .alignment, .coreAlignment:
-            return true
-        case .week:
-            return false
+    private var activeMovingAverageSeries: [SleepMovingAveragePoint] {
+        switch movingAverageWindow {
+        case .sevenNight:
+            sevenNightSeries
+        case .thirtyNight:
+            thirtyNightSeries
         }
     }
 
     private var visibleMovingAverageSeries: [SleepMovingAveragePoint] {
-        movingAverageSeries.filter { includesInDashboardHistoryRange($0.date) }
+        activeMovingAverageSeries.filter { includesInDashboardHistoryRange($0.date) }
     }
 
     private var visibleAlignmentSeries: [SleepAlignmentScorePoint] {
@@ -225,46 +255,16 @@ struct SleepDashboardView: View {
 
                             // Analytics Section
                         VStack(alignment: .leading, spacing: 16) {
-                            HStack(spacing: 8) {
-                                if showsHistoryRangeToggle {
-                                    Button(action: toggleDashboardHistoryRange) {
-                                        HStack(spacing: 4) {
-                                            Image(systemName: "calendar")
-                                                .font(.system(size: 11, weight: .semibold))
-                                            Text(dashboardHistoryRange.rawValue)
-                                                .font(.system(size: 12, weight: .semibold))
-                                                .monospacedDigit()
-                                        }
-                                        .foregroundColor(theme.textPrimary)
-                                        .frame(width: 58, height: 32)
-                                        .background(.ultraThinMaterial)
-                                        .clipShape(
-                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            Picker("View Mode", selection: $viewMode) {
+                                ForEach(ViewMode.allCases) { mode in
+                                    Text(mode.rawValue)
+                                        .tag(mode)
+                                        .accessibilityIdentifier(
+                                            "demo.dashboard.mode.\(mode.automationIdentifier)"
                                         )
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                .stroke(theme.actionPrimary.opacity(0.35), lineWidth: 1)
-                                        )
-                                    }
-                                    .accessibilityLabel(
-                                        dashboardHistoryRange == .ninetyDays
-                                            ? "Show all chart history"
-                                            : "Show past 90 days"
-                                    )
                                 }
-
-                                Picker("View Mode", selection: $viewMode) {
-                                    ForEach(ViewMode.allCases) { mode in
-                                        Text(mode.rawValue)
-                                            .tag(mode)
-                                            .accessibilityIdentifier(
-                                                "demo.dashboard.mode.\(mode.automationIdentifier)"
-                                            )
-                                    }
-                                }
-                                .pickerStyle(.segmented)
-                                .frame(maxWidth: .infinity)
                             }
+                            .pickerStyle(.segmented)
                             .padding(.horizontal)
 
                             switch viewMode {
@@ -281,6 +281,8 @@ struct SleepDashboardView: View {
                                 HomeMovingAverageCard(
                                     series: visibleMovingAverageSeries,
                                     targetDurationHours: movingAverageTargetHours,
+                                    window: $movingAverageWindow,
+                                    historyRange: $dashboardHistoryRange,
                                     theme: theme
                                 )
                             case .alignment:
@@ -288,6 +290,7 @@ struct SleepDashboardView: View {
                                     series: visibleAlignmentSeries,
                                     title: "Sleep Alignment Score",
                                     includesTimingAndPhase: true,
+                                    historyRange: $dashboardHistoryRange,
                                     theme: theme
                                 )
                             case .coreAlignment:
@@ -295,20 +298,18 @@ struct SleepDashboardView: View {
                                     series: visibleAlignmentSeries,
                                     title: "Core Sleep Score",
                                     includesTimingAndPhase: false,
+                                    historyRange: $dashboardHistoryRange,
                                     theme: theme
                                 )
                             }
                         }
 
                         // Status Card (Sleep/Wake Actions)
-                        VStack(spacing: 20) {
+                        VStack(spacing: 10) {
                             if isSleeping {
                                 Text("😴 mode activated")
-                                    .font(.headline)
+                                    .font(.subheadline.weight(.semibold))
                                     .foregroundColor(theme.textPrimary)
-                                Text("Dream Big!")
-                                    .font(.subheadline)
-                                    .foregroundColor(theme.textSecondary)
 
                                 Button(action: {
                                     track("Dashboard.Sleep.StopTapped")
@@ -322,13 +323,13 @@ struct SleepDashboardView: View {
                                     }
                                 }) {
                                     Text("Wake Up")
-                                        .font(.title3)
+                                        .font(.headline)
                                         .bold()
                                         .frame(maxWidth: .infinity)
-                                        .padding()
+                                        .padding(.vertical, 12)
                                         .background(theme.warning)  // Use warning color for Waking Up
                                         .foregroundColor(Color.white)
-                                        .cornerRadius(15)
+                                        .cornerRadius(12)
                                 }
 
                                 Text("Tap to wake up or scan your NFC tag")
@@ -336,11 +337,11 @@ struct SleepDashboardView: View {
                                     .foregroundColor(theme.textSecondary)
                             } else {
                                 HStack {
-                                    VStack(alignment: .leading) {
+                                    VStack(alignment: .leading, spacing: 2) {
                                         if let session = lastSleepSession {
                                             HStack(alignment: .center, spacing: 8) {
                                                 Text("Last Night's Sleep")
-                                                    .font(.headline)
+                                                    .font(.subheadline.weight(.semibold))
                                                     .foregroundColor(theme.textPrimary)
 
                                                 if currentStreak > 0 {
@@ -357,7 +358,7 @@ struct SleepDashboardView: View {
                                                     "\(SleepDataUtils.formatDuration(session.duration))"
                                                 )
                                                 .font(
-                                                    .system(size: 34, weight: .bold)
+                                                    .system(size: 26, weight: .bold)
                                                 )
                                                 .foregroundColor(theme.textPrimary)
 
@@ -366,9 +367,9 @@ struct SleepDashboardView: View {
                                                     let isPositive = change >= 0
                                                     HStack(spacing: 2) {
                                                         Image(systemName: isPositive ? "arrow.up.right" : "arrow.down.right")
-                                                            .font(.system(size: 12, weight: .bold))
+                                                            .font(.system(size: 11, weight: .bold))
                                                         Text("\(abs(Int(change)))%")
-                                                            .font(.system(size: 14, weight: .semibold))
+                                                            .font(.system(size: 13, weight: .semibold))
                                                     }
                                                     .foregroundColor(isPositive ? .green : .red)
                                                 }
@@ -376,7 +377,7 @@ struct SleepDashboardView: View {
                                         } else {
                                             VStack(
                                                 alignment: .leading,
-                                                spacing: 4
+                                                spacing: 2
                                             ) {
                                                 HStack(spacing: 6) {
                                                     Image(
@@ -389,7 +390,7 @@ struct SleepDashboardView: View {
                                                     Text("Start tonight!")
                                                         .font(
                                                             .system(
-                                                                size: 24,
+                                                                size: 20,
                                                                 weight: .bold
                                                             )
                                                         )
@@ -422,13 +423,13 @@ struct SleepDashboardView: View {
                                     }
                                 }) {
                                     Text("Go to Sleep")
-                                        .font(.title3)
+                                        .font(.headline)
                                         .bold()
                                         .frame(maxWidth: .infinity)
-                                        .padding()
+                                        .padding(.vertical, 12)
                                         .background(theme.actionPrimary)
                                         .foregroundColor(.white)
-                                        .cornerRadius(15)
+                                        .cornerRadius(12)
                                 }
                                 .accessibilityIdentifier("demo.dashboard.go-to-sleep")
 
@@ -439,7 +440,8 @@ struct SleepDashboardView: View {
                                 .foregroundColor(theme.textSecondary)
                             }
                         }
-                        .padding()
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
                         .background(.thinMaterial)
                         .cornerRadius(20)
                         .overlay(
@@ -488,6 +490,18 @@ struct SleepDashboardView: View {
                     with: ["viewMode": newValue.rawValue]
                 )
             }
+            .onChange(of: dashboardHistoryRange) { _, newValue in
+                track(
+                    "Dashboard.HistoryRange.Toggled",
+                    extra: ["range": newValue.rawValue]
+                )
+            }
+            .onChange(of: movingAverageWindow) { _, newValue in
+                track(
+                    "Dashboard.MovingAverageWindow.Changed",
+                    extra: ["window": newValue.title]
+                )
+            }
             .onChange(of: profileSessionRefreshTokens) { _, _ in
                 updateChartData()
                 updateGreeting()
@@ -502,15 +516,6 @@ struct SleepDashboardView: View {
                 updateGreeting()
             }
         }
-    }
-
-    private func toggleDashboardHistoryRange() {
-        dashboardHistoryRange =
-            dashboardHistoryRange == .ninetyDays ? .all : .ninetyDays
-        track(
-            "Dashboard.HistoryRange.Toggled",
-            extra: ["range": dashboardHistoryRange.rawValue]
-        )
     }
 
     private func includesInDashboardHistoryRange(_ date: Date) -> Bool {
@@ -532,7 +537,8 @@ struct SleepDashboardView: View {
     private func updateChartData() {
         guard sleepSettings.sleepProfileId != nil else {
             chartData = []
-            movingAverageSeries = []
+            sevenNightSeries = []
+            thirtyNightSeries = []
             alignmentSeries = []
             movingAverageTargetHours = 8.0
             currentStreak = 0
@@ -551,7 +557,8 @@ struct SleepDashboardView: View {
         )
         movingAverageTargetHours = metricsAnalyzer.targetDurationHours
         let allRecords = metricsAnalyzer.records(in: .all)
-        movingAverageSeries = metricsAnalyzer.movingAverageSeries(allRecords, window: 7)
+        sevenNightSeries = metricsAnalyzer.movingAverageSeries(allRecords, window: 7)
+        thirtyNightSeries = metricsAnalyzer.movingAverageSeries(allRecords, window: 30)
         alignmentSeries = metricsAnalyzer.sleepAlignmentSeries(allRecords)
 
         // Calculate streak
@@ -594,6 +601,7 @@ private struct HomeSleepAlignmentCard: View {
     let series: [SleepAlignmentScorePoint]
     let title: String
     let includesTimingAndPhase: Bool
+    @Binding var historyRange: DashboardHistoryRange
     let theme: AppTheme
 
     @State private var selectedDate: Date?
@@ -816,16 +824,20 @@ private struct HomeSleepAlignmentCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(spacing: 8) {
                 Text(title)
                     .font(.headline)
                     .foregroundColor(theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
 
-                Spacer()
+                Spacer(minLength: 8)
 
                 Text(formatScore(latestPoint?.trendScore))
                     .font(.headline.weight(.semibold))
                     .foregroundColor(theme.actionPrimary)
+
+                DashboardHistoryRangeChip(range: $historyRange, theme: theme)
             }
 
             if plottedSeries.isEmpty {
@@ -1065,6 +1077,8 @@ private struct AlignmentStreakInsightPill: View {
 private struct HomeMovingAverageCard: View {
     let series: [SleepMovingAveragePoint]
     let targetDurationHours: Double
+    @Binding var window: DashboardMovingAverageWindow
+    @Binding var historyRange: DashboardHistoryRange
     let theme: AppTheme
 
     @State private var selectedDate: Date?
@@ -1195,9 +1209,9 @@ private struct HomeMovingAverageCard: View {
         plottedSeries.last
     }
 
-    private var weekAgoPoint: SleepMovingAveragePoint? {
-        guard plottedSeries.count > 7 else { return nil }
-        return plottedSeries[plottedSeries.count - 8]
+    private var lookbackPoint: SleepMovingAveragePoint? {
+        guard plottedSeries.count > window.nightCount else { return nil }
+        return plottedSeries[plottedSeries.count - window.nightCount - 1]
     }
 
     private var selectedPoint: SleepMovingAveragePoint? {
@@ -1245,23 +1259,23 @@ private struct HomeMovingAverageCard: View {
         return lower...upper
     }
 
-    private var weekTrendText: String {
+    private var lookbackTrendText: String {
         guard
             let latest = latestPoint?.movingAverageHours,
-            let previous = weekAgoPoint?.movingAverageHours
+            let previous = lookbackPoint?.movingAverageHours
         else {
             return "-"
         }
 
         let delta = latest - previous
         let prefix = delta >= 0 ? "+" : ""
-        return "\(prefix)\(String(format: "%.1f", delta))h vs 7d ago"
+        return "\(prefix)\(String(format: "%.1f", delta))h \(window.lookbackLabel)"
     }
 
-    private var weekDeltaHours: Double? {
+    private var lookbackDeltaHours: Double? {
         guard
             let latest = latestPoint?.movingAverageHours,
-            let previous = weekAgoPoint?.movingAverageHours
+            let previous = lookbackPoint?.movingAverageHours
         else { return nil }
         return latest - previous
     }
@@ -1285,14 +1299,14 @@ private struct HomeMovingAverageCard: View {
     }
 
     private var trendDirectionText: String {
-        guard let delta = weekDeltaHours else { return "Need >14 nights" }
+        guard let delta = lookbackDeltaHours else { return window.needMoreNightsText }
         if delta > 0.05 { return "Improving" }
         if delta < -0.05 { return "Declining" }
         return "Stable"
     }
 
     private var trendColor: Color {
-        guard let delta = weekDeltaHours else { return theme.textSecondary }
+        guard let delta = lookbackDeltaHours else { return theme.textSecondary }
         if delta > 0.05 { return .green }
         if delta < -0.05 { return .red }
         return .orange
@@ -1329,20 +1343,28 @@ private struct HomeMovingAverageCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("7-Night Moving Average")
-                    .font(.headline)
-                    .foregroundColor(theme.textPrimary)
+            HStack(spacing: 8) {
+                Picker("Moving average window", selection: $window) {
+                    ForEach(DashboardMovingAverageWindow.allCases) { option in
+                        Text(option.title).tag(option)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 188)
+                .accessibilityIdentifier("demo.dashboard.trend.window")
 
-                Spacer()
+                Spacer(minLength: 8)
 
                 Text(formatHours(latestPoint?.movingAverageHours))
                     .font(.headline.weight(.semibold))
                     .foregroundColor(theme.actionPrimary)
+
+                DashboardHistoryRangeChip(range: $historyRange, theme: theme)
             }
 
             if plottedSeries.isEmpty {
-                Text("Track at least 7 nights to unlock your rolling average trend.")
+                Text(window.emptyStateText)
                     .font(.subheadline)
                     .foregroundColor(theme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1350,8 +1372,8 @@ private struct HomeMovingAverageCard: View {
             } else {
                 HStack(spacing: 8) {
                     MovingAverageInsightPill(
-                        title: "vs 7d ago",
-                        value: formatSignedHours(weekDeltaHours),
+                        title: window.lookbackLabel,
+                        value: formatSignedHours(lookbackDeltaHours),
                         subtitle: trendDirectionText,
                         tint: trendColor
                     )
@@ -1377,7 +1399,7 @@ private struct HomeMovingAverageCard: View {
                             AreaMark(
                                 x: .value("Date", point.date, unit: .day),
                                 yStart: .value("Target", targetDurationHours),
-                                yEnd: .value("7-night average", point.hours),
+                                yEnd: .value("Rolling average", point.hours),
                                 series: .value("Segment", segment.id)
                             )
                             .foregroundStyle(
@@ -1390,7 +1412,7 @@ private struct HomeMovingAverageCard: View {
                         if let hours = point.movingAverageHours {
                             LineMark(
                                 x: .value("Date", point.date, unit: .day),
-                                y: .value("7-night average", hours)
+                                y: .value("Rolling average", hours)
                             )
                             .foregroundStyle(theme.actionPrimary)
                             .lineStyle(StrokeStyle(lineWidth: 3))
@@ -1411,7 +1433,7 @@ private struct HomeMovingAverageCard: View {
 
                         PointMark(
                             x: .value("Date", selected.date, unit: .day),
-                            y: .value("7-night average", selectedHours)
+                            y: .value("Rolling average", selectedHours)
                         )
                         .foregroundStyle(.white)
                         .symbolSize(56)
@@ -1441,7 +1463,7 @@ private struct HomeMovingAverageCard: View {
                     plotArea.clipped()
                 }
                 .frame(height: 220)
-                .accessibilityIdentifier("demo.dashboard.chart.moving-average")
+                .accessibilityIdentifier("demo.dashboard.chart.trend")
 
                 HStack {
                     Text(
@@ -1473,7 +1495,7 @@ private struct HomeMovingAverageCard: View {
                     }
                 }
 
-                Text(weekTrendText)
+                Text(lookbackTrendText)
                     .font(.caption)
                     .foregroundColor(theme.textSecondary)
             }
@@ -1494,6 +1516,42 @@ private struct HomeMovingAverageCard: View {
         )
         .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: 5)
         .padding(.horizontal)
+        .onChange(of: window) { _, _ in
+            selectedDate = nil
+        }
+    }
+}
+
+private struct DashboardHistoryRangeChip: View {
+    @Binding var range: DashboardHistoryRange
+    let theme: AppTheme
+
+    var body: some View {
+        Button {
+            range = range == .ninetyDays ? .all : .ninetyDays
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "calendar")
+                    .font(.system(size: 11, weight: .semibold))
+                Text(range.rawValue)
+                    .font(.system(size: 12, weight: .semibold))
+                    .monospacedDigit()
+            }
+            .foregroundColor(theme.textPrimary)
+            .frame(width: 58, height: 32)
+            .background(.ultraThinMaterial)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(theme.actionPrimary.opacity(0.35), lineWidth: 1)
+            )
+        }
+        .accessibilityLabel(
+            range == .ninetyDays
+                ? "Show all chart history"
+                : "Show past 90 days"
+        )
+        .accessibilityIdentifier("demo.dashboard.history-range")
     }
 }
 
