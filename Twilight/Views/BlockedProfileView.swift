@@ -126,6 +126,8 @@ struct BlockedProfileView: View {
     @State private var showingSleepTips = false
     @State private var showingSupportView = false
     @State private var showingDataExport = false
+    @State private var showingDemoDataOnboarding = false
+    @State private var isImportingDemoData = false
 
     @State private var selectedActivity = FamilyActivitySelection()
     @State private var selectedStrategy: BlockingStrategy? = nil
@@ -821,6 +823,11 @@ struct BlockedProfileView: View {
                     }
 
                     Section("Development") {
+                        Button("Open Onboarding Demo Data") {
+                            track("Settings.Development.OpenDemoOnboarding.Tapped")
+                            showingDemoDataOnboarding = true
+                        }
+
                         Button("Restart Onboarding") {
                             Analytics.track("Settings.Development.RestartOnboarding.Tapped")
                             SleepSettings.shared.isOnboarded = false
@@ -985,6 +992,20 @@ struct BlockedProfileView: View {
             .sheet(isPresented: $showingSupportView) {
                 SupportView()
             }
+            .sheet(isPresented: $showingDemoDataOnboarding) {
+                NavigationStack {
+                    DemoSleepDataStepView(
+                        isImporting: isImportingDemoData,
+                        onExplore: {
+                            importDemoData()
+                        },
+                        onSkip: {
+                            showingDemoDataOnboarding = false
+                        },
+                        theme: theme
+                    )
+                }
+            }
             .sheet(isPresented: isDataExportPresented) {
                 BlockedProfileDataExportView()
             }
@@ -1125,6 +1146,33 @@ struct BlockedProfileView: View {
 
     private func saveProfile() {
         persistProfile(origin: .manual, dismissAfterSaving: true)
+    }
+
+    private func importDemoData() {
+        guard !isImportingDemoData else { return }
+
+        isImportingDemoData = true
+
+        Task { @MainActor in
+            do {
+                _ = try DemoSleepDataManager.importDemoData(
+                    in: modelContext,
+                    nfcTagId: physicalUnblockNFCTagId
+                )
+                WindDownNotificationManager.shared.updateNotification()
+                track("Settings.DemoData.Import.Succeeded")
+                showingDemoDataOnboarding = false
+                dismiss()
+            } catch {
+                track("Settings.DemoData.Import.Failed")
+                alertIdentifier = AlertIdentifier(
+                    id: .error,
+                    errorMessage: error.localizedDescription
+                )
+            }
+
+            isImportingDemoData = false
+        }
     }
 
     private func persistProfile(
