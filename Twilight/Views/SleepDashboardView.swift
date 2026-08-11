@@ -14,6 +14,27 @@ private enum TimingPalette {
     // series identity, not judgment
     static let sleep = Color(hex: "#6B7CFF")
     static let wake = Color(hex: "#E8B86D")
+
+    static func mix(
+        from: (Double, Double, Double),
+        to: (Double, Double, Double),
+        amount: Double
+    ) -> Color {
+        let t = min(max(amount, 0), 1)
+        return Color(
+            red: from.0 + (to.0 - from.0) * t,
+            green: from.1 + (to.1 - from.1) * t,
+            blue: from.2 + (to.2 - from.2) * t
+        )
+    }
+
+    static func sleepAverage(richness: Double) -> Color {
+        mix(from: (0.16, 0.20, 0.48), to: (0.86, 0.89, 1.0), amount: richness)
+    }
+
+    static func wakeAverage(richness: Double) -> Color {
+        mix(from: (0.38, 0.28, 0.10), to: (1.0, 0.94, 0.78), amount: richness)
+    }
 }
 
 private enum DashboardTimingMetric: String, CaseIterable, Identifiable {
@@ -331,6 +352,7 @@ struct SleepDashboardView: View {
                                     wakeSeries: visibleWakeTimingSeries,
                                     targetSleepOffset: targetSleepOffset,
                                     targetWakeOffset: targetWakeOffset,
+                                    targetDurationHours: movingAverageTargetHours,
                                     metric: $timingMetric,
                                     historyRange: $dashboardHistoryRange,
                                     theme: theme
@@ -1151,6 +1173,7 @@ private struct HomeTimingCard: View {
     let wakeSeries: [SleepTimingAveragePoint]
     let targetSleepOffset: Double?
     let targetWakeOffset: Double?
+    let targetDurationHours: Double
     @Binding var metric: DashboardTimingMetric
     @Binding var historyRange: DashboardHistoryRange
     let theme: AppTheme
@@ -1406,6 +1429,81 @@ private struct HomeTimingCard: View {
         return "\(minutePart)m \(direction)"
     }
 
+    private func averageDurationHours(for pair: PairedNight) -> Double? {
+        guard
+            let sleep = pair.sleep.movingAverageOffset,
+            let wake = pair.wake.movingAverageOffset
+        else { return nil }
+        return wake - sleep
+    }
+
+    private var durationAverageRange: ClosedRange<Double> {
+        let hours = pairedNights.compactMap(averageDurationHours)
+        guard let minHours = hours.min(), let maxHours = hours.max() else {
+            return (targetDurationHours - 1)...targetDurationHours
+        }
+        let span = max(maxHours - minHours, 0.2)
+        return minHours...(minHours + span)
+    }
+
+    private func durationRichness(hours: Double) -> Double {
+        let range = durationAverageRange
+        let linear = min(
+            max((hours - range.lowerBound) / (range.upperBound - range.lowerBound), 0),
+            1
+        )
+        // pull mid values toward the ends so the wash reads more clearly
+        return min(max((linear - 0.5) * 1.35 + 0.5, 0), 1)
+    }
+
+    private func durationGradient(isSleep: Bool) -> LinearGradient {
+        let hours = pairedNights.compactMap(averageDurationHours)
+        let colors: [Color]
+        if hours.count < 2 {
+            let fallback = isSleep ? TimingPalette.sleep : TimingPalette.wake
+            colors = [fallback, fallback]
+        } else {
+            let strideBy = max(1, hours.count / 24)
+            var sampled = stride(from: 0, to: hours.count, by: strideBy).map { hours[$0] }
+            if sampled.last != hours.last {
+                sampled.append(hours.last!)
+            }
+            colors = sampled.map { value in
+                let richness = durationRichness(hours: value)
+                return isSleep
+                    ? TimingPalette.sleepAverage(richness: richness)
+                    : TimingPalette.wakeAverage(richness: richness)
+            }
+        }
+
+        return LinearGradient(
+            colors: colors,
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
+    @ChartContentBuilder
+    private func durationTintedLineMarks(
+        series: [SleepTimingAveragePoint],
+        seriesName: String,
+        isSleep: Bool
+    ) -> some ChartContent {
+        let gradient = durationGradient(isSleep: isSleep)
+        ForEach(series) { point in
+            if let average = point.movingAverageOffset {
+                LineMark(
+                    x: .value("Date", point.date, unit: .day),
+                    y: .value("Average", plotY(average)),
+                    series: .value("Metric", seriesName)
+                )
+                .foregroundStyle(gradient)
+                .lineStyle(StrokeStyle(lineWidth: 2.6, lineCap: .round))
+                .interpolationMethod(.catmullRom)
+            }
+        }
+    }
+
     private var headlineView: some View {
         Group {
             if metric == .both, let pair = selectedPair {
@@ -1631,19 +1729,6 @@ private struct HomeTimingCard: View {
 
         ForEach(series) { point in
             if let average = point.movingAverageOffset {
-                LineMark(
-                    x: .value("Date", point.date, unit: .day),
-                    y: .value("7-night average", plotY(average)),
-                    series: .value("Metric", metric.rawValue)
-                )
-                .foregroundStyle(metric.accent)
-                .lineStyle(StrokeStyle(lineWidth: 2.6))
-                .interpolationMethod(.catmullRom)
-            }
-        }
-
-        ForEach(series) { point in
-            if let average = point.movingAverageOffset {
                 let later = point.actualOffset > average
                 BarMark(
                     x: .value("Date", point.date, unit: .day),
@@ -1668,6 +1753,12 @@ private struct HomeTimingCard: View {
             )
             .foregroundStyle(laterThanAverage ? TimingPalette.later : TimingPalette.earlier)
             .symbolSize(selectedPoint?.date == point.date ? 52 : 18)
+        }
+
+        if metric == .sleep {
+            durationTintedLineMarks(series: sleepSeries, seriesName: "Sleep", isSleep: true)
+        } else {
+            durationTintedLineMarks(series: wakeSeries, seriesName: "Wake", isSleep: false)
         }
 
         if let selected = selectedPoint {
@@ -1710,39 +1801,13 @@ private struct HomeTimingCard: View {
                 .foregroundStyle(
                     LinearGradient(
                         colors: [
-                            TimingPalette.sleep.opacity(0.24),
-                            TimingPalette.wake.opacity(0.16),
+                            TimingPalette.sleep.opacity(0.18),
+                            TimingPalette.wake.opacity(0.12),
                         ],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 )
-            }
-        }
-
-        ForEach(sleepSeries) { point in
-            if let average = point.movingAverageOffset {
-                LineMark(
-                    x: .value("Date", point.date, unit: .day),
-                    y: .value("Sleep average", plotY(average)),
-                    series: .value("Metric", "Sleep")
-                )
-                .foregroundStyle(TimingPalette.sleep)
-                .lineStyle(StrokeStyle(lineWidth: 2.4))
-                .interpolationMethod(.catmullRom)
-            }
-        }
-
-        ForEach(wakeSeries) { point in
-            if let average = point.movingAverageOffset {
-                LineMark(
-                    x: .value("Date", point.date, unit: .day),
-                    y: .value("Wake average", plotY(average)),
-                    series: .value("Metric", "Wake")
-                )
-                .foregroundStyle(TimingPalette.wake)
-                .lineStyle(StrokeStyle(lineWidth: 2.4))
-                .interpolationMethod(.catmullRom)
             }
         }
 
@@ -1764,18 +1829,13 @@ private struct HomeTimingCard: View {
             .symbolSize(selectedPair?.date == point.date ? 44 : 14)
         }
 
+        durationTintedLineMarks(series: sleepSeries, seriesName: "Sleep", isSleep: true)
+        durationTintedLineMarks(series: wakeSeries, seriesName: "Wake", isSleep: false)
+
         if let selected = selectedPair {
             RuleMark(x: .value("Selected", selected.date, unit: .day))
                 .foregroundStyle(.white.opacity(0.35))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
-
-            BarMark(
-                x: .value("Date", selected.date, unit: .day),
-                yStart: .value("Sleep", plotY(selected.sleep.actualOffset)),
-                yEnd: .value("Wake", plotY(selected.wake.actualOffset)),
-                width: .fixed(2.4)
-            )
-            .foregroundStyle(Color.white.opacity(0.55))
 
             PointMark(
                 x: .value("Date", selected.date, unit: .day),
