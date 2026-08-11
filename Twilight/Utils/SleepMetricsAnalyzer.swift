@@ -39,6 +39,13 @@ struct SleepMovingAveragePoint: Identifiable {
     let movingAverageHours: Double?
 }
 
+struct SleepTimingAveragePoint: Identifiable {
+    var id: Date { date }
+    let date: Date
+    let actualOffset: Double
+    let movingAverageOffset: Double?
+}
+
 struct SleepConsistencyPoint: Identifiable {
     var id: Date { date }
     let date: Date
@@ -331,6 +338,39 @@ struct SleepMetricsAnalyzer {
                     date: records[index].date,
                     durationHours: records[index].durationHours,
                     movingAverageHours: movingAverage
+                )
+            )
+        }
+
+        return result
+    }
+
+    func timingMovingAverageSeries(
+        _ records: [SleepNightRecord],
+        keyPath: KeyPath<SleepNightRecord, Double>,
+        window: Int = 7
+    ) -> [SleepTimingAveragePoint] {
+        guard !records.isEmpty else { return [] }
+
+        var result: [SleepTimingAveragePoint] = []
+        result.reserveCapacity(records.count)
+
+        var rollingSum = 0.0
+        for index in records.indices {
+            let actualOffset = records[index][keyPath: keyPath]
+            rollingSum += actualOffset
+            if index >= window {
+                rollingSum -= records[index - window][keyPath: keyPath]
+            }
+
+            let movingAverage: Double? =
+                index + 1 >= window ? (rollingSum / Double(window)) : nil
+
+            result.append(
+                SleepTimingAveragePoint(
+                    date: records[index].date,
+                    actualOffset: actualOffset,
+                    movingAverageOffset: movingAverage
                 )
             )
         }

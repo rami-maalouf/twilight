@@ -7,6 +7,31 @@ private enum DashboardHistoryRange: String {
     case all = "All"
 }
 
+private enum TimingPalette {
+    // earlier is the restorative direction. later is drift.
+    static let earlier = Color(hex: "#2EE6A6")
+    static let later = Color(hex: "#FF6B6B")
+    // series identity, not judgment
+    static let sleep = Color(hex: "#6B7CFF")
+    static let wake = Color(hex: "#E8B86D")
+}
+
+private enum DashboardTimingMetric: String, CaseIterable, Identifiable {
+    case sleep = "Sleep"
+    case wake = "Wake"
+    case both = "Both"
+
+    var id: String { rawValue }
+
+    var accent: Color {
+        switch self {
+        case .sleep: TimingPalette.sleep
+        case .wake: TimingPalette.wake
+        case .both: .white
+        }
+    }
+}
+
 private enum DashboardMovingAverageWindow: Int, CaseIterable, Identifiable {
     case sevenNight = 7
     case thirtyNight = 30
@@ -57,6 +82,11 @@ struct SleepDashboardView: View {
     @State private var chartData: [DailySleepData] = []
     @State private var sevenNightSeries: [SleepMovingAveragePoint] = []
     @State private var thirtyNightSeries: [SleepMovingAveragePoint] = []
+    @State private var sleepTimingSeries: [SleepTimingAveragePoint] = []
+    @State private var wakeTimingSeries: [SleepTimingAveragePoint] = []
+    @State private var targetSleepOffset: Double?
+    @State private var targetWakeOffset: Double?
+    @State private var timingMetric: DashboardTimingMetric = .sleep
     @State private var alignmentSeries: [SleepAlignmentScorePoint] = []
     @State private var movingAverageTargetHours: Double = 8.0
     @State private var currentStreak: Int = 0
@@ -66,6 +96,7 @@ struct SleepDashboardView: View {
     enum ViewMode: String, CaseIterable, Identifiable {
         case week = "Week"
         case movingAverage = "Trend"
+        case timing = "Time"
         case alignment = "Score"
         case coreAlignment = "Core"
 
@@ -75,6 +106,7 @@ struct SleepDashboardView: View {
             switch self {
             case .week: "week"
             case .movingAverage: "trend"
+            case .timing: "time"
             case .alignment: "score"
             case .coreAlignment: "core"
             }
@@ -192,6 +224,14 @@ struct SleepDashboardView: View {
         alignmentSeries.filter { includesInDashboardHistoryRange($0.date) }
     }
 
+    private var visibleSleepTimingSeries: [SleepTimingAveragePoint] {
+        sleepTimingSeries.filter { includesInDashboardHistoryRange($0.date) }
+    }
+
+    private var visibleWakeTimingSeries: [SleepTimingAveragePoint] {
+        wakeTimingSeries.filter { includesInDashboardHistoryRange($0.date) }
+    }
+
     private func track(_ event: String, extra: [String: String] = [:]) {
         Analytics.track(
             event,
@@ -282,6 +322,16 @@ struct SleepDashboardView: View {
                                     series: visibleMovingAverageSeries,
                                     targetDurationHours: movingAverageTargetHours,
                                     window: $movingAverageWindow,
+                                    historyRange: $dashboardHistoryRange,
+                                    theme: theme
+                                )
+                            case .timing:
+                                HomeTimingCard(
+                                    sleepSeries: visibleSleepTimingSeries,
+                                    wakeSeries: visibleWakeTimingSeries,
+                                    targetSleepOffset: targetSleepOffset,
+                                    targetWakeOffset: targetWakeOffset,
+                                    metric: $timingMetric,
                                     historyRange: $dashboardHistoryRange,
                                     theme: theme
                                 )
@@ -502,6 +552,12 @@ struct SleepDashboardView: View {
                     extra: ["window": newValue.title]
                 )
             }
+            .onChange(of: timingMetric) { _, newValue in
+                track(
+                    "Dashboard.TimingMetric.Changed",
+                    extra: ["metric": newValue.rawValue]
+                )
+            }
             .onChange(of: profileSessionRefreshTokens) { _, _ in
                 updateChartData()
                 updateGreeting()
@@ -539,6 +595,10 @@ struct SleepDashboardView: View {
             chartData = []
             sevenNightSeries = []
             thirtyNightSeries = []
+            sleepTimingSeries = []
+            wakeTimingSeries = []
+            targetSleepOffset = nil
+            targetWakeOffset = nil
             alignmentSeries = []
             movingAverageTargetHours = 8.0
             currentStreak = 0
@@ -559,6 +619,18 @@ struct SleepDashboardView: View {
         let allRecords = metricsAnalyzer.records(in: .all)
         sevenNightSeries = metricsAnalyzer.movingAverageSeries(allRecords, window: 7)
         thirtyNightSeries = metricsAnalyzer.movingAverageSeries(allRecords, window: 30)
+        sleepTimingSeries = metricsAnalyzer.timingMovingAverageSeries(
+            allRecords,
+            keyPath: \.bedtimeOffset,
+            window: 7
+        )
+        wakeTimingSeries = metricsAnalyzer.timingMovingAverageSeries(
+            allRecords,
+            keyPath: \.wakeOffset,
+            window: 7
+        )
+        targetSleepOffset = metricsAnalyzer.targetSleepOffset
+        targetWakeOffset = metricsAnalyzer.targetWakeOffset
         alignmentSeries = metricsAnalyzer.sleepAlignmentSeries(allRecords)
 
         // Calculate streak
@@ -1071,6 +1143,654 @@ private struct AlignmentStreakInsightPill: View {
         .padding(.vertical, 8)
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+private struct HomeTimingCard: View {
+    let sleepSeries: [SleepTimingAveragePoint]
+    let wakeSeries: [SleepTimingAveragePoint]
+    let targetSleepOffset: Double?
+    let targetWakeOffset: Double?
+    @Binding var metric: DashboardTimingMetric
+    @Binding var historyRange: DashboardHistoryRange
+    let theme: AppTheme
+
+    @State private var selectedDate: Date?
+
+    private struct PairedNight: Identifiable {
+        var id: Date { date }
+        let date: Date
+        let sleep: SleepTimingAveragePoint
+        let wake: SleepTimingAveragePoint
+    }
+
+    private var series: [SleepTimingAveragePoint] {
+        switch metric {
+        case .sleep: sleepSeries
+        case .wake: wakeSeries
+        case .both: sleepSeries
+        }
+    }
+
+    private var targetOffset: Double? {
+        switch metric {
+        case .sleep: targetSleepOffset
+        case .wake: targetWakeOffset
+        case .both: nil
+        }
+    }
+
+    private var pairedNights: [PairedNight] {
+        let wakeByDate = Dictionary(uniqueKeysWithValues: wakeSeries.map { ($0.date, $0) })
+        return sleepSeries.compactMap { sleep in
+            guard let wake = wakeByDate[sleep.date] else { return nil }
+            return PairedNight(date: sleep.date, sleep: sleep, wake: wake)
+        }
+    }
+
+    private var latestPoint: SleepTimingAveragePoint? {
+        series.last
+    }
+
+    private var selectedPoint: SleepTimingAveragePoint? {
+        nearestPoint(in: series, to: selectedDate) ?? latestPoint
+    }
+
+    private var selectedPair: PairedNight? {
+        nearestPair(to: selectedDate) ?? pairedNights.last
+    }
+
+    private var lookbackPoint: SleepTimingAveragePoint? {
+        guard series.count > 7 else { return nil }
+        return series[series.count - 8]
+    }
+
+    private var selectionBinding: Binding<Date?> {
+        Binding {
+            selectedDate
+        } set: { newValue in
+            guard let newValue else {
+                selectedDate = nil
+                return
+            }
+            selectedDate = nearestDate(to: newValue)
+        }
+    }
+
+    private var chartDomain: ClosedRange<Double> {
+        var values: [Double] = []
+        switch metric {
+        case .sleep, .wake:
+            values.append(contentsOf: series.map(\.actualOffset))
+            values.append(contentsOf: series.compactMap(\.movingAverageOffset))
+            if let targetOffset {
+                values.append(targetOffset)
+            }
+        case .both:
+            values.append(contentsOf: sleepSeries.map(\.actualOffset))
+            values.append(contentsOf: wakeSeries.map(\.actualOffset))
+            values.append(contentsOf: sleepSeries.compactMap(\.movingAverageOffset))
+            values.append(contentsOf: wakeSeries.compactMap(\.movingAverageOffset))
+            if let targetSleepOffset { values.append(targetSleepOffset) }
+            if let targetWakeOffset { values.append(targetWakeOffset) }
+        }
+
+        guard let dataMin = values.min(), let dataMax = values.max() else {
+            return (-14)...(-4)
+        }
+
+        let dataRange = max(0.25, dataMax - dataMin)
+        let padding = max(0.35, dataRange * 0.12)
+        let lower = dataMin - padding
+        let upper = dataMax + padding
+        // invert so earlier evening sits at the top, matching the week chart
+        return (-upper)...(-lower)
+    }
+
+    private func plotY(_ offset: Double) -> Double {
+        -offset
+    }
+
+    private var versusAverageHours: Double? {
+        guard
+            let selected = selectedPoint,
+            let average = selected.movingAverageOffset
+        else { return nil }
+        return selected.actualOffset - average
+    }
+
+    private var sleepVersusAverageHours: Double? {
+        guard
+            let selected = selectedPair?.sleep,
+            let average = selected.movingAverageOffset
+        else { return nil }
+        return selected.actualOffset - average
+    }
+
+    private var wakeVersusAverageHours: Double? {
+        guard
+            let selected = selectedPair?.wake,
+            let average = selected.movingAverageOffset
+        else { return nil }
+        return selected.actualOffset - average
+    }
+
+    private var versusIdealHours: Double? {
+        guard let selected = selectedPoint, let targetOffset else { return nil }
+        return selected.actualOffset - targetOffset
+    }
+
+    private var averageDriftHours: Double? {
+        guard
+            let latest = latestPoint?.movingAverageOffset,
+            let previous = lookbackPoint?.movingAverageOffset
+        else { return nil }
+        return latest - previous
+    }
+
+    private var selectedNightHours: Double? {
+        guard let pair = selectedPair else { return nil }
+        return pair.wake.actualOffset - pair.sleep.actualOffset
+    }
+
+    private var averageNightHours: Double? {
+        guard
+            let pair = selectedPair,
+            let sleepAverage = pair.sleep.movingAverageOffset,
+            let wakeAverage = pair.wake.movingAverageOffset
+        else { return nil }
+        return wakeAverage - sleepAverage
+    }
+
+    private var nightVersusAverageHours: Double? {
+        guard let selectedNightHours, let averageNightHours else { return nil }
+        return selectedNightHours - averageNightHours
+    }
+
+    private var progressText: String {
+        guard
+            let targetOffset,
+            let latest = latestPoint?.movingAverageOffset,
+            let previous = lookbackPoint?.movingAverageOffset
+        else {
+            return series.count >= 7 ? "Need more nights" : "Need 7 nights"
+        }
+
+        let latestDistance = abs(latest - targetOffset)
+        let previousDistance = abs(previous - targetOffset)
+        if latestDistance < previousDistance - 0.04 { return "Toward ideal" }
+        if latestDistance > previousDistance + 0.04 { return "Away from ideal" }
+        return "Holding pattern"
+    }
+
+    private var progressColor: Color {
+        switch progressText {
+        case "Toward ideal": TimingPalette.earlier
+        case "Away from ideal": TimingPalette.later
+        default: theme.textSecondary
+        }
+    }
+
+    private func nearestPoint(
+        in points: [SleepTimingAveragePoint],
+        to date: Date?
+    ) -> SleepTimingAveragePoint? {
+        guard let date else { return nil }
+        return points.min(by: {
+            abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
+        })
+    }
+
+    private func nearestPair(to date: Date?) -> PairedNight? {
+        guard let date else { return nil }
+        return pairedNights.min(by: {
+            abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date))
+        })
+    }
+
+    private func nearestDate(to date: Date) -> Date? {
+        if metric == .both {
+            return nearestPair(to: date)?.date
+        }
+        return nearestPoint(in: series, to: date)?.date
+    }
+
+    private func directionColor(_ hours: Double?) -> Color {
+        guard let hours else { return theme.textSecondary }
+        if abs(hours) <= 0.008 { return TimingPalette.earlier }
+        return hours > 0 ? TimingPalette.later : TimingPalette.earlier
+    }
+
+    private func formatSignedMinutes(_ hours: Double?) -> String {
+        guard let hours else { return "-" }
+        if abs(hours) <= 0.008 { return "same time" }
+
+        let totalMinutes = Int((abs(hours) * 60.0).rounded())
+        let hourPart = totalMinutes / 60
+        let minutePart = totalMinutes % 60
+        let direction = hours > 0 ? "later" : "earlier"
+
+        if hourPart > 0 && minutePart > 0 {
+            return "\(hourPart)h \(minutePart)m \(direction)"
+        }
+        if hourPart > 0 {
+            return "\(hourPart)h \(direction)"
+        }
+        return "\(minutePart)m \(direction)"
+    }
+
+    private func formatNightLength(_ hours: Double?) -> String {
+        guard let hours else { return "-" }
+        let totalMinutes = max(0, Int((hours * 60.0).rounded()))
+        let hourPart = totalMinutes / 60
+        let minutePart = totalMinutes % 60
+        if minutePart == 0 {
+            return "\(hourPart)h"
+        }
+        return "\(hourPart)h \(minutePart)m"
+    }
+
+    private func formatNightDelta(_ hours: Double?) -> String {
+        guard let hours else { return "vs 7-night avg" }
+        if abs(hours) <= 0.008 { return "same length" }
+        let totalMinutes = Int((abs(hours) * 60.0).rounded())
+        let hourPart = totalMinutes / 60
+        let minutePart = totalMinutes % 60
+        let direction = hours > 0 ? "longer" : "shorter"
+        if hourPart > 0 && minutePart > 0 {
+            return "\(hourPart)h \(minutePart)m \(direction)"
+        }
+        if hourPart > 0 {
+            return "\(hourPart)h \(direction)"
+        }
+        return "\(minutePart)m \(direction)"
+    }
+
+    private var headlineView: some View {
+        Group {
+            if metric == .both, let pair = selectedPair {
+                HStack(spacing: 4) {
+                    Text(SleepDataUtils.formatClockTime24Hour(offset: pair.sleep.actualOffset))
+                        .foregroundColor(TimingPalette.sleep)
+                    Text("–")
+                        .foregroundColor(theme.textSecondary)
+                    Text(SleepDataUtils.formatClockTime24Hour(offset: pair.wake.actualOffset))
+                        .foregroundColor(TimingPalette.wake)
+                }
+                .font(.subheadline.weight(.semibold))
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+            } else {
+                Text(
+                    selectedPoint.map {
+                        SleepDataUtils.formatClockTime24Hour(offset: $0.actualOffset)
+                    } ?? "-"
+                )
+                .font(.headline.weight(.semibold))
+                .foregroundColor(metric.accent)
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Picker("Timing metric", selection: $metric) {
+                    ForEach(DashboardTimingMetric.allCases) { option in
+                        Text(option.rawValue).tag(option)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: metric == .both ? 230 : 188)
+                .accessibilityIdentifier("demo.dashboard.timing.metric")
+
+                Spacer(minLength: 6)
+
+                headlineView
+
+                DashboardHistoryRangeChip(range: $historyRange, theme: theme)
+            }
+
+            if series.isEmpty {
+                Text("Track a completed night to see when you sleep against your average.")
+                    .font(.subheadline)
+                    .foregroundColor(theme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 24)
+            } else {
+                if metric == .both {
+                    HStack(spacing: 8) {
+                        MovingAverageInsightPill(
+                            title: "sleep vs avg",
+                            value: formatSignedMinutes(sleepVersusAverageHours),
+                            subtitle: "bedtime",
+                            tint: directionColor(sleepVersusAverageHours)
+                        )
+
+                        MovingAverageInsightPill(
+                            title: "wake vs avg",
+                            value: formatSignedMinutes(wakeVersusAverageHours),
+                            subtitle: "wake time",
+                            tint: directionColor(wakeVersusAverageHours)
+                        )
+
+                        MovingAverageInsightPill(
+                            title: "night",
+                            value: formatNightLength(selectedNightHours),
+                            subtitle: formatNightDelta(nightVersusAverageHours),
+                            tint: theme.actionPrimary
+                        )
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        MovingAverageInsightPill(
+                            title: "vs average",
+                            value: formatSignedMinutes(versusAverageHours),
+                            subtitle: "than 7-night avg",
+                            tint: directionColor(versusAverageHours)
+                        )
+
+                        MovingAverageInsightPill(
+                            title: "vs ideal",
+                            value: formatSignedMinutes(versusIdealHours),
+                            subtitle: targetOffset == nil ? "set a goal time" : "from your target",
+                            tint: directionColor(versusIdealHours)
+                        )
+
+                        MovingAverageInsightPill(
+                            title: "avg drift",
+                            value: formatSignedMinutes(averageDriftHours),
+                            subtitle: progressText,
+                            tint: progressColor
+                        )
+                    }
+                }
+
+                Chart {
+                    if metric == .both {
+                        bothChartMarks
+                    } else {
+                        singleChartMarks
+                    }
+                }
+                .chartXSelection(value: selectionBinding)
+                .chartYScale(domain: chartDomain)
+                .chartYAxis {
+                    AxisMarks(position: .leading, values: .automatic(desiredCount: 5)) { value in
+                        if let offset = value.as(Double.self) {
+                            AxisValueLabel(SleepDataUtils.formatTimeLabel(offset: -offset))
+                        }
+                    }
+                }
+                .chartXAxis {
+                    AxisMarks(values: .automatic(desiredCount: 5)) { _ in
+                        AxisValueLabel(format: .dateTime.month().day())
+                    }
+                }
+                .chartPlotStyle { plotArea in
+                    plotArea.clipped()
+                }
+                .frame(height: 220)
+                .accessibilityIdentifier("demo.dashboard.chart.timing")
+
+                HStack {
+                    Text(
+                        selectedPoint?.date.formatted(
+                            date: .abbreviated,
+                            time: .omitted
+                        ) ?? "Latest"
+                    )
+                    .font(.caption)
+                    .foregroundColor(theme.textSecondary)
+
+                    Spacer()
+
+                    footerSummary
+                }
+            }
+        }
+        .padding()
+        .background(.thinMaterial)
+        .cornerRadius(20)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(
+                    LinearGradient(
+                        colors: [.white.opacity(0.4), .white.opacity(0.1)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+        )
+        .shadow(color: .black.opacity(0.1), radius: 10, x: 0, y: 5)
+        .padding(.horizontal)
+        .onChange(of: metric) { _, _ in
+            selectedDate = nil
+        }
+    }
+
+    @ViewBuilder
+    private var footerSummary: some View {
+        if metric == .both, let pair = selectedPair {
+            HStack(spacing: 6) {
+                Text(SleepDataUtils.formatClockTime24Hour(offset: pair.sleep.actualOffset))
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(TimingPalette.sleep)
+                Text("–")
+                    .font(.caption)
+                    .foregroundColor(theme.textSecondary)
+                Text(SleepDataUtils.formatClockTime24Hour(offset: pair.wake.actualOffset))
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(TimingPalette.wake)
+            }
+        } else if let selected = selectedPoint {
+            HStack(spacing: 6) {
+                Text(SleepDataUtils.formatClockTime24Hour(offset: selected.actualOffset))
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(theme.textPrimary)
+
+                if versusAverageHours != nil {
+                    Text("•")
+                        .font(.caption)
+                        .foregroundColor(theme.textSecondary)
+
+                    Text(formatSignedMinutes(versusAverageHours))
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(directionColor(versusAverageHours))
+                }
+            }
+        }
+    }
+
+    @ChartContentBuilder
+    private var singleChartMarks: some ChartContent {
+        if let targetOffset {
+            RuleMark(y: .value("Ideal", plotY(targetOffset)))
+                .foregroundStyle(metric.accent.opacity(0.7))
+                .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
+
+            ForEach(series) { point in
+                if let average = point.movingAverageOffset {
+                    AreaMark(
+                        x: .value("Date", point.date, unit: .day),
+                        yStart: .value("Ideal", plotY(targetOffset)),
+                        yEnd: .value("Average", plotY(average))
+                    )
+                    .foregroundStyle(
+                        average >= targetOffset
+                            ? TimingPalette.later.opacity(0.14)
+                            : TimingPalette.earlier.opacity(0.14)
+                    )
+                }
+            }
+        }
+
+        ForEach(series) { point in
+            if let average = point.movingAverageOffset {
+                LineMark(
+                    x: .value("Date", point.date, unit: .day),
+                    y: .value("7-night average", plotY(average)),
+                    series: .value("Metric", metric.rawValue)
+                )
+                .foregroundStyle(metric.accent)
+                .lineStyle(StrokeStyle(lineWidth: 2.6))
+                .interpolationMethod(.catmullRom)
+            }
+        }
+
+        ForEach(series) { point in
+            if let average = point.movingAverageOffset {
+                let later = point.actualOffset > average
+                BarMark(
+                    x: .value("Date", point.date, unit: .day),
+                    yStart: .value("Average", plotY(average)),
+                    yEnd: .value("Actual", plotY(point.actualOffset)),
+                    width: .fixed(selectedPoint?.date == point.date ? 3 : 1.6)
+                )
+                .foregroundStyle(
+                    later
+                        ? TimingPalette.later.opacity(0.78)
+                        : TimingPalette.earlier.opacity(0.78)
+                )
+            }
+        }
+
+        ForEach(series) { point in
+            let laterThanAverage =
+                point.movingAverageOffset.map { point.actualOffset > $0 } ?? false
+            PointMark(
+                x: .value("Date", point.date, unit: .day),
+                y: .value("Actual", plotY(point.actualOffset))
+            )
+            .foregroundStyle(laterThanAverage ? TimingPalette.later : TimingPalette.earlier)
+            .symbolSize(selectedPoint?.date == point.date ? 52 : 18)
+        }
+
+        if let selected = selectedPoint {
+            RuleMark(x: .value("Selected", selected.date, unit: .day))
+                .foregroundStyle(.white.opacity(0.35))
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+
+            PointMark(
+                x: .value("Date", selected.date, unit: .day),
+                y: .value("Actual", plotY(selected.actualOffset))
+            )
+            .foregroundStyle(.white)
+            .symbolSize(56)
+        }
+    }
+
+    @ChartContentBuilder
+    private var bothChartMarks: some ChartContent {
+        if let targetSleepOffset {
+            RuleMark(y: .value("Ideal sleep", plotY(targetSleepOffset)))
+                .foregroundStyle(TimingPalette.sleep.opacity(0.55))
+                .lineStyle(StrokeStyle(lineWidth: 1.1, dash: [4, 4]))
+        }
+
+        if let targetWakeOffset {
+            RuleMark(y: .value("Ideal wake", plotY(targetWakeOffset)))
+                .foregroundStyle(TimingPalette.wake.opacity(0.55))
+                .lineStyle(StrokeStyle(lineWidth: 1.1, dash: [4, 4]))
+        }
+
+        ForEach(pairedNights) { pair in
+            if let sleepAverage = pair.sleep.movingAverageOffset,
+                let wakeAverage = pair.wake.movingAverageOffset
+            {
+                AreaMark(
+                    x: .value("Date", pair.date, unit: .day),
+                    yStart: .value("Sleep average", plotY(sleepAverage)),
+                    yEnd: .value("Wake average", plotY(wakeAverage))
+                )
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [
+                            TimingPalette.sleep.opacity(0.24),
+                            TimingPalette.wake.opacity(0.16),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+            }
+        }
+
+        ForEach(sleepSeries) { point in
+            if let average = point.movingAverageOffset {
+                LineMark(
+                    x: .value("Date", point.date, unit: .day),
+                    y: .value("Sleep average", plotY(average)),
+                    series: .value("Metric", "Sleep")
+                )
+                .foregroundStyle(TimingPalette.sleep)
+                .lineStyle(StrokeStyle(lineWidth: 2.4))
+                .interpolationMethod(.catmullRom)
+            }
+        }
+
+        ForEach(wakeSeries) { point in
+            if let average = point.movingAverageOffset {
+                LineMark(
+                    x: .value("Date", point.date, unit: .day),
+                    y: .value("Wake average", plotY(average)),
+                    series: .value("Metric", "Wake")
+                )
+                .foregroundStyle(TimingPalette.wake)
+                .lineStyle(StrokeStyle(lineWidth: 2.4))
+                .interpolationMethod(.catmullRom)
+            }
+        }
+
+        ForEach(sleepSeries) { point in
+            PointMark(
+                x: .value("Date", point.date, unit: .day),
+                y: .value("Sleep", plotY(point.actualOffset))
+            )
+            .foregroundStyle(TimingPalette.sleep)
+            .symbolSize(selectedPair?.date == point.date ? 44 : 14)
+        }
+
+        ForEach(wakeSeries) { point in
+            PointMark(
+                x: .value("Date", point.date, unit: .day),
+                y: .value("Wake", plotY(point.actualOffset))
+            )
+            .foregroundStyle(TimingPalette.wake)
+            .symbolSize(selectedPair?.date == point.date ? 44 : 14)
+        }
+
+        if let selected = selectedPair {
+            RuleMark(x: .value("Selected", selected.date, unit: .day))
+                .foregroundStyle(.white.opacity(0.35))
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
+
+            BarMark(
+                x: .value("Date", selected.date, unit: .day),
+                yStart: .value("Sleep", plotY(selected.sleep.actualOffset)),
+                yEnd: .value("Wake", plotY(selected.wake.actualOffset)),
+                width: .fixed(2.4)
+            )
+            .foregroundStyle(Color.white.opacity(0.55))
+
+            PointMark(
+                x: .value("Date", selected.date, unit: .day),
+                y: .value("Sleep", plotY(selected.sleep.actualOffset))
+            )
+            .foregroundStyle(.white)
+            .symbolSize(48)
+
+            PointMark(
+                x: .value("Date", selected.date, unit: .day),
+                y: .value("Wake", plotY(selected.wake.actualOffset))
+            )
+            .foregroundStyle(.white)
+            .symbolSize(48)
+        }
     }
 }
 

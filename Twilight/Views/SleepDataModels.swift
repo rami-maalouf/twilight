@@ -320,6 +320,24 @@ struct SleepDataUtils {
         return ("\(hours)", "\(minutes)")
     }
 
+    static func formatClockTime(offset: Double) -> String {
+        let totalMinutes = Int(((baseHour + offset) * 60.0).rounded())
+        let minutesInDay = 24 * 60
+        let wrapped = ((totalMinutes % minutesInDay) + minutesInDay) % minutesInDay
+        let hour24 = wrapped / 60
+        let minute = wrapped % 60
+        let ampm = hour24 >= 12 ? "PM" : "AM"
+        let hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12
+        return String(format: "%d:%02d %@", hour12, minute, ampm)
+    }
+
+    static func formatClockTime24Hour(offset: Double) -> String {
+        let totalMinutes = Int(((baseHour + offset) * 60.0).rounded())
+        let minutesInDay = 24 * 60
+        let wrapped = ((totalMinutes % minutesInDay) + minutesInDay) % minutesInDay
+        return String(format: "%02d:%02d", wrapped / 60, wrapped % 60)
+    }
+
     static func formatTimeLabel(offset: Double) -> String {
         // offset 0 = 6 PM, 18 = 12 PM
         var hour = Int(baseHour + offset)
