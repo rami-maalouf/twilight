@@ -196,13 +196,13 @@ struct BlockedProfileView: View {
         switch healthKitSyncManager.authorizationState {
         case .authorized:
             return sleepSettings.healthSyncEnabled
-                ? "Completed sleep sessions sync to Apple Health automatically."
+                ? "Twilight can import sleep from Apple Health and save the nights you log in Twilight back to Health."
                 : "Permission is already granted. Tap to turn syncing back on."
         case .denied:
             return healthKitSyncManager.lastErrorMessage
                 ?? "Apple Health access is disabled for Twilight."
         case .notDetermined:
-            return "Connect Apple Health so Twilight can export completed sleep sessions automatically."
+            return "Connect Apple Health to import existing sleep and save nights you log in Twilight back to Health."
         case .unavailable:
             return "Apple Health is unavailable on this device."
         }
@@ -838,21 +838,18 @@ struct BlockedProfileView: View {
                         Button("Reset Sleep Data") {
                             Analytics.track("Settings.Development.ResetSleepData.Tapped")
                             if let sessions = profile?.sessions {
-                                let deletions = sessions.map {
-                                    (syncIdentifier: $0.healthKitSyncIdentifier, profileID: $0.blockedProfile.id)
-                                }
                                 Task { @MainActor in
-                                    for deletion in deletions {
-                                        await healthKitSyncManager.deleteSessionFromHealthKit(
-                                            syncIdentifier: deletion.syncIdentifier,
-                                            profileID: deletion.profileID
+                                    for session in sessions {
+                                        await healthKitSyncManager.handleLocalDeletion(
+                                            of: session,
+                                            in: modelContext
                                         )
                                     }
+                                    for session in sessions {
+                                        modelContext.delete(session)
+                                    }
+                                    try? modelContext.save()
                                 }
-                                for session in sessions {
-                                    modelContext.delete(session)
-                                }
-                                try? modelContext.save()
                             }
                         }
                         .foregroundColor(.red)
@@ -1078,15 +1075,11 @@ struct BlockedProfileView: View {
                         secondaryButton: .destructive(Text("Delete")) {
                             dismissIfNeeded()
                             if let profileToDelete = profile {
-                                let deletions = profileToDelete.sessions.map {
-                                    (syncIdentifier: $0.healthKitSyncIdentifier, profileID: $0.blockedProfile.id)
-                                }
-
                                 Task { @MainActor in
-                                    for deletion in deletions {
-                                        await healthKitSyncManager.deleteSessionFromHealthKit(
-                                            syncIdentifier: deletion.syncIdentifier,
-                                            profileID: deletion.profileID
+                                    for session in profileToDelete.sessions {
+                                        await healthKitSyncManager.handleLocalDeletion(
+                                            of: session,
+                                            in: modelContext
                                         )
                                     }
 

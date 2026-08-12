@@ -68,11 +68,13 @@ struct AppleHealthOnboardingStepView: View {
     private var subtitle: String {
         switch screenState {
         case .connected:
-            return "Completed sleep sessions sync automatically."
+            return isConnecting
+                ? "Importing your Apple Health sleep history into Twilight..."
+                : "Your Apple Health sleep history is in Twilight. Twilight can import more nights and save the ones you log here back to Health."
         case .readyToEnable:
             return "Permission is already granted. Turn syncing back on whenever you want."
         case .notDetermined:
-            return "Save completed sleep sessions to Apple Health. Continue to review Apple's permission request."
+            return "Import your Apple Health sleep history now, and save nights you log in Twilight back to Health. Continue to review Apple's permission request."
         case .denied:
             return "Access is off for Twilight. Enable it in Settings or continue without it."
         case .unavailable:
@@ -98,19 +100,19 @@ struct AppleHealthOnboardingStepView: View {
         case .connected, .readyToEnable, .notDetermined, .denied:
             return [
                 Benefit(
-                    id: "autosync",
-                    icon: "arrow.triangle.2.circlepath",
-                    title: "Auto-sync completed sleep sessions"
+                    id: "import",
+                    icon: "square.and.arrow.down.fill",
+                    title: "Import existing Apple Health sleep history"
                 ),
                 Benefit(
-                    id: "health-home",
-                    icon: "heart.text.square.fill",
-                    title: "Keep sleep with the rest of your health data"
+                    id: "autosync",
+                    icon: "arrow.triangle.2.circlepath",
+                    title: "Save Twilight nights back to Apple Health"
                 ),
                 Benefit(
                     id: "privacy",
                     icon: "lock.fill",
-                    title: "Only sleep sessions, and you can change this later"
+                    title: "Only sleep data, and you can change this later"
                 ),
             ]
         }
@@ -121,7 +123,7 @@ struct AppleHealthOnboardingStepView: View {
         case .denied:
             return lastErrorMessage ?? "Apple Health access is currently off for Twilight."
         case .readyToEnable, .notDetermined:
-            return "Twilight never reads extra health data here."
+            return "Twilight only uses sleep analysis data for this sync."
         case .connected, .unavailable:
             return nil
         }
@@ -130,11 +132,11 @@ struct AppleHealthOnboardingStepView: View {
     private var primaryButtonTitle: String {
         switch screenState {
         case .connected, .unavailable:
-            return "Continue"
+            return isConnecting ? "Importing sleep..." : "Continue"
         case .readyToEnable:
-            return isConnecting ? "Turning on sync..." : "Turn on Apple Health sync"
+            return isConnecting ? "Importing sleep..." : "Turn on Apple Health sync"
         case .notDetermined:
-            return isConnecting ? "Continuing..." : "Continue"
+            return isConnecting ? "Importing sleep..." : "Continue"
         case .denied:
             return "Open Settings"
         }
@@ -309,18 +311,35 @@ struct AppleHealthOnboardingStepView: View {
     private var primaryAction: some View {
         switch screenState {
         case .connected, .unavailable:
-            NavigationLink(value: OnboardingStep.sleepSchedule) {
-                Text(primaryButtonTitle)
+            if isConnecting {
+                Button {} label: {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                            .tint(screenState == .connected ? .black : .white)
+                        Text(primaryButtonTitle)
+                    }
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding()
                     .background(screenState == .connected ? theme.success : theme.actionPrimary)
                     .foregroundColor(screenState == .connected ? .black : .white)
                     .cornerRadius(30)
+                }
+                .disabled(true)
+            } else {
+                NavigationLink(value: OnboardingStep.sleepSchedule) {
+                    Text(primaryButtonTitle)
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(screenState == .connected ? theme.success : theme.actionPrimary)
+                        .foregroundColor(screenState == .connected ? .black : .white)
+                        .cornerRadius(30)
+                }
+                .simultaneousGesture(TapGesture().onEnded {
+                    Analytics.track("Onboarding.AppleHealth.Continue.Tapped")
+                })
             }
-            .simultaneousGesture(TapGesture().onEnded {
-                Analytics.track("Onboarding.AppleHealth.Continue.Tapped")
-            })
         case .readyToEnable, .notDetermined:
             Button {
                 Analytics.track(

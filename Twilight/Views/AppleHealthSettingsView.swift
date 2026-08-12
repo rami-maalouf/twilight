@@ -93,28 +93,28 @@ struct AppleHealthSettingsView: View {
     private var heroSubtitle: String {
         switch connectionState {
         case .connected:
-            return "Completed sleep sessions now sync to Apple Health automatically, and Twilight keeps its own edits in sync too."
+            return "Twilight can import sleep from Apple Health and save the nights you log in Twilight back to Health."
         case .readyToEnable:
-            return "Twilight already has Apple Health access. Turn syncing back on and completed sleep sessions will start exporting again."
+            return "Twilight already has Apple Health access. Turn syncing back on to import Health sleep and save Twilight nights back."
         case .notDetermined:
-            return "Give Twilight permission once and completed sleep sessions will start syncing to Apple Health automatically."
+            return "Give Twilight permission once to import existing Apple Health sleep and save nights you log in Twilight back to Health."
         case .denied:
-            return "Twilight cannot write sleep sessions until Apple Health access is enabled in Settings."
+            return "Twilight cannot sync sleep until Apple Health access is enabled in Settings."
         case .unavailable:
             return "This device does not support Apple Health, so Twilight will keep sleep tracking local only."
         case .demo:
-            return "This onboarding sample is for exploration only. Twilight keeps it local and will not export it to Apple Health."
+            return "This onboarding sample is for exploration only. Twilight keeps it local and will not sync it with Apple Health."
         }
     }
 
     private var statusSummary: String {
         switch connectionState {
         case .connected:
-            return "Completed sleep sessions sync automatically after each night ends. You can also resync your full history if needed."
+            return "Apple Health nights import into Twilight, and Twilight-owned nights export back. Deleting an imported night removes it from Twilight, but Apple Health keeps the original. Pull again anytime to refresh."
         case .readyToEnable:
             return "Permission is already granted. Turning sync back on will not show the Apple Health prompt again."
         case .notDetermined:
-            return "Twilight needs permission before it can write completed sleep sessions to Apple Health."
+            return "Twilight needs permission before it can read sleep from Apple Health and write Twilight nights back."
         case .denied:
             return "Apple Health access is disabled for Twilight. Open Settings and allow Health access to reconnect."
         case .unavailable:
@@ -128,8 +128,8 @@ struct AppleHealthSettingsView: View {
         switch connectionState {
         case .connected:
             return healthKitSyncManager.isSyncingHistory
-                ? "Resyncing sleep history..."
-                : "Resync all sleep history"
+                ? "Pulling Apple Health sleep..."
+                : "Pull from Apple Health"
         case .readyToEnable:
             return isConnecting ? "Turning on sync..." : "Turn on Apple Health sync"
         case .notDetermined:
@@ -310,22 +310,22 @@ struct AppleHealthSettingsView: View {
 
             VStack(spacing: 12) {
                 featureRow(
-                    icon: "arrow.triangle.2.circlepath.circle.fill",
+                    icon: "square.and.arrow.down.fill",
                     color: theme.actionPrimary,
-                    title: "Automatic sync after each completed night",
-                    subtitle: "Twilight sends finished sleep sessions to Apple Health as soon as a session has both a sleep and wake time."
+                    title: "Import existing Apple Health sleep",
+                    subtitle: "When you connect or pull, Twilight imports past nights from Apple Health so your log can start complete."
+                )
+                featureRow(
+                    icon: "arrow.triangle.2.circlepath.circle.fill",
+                    color: .orange,
+                    title: "Save Twilight nights back to Health",
+                    subtitle: "Nights you record in Twilight export to Apple Health when sync runs. Pull again to pick up newer Watch or other-app nights."
                 )
                 featureRow(
                     icon: "pencil.and.scribble",
-                    color: .orange,
-                    title: "Edits and deletions stay aligned",
-                    subtitle: "Twilight reads the sleep entries it creates so changes you make in the app stay in sync."
-                )
-                featureRow(
-                    icon: "clock.arrow.circlepath",
                     color: .pink,
-                    title: "Resync your backlog anytime",
-                    subtitle: "If you already have nights logged in Twilight, you can push your full history back into Apple Health from here."
+                    title: "Twilight-owned edits update Health",
+                    subtitle: "Twilight-owned nights you edit or delete are updated in Apple Health when sync runs. Deleting an imported night removes it from Twilight only."
                 )
             }
         }
@@ -338,19 +338,19 @@ struct AppleHealthSettingsView: View {
             sectionHeader(
                 icon: "hand.raised.fill",
                 title: "What Twilight can access",
-                subtitle: "Only the Apple Health data needed to keep your sleep log in sync."
+                subtitle: "Only the Apple Health sleep data Twilight needs to import nights and write Twilight-owned ones back."
             )
 
             VStack(alignment: .leading, spacing: 12) {
                 factRow(
                     icon: "checkmark.circle.fill",
-                    title: "Writes completed sleep sessions",
-                    subtitle: "Twilight exports the sleep sessions you finish inside the app."
+                    title: "Reads sleep analysis from Apple Health",
+                    subtitle: "That is how Twilight imports past nights and, when you pull, newer Watch or other-app sleep."
                 )
                 factRow(
                     icon: "checkmark.circle.fill",
-                    title: "Reads the matching sleep entries it created",
-                    subtitle: "That lets Twilight keep edits and deletions in sync instead of leaving stale Apple Health entries behind."
+                    title: "Writes the sleep sessions you record or edit",
+                    subtitle: "Twilight exports completed nights it owns and can update or delete only those Apple Health entries."
                 )
                 factRow(
                     icon: "checkmark.circle.fill",
@@ -401,7 +401,7 @@ struct AppleHealthSettingsView: View {
             if connectionState == .connected {
                 tipCallout(
                     icon: "checkmark.seal.fill",
-                    text: "Twilight will keep syncing completed sleep sessions in the background whenever you finish a night."
+                    text: "Sync mainly runs when you open the app, finish a night, or tap Pull. It is not a live background mirror of Apple Health."
                 )
             }
 
@@ -688,7 +688,7 @@ struct AppleHealthSettingsView: View {
     }
 
     private func resyncHistory() {
-        Analytics.track("Settings.AppleHealth.Resync.Tapped")
+        Analytics.track("Settings.AppleHealth.Pull.Tapped")
         Task { @MainActor in
             await healthKitSyncManager.forceResyncSleepHistory(in: modelContext)
         }
@@ -696,8 +696,7 @@ struct AppleHealthSettingsView: View {
 
     private func disableSync() {
         Analytics.track("Settings.AppleHealth.Disabled")
-        sleepSettings.healthSyncEnabled = false
-        healthKitSyncManager.refreshAuthorizationStatus()
+        healthKitSyncManager.disableSync()
     }
 
     private func openSystemSettings() {
