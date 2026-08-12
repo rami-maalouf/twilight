@@ -20,9 +20,9 @@
 	<key>CFBundleIconName</key>
 	<string>logo</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Twilight reads the sleep sessions it writes so edits and deletions stay in sync with Apple Health.</string>
+	<string>Twilight reads your sleep data in Apple Health so past nights and future Watch sleep can appear in Twilight.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Twilight writes your completed sleep sessions to Apple Health.</string>
+	<string>Twilight writes the sleep sessions you record or edit in the app to Apple Health.</string>
 	<key>Supported</key>
 	<false/>
 	<key>UIBackgroundModes</key>
