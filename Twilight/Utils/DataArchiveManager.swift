@@ -40,11 +40,117 @@ struct DataArchiveSessionRecord: Codable, Equatable {
   var forceStarted: Bool
   var needsHealthKitSync: Bool
   var healthKitSyncVersion: Int
+  var isHealthKitImported: Bool
+  var healthKitExternalNightKey: String?
+  var healthKitSourceBundleIdentifier: String?
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case tag
+    case blockedProfileId
+    case startTime
+    case endTime
+    case breakStartTime
+    case breakEndTime
+    case startTimeZoneIdentifier
+    case endTimeZoneIdentifier
+    case breakStartTimeZoneIdentifier
+    case breakEndTimeZoneIdentifier
+    case forceStarted
+    case needsHealthKitSync
+    case healthKitSyncVersion
+    case isHealthKitImported
+    case healthKitExternalNightKey
+    case healthKitSourceBundleIdentifier
+  }
+
+  init(
+    id: String,
+    tag: String,
+    blockedProfileId: UUID,
+    startTime: Date,
+    endTime: Date?,
+    breakStartTime: Date?,
+    breakEndTime: Date?,
+    startTimeZoneIdentifier: String?,
+    endTimeZoneIdentifier: String?,
+    breakStartTimeZoneIdentifier: String?,
+    breakEndTimeZoneIdentifier: String?,
+    forceStarted: Bool,
+    needsHealthKitSync: Bool,
+    healthKitSyncVersion: Int,
+    isHealthKitImported: Bool = false,
+    healthKitExternalNightKey: String? = nil,
+    healthKitSourceBundleIdentifier: String? = nil
+  ) {
+    self.id = id
+    self.tag = tag
+    self.blockedProfileId = blockedProfileId
+    self.startTime = startTime
+    self.endTime = endTime
+    self.breakStartTime = breakStartTime
+    self.breakEndTime = breakEndTime
+    self.startTimeZoneIdentifier = startTimeZoneIdentifier
+    self.endTimeZoneIdentifier = endTimeZoneIdentifier
+    self.breakStartTimeZoneIdentifier = breakStartTimeZoneIdentifier
+    self.breakEndTimeZoneIdentifier = breakEndTimeZoneIdentifier
+    self.forceStarted = forceStarted
+    self.needsHealthKitSync = needsHealthKitSync
+    self.healthKitSyncVersion = healthKitSyncVersion
+    self.isHealthKitImported = isHealthKitImported
+    self.healthKitExternalNightKey = healthKitExternalNightKey
+    self.healthKitSourceBundleIdentifier = healthKitSourceBundleIdentifier
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(String.self, forKey: .id)
+    tag = try container.decode(String.self, forKey: .tag)
+    blockedProfileId = try container.decode(UUID.self, forKey: .blockedProfileId)
+    startTime = try container.decode(Date.self, forKey: .startTime)
+    endTime = try container.decodeIfPresent(Date.self, forKey: .endTime)
+    breakStartTime = try container.decodeIfPresent(Date.self, forKey: .breakStartTime)
+    breakEndTime = try container.decodeIfPresent(Date.self, forKey: .breakEndTime)
+    startTimeZoneIdentifier = try container.decodeIfPresent(
+      String.self,
+      forKey: .startTimeZoneIdentifier
+    )
+    endTimeZoneIdentifier = try container.decodeIfPresent(
+      String.self,
+      forKey: .endTimeZoneIdentifier
+    )
+    breakStartTimeZoneIdentifier = try container.decodeIfPresent(
+      String.self,
+      forKey: .breakStartTimeZoneIdentifier
+    )
+    breakEndTimeZoneIdentifier = try container.decodeIfPresent(
+      String.self,
+      forKey: .breakEndTimeZoneIdentifier
+    )
+    forceStarted = try container.decode(Bool.self, forKey: .forceStarted)
+    needsHealthKitSync = try container.decode(Bool.self, forKey: .needsHealthKitSync)
+    healthKitSyncVersion = try container.decode(Int.self, forKey: .healthKitSyncVersion)
+    isHealthKitImported =
+      try container.decodeIfPresent(Bool.self, forKey: .isHealthKitImported) ?? false
+    healthKitExternalNightKey = try container.decodeIfPresent(
+      String.self,
+      forKey: .healthKitExternalNightKey
+    )
+    healthKitSourceBundleIdentifier = try container.decodeIfPresent(
+      String.self,
+      forKey: .healthKitSourceBundleIdentifier
+    )
+  }
 }
 
 struct DataArchiveSharedState: Codable, Equatable {
   var activeSharedSession: SharedData.SessionSnapshot?
   var completedScheduleSessions: [SharedData.SessionSnapshot]
+}
+
+struct DataArchiveHealthKitSleepTombstoneRecord: Codable, Equatable {
+  var nightKey: String
+  var deletedAt: Date
 }
 
 struct DataArchivePayload: Codable, Equatable {
@@ -54,6 +160,51 @@ struct DataArchivePayload: Codable, Equatable {
   var profiles: [SharedData.ProfileSnapshot]
   var sessions: [DataArchiveSessionRecord]
   var sharedState: DataArchiveSharedState
+  // present in schema v2 exports; missing on older archives decodes as [].
+  var healthKitSleepTombstones: [DataArchiveHealthKitSleepTombstoneRecord]
+
+  enum CodingKeys: String, CodingKey {
+    case metadata
+    case sleepSettings
+    case appearance
+    case profiles
+    case sessions
+    case sharedState
+    case healthKitSleepTombstones
+  }
+
+  init(
+    metadata: DataArchiveMetadata,
+    sleepSettings: DataArchiveSleepSettings,
+    appearance: DataArchiveAppearanceSettings,
+    profiles: [SharedData.ProfileSnapshot],
+    sessions: [DataArchiveSessionRecord],
+    sharedState: DataArchiveSharedState,
+    healthKitSleepTombstones: [DataArchiveHealthKitSleepTombstoneRecord] = []
+  ) {
+    self.metadata = metadata
+    self.sleepSettings = sleepSettings
+    self.appearance = appearance
+    self.profiles = profiles
+    self.sessions = sessions
+    self.sharedState = sharedState
+    self.healthKitSleepTombstones = healthKitSleepTombstones
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    metadata = try container.decode(DataArchiveMetadata.self, forKey: .metadata)
+    sleepSettings = try container.decode(DataArchiveSleepSettings.self, forKey: .sleepSettings)
+    appearance = try container.decode(DataArchiveAppearanceSettings.self, forKey: .appearance)
+    profiles = try container.decode([SharedData.ProfileSnapshot].self, forKey: .profiles)
+    sessions = try container.decode([DataArchiveSessionRecord].self, forKey: .sessions)
+    sharedState = try container.decode(DataArchiveSharedState.self, forKey: .sharedState)
+    healthKitSleepTombstones =
+      try container.decodeIfPresent(
+        [DataArchiveHealthKitSleepTombstoneRecord].self,
+        forKey: .healthKitSleepTombstones
+      ) ?? []
+  }
 }
 
 struct DataArchivePreview: Identifiable {
@@ -151,7 +302,8 @@ enum DataArchiveError: LocalizedError {
 
 @MainActor
 enum DataArchiveManager {
-  static let currentSchemaVersion = 1
+  static let currentSchemaVersion = 2
+  static let minimumSupportedSchemaVersion = 1
 
   static func exportArchiveJSON(in context: ModelContext) throws -> String {
     let payload = try makeArchive(in: context)
@@ -293,6 +445,8 @@ enum DataArchiveManager {
       }
     }
 
+    try importHealthKitSleepTombstones(payload.healthKitSleepTombstones, in: context)
+
     do {
       try context.save()
     } catch {
@@ -313,6 +467,7 @@ enum DataArchiveManager {
   private static func makeArchive(in context: ModelContext) throws -> DataArchivePayload {
     let profiles = try fetchProfiles(in: context)
     let sessions = try fetchSessions(in: context)
+    let tombstones = try fetchHealthKitSleepTombstones(in: context)
 
     return DataArchivePayload(
       metadata: DataArchiveMetadata(
@@ -329,7 +484,8 @@ enum DataArchiveManager {
       sharedState: DataArchiveSharedState(
         activeSharedSession: SharedData.getActiveSharedSession(),
         completedScheduleSessions: SharedData.getCompletedSessionsForSchedular()
-      )
+      ),
+      healthKitSleepTombstones: tombstones.map { archiveRecord(from: $0) }
     )
   }
 
@@ -338,7 +494,10 @@ enum DataArchiveManager {
       throw DataArchiveError.invalidArchiveType
     }
 
-    guard payload.metadata.schemaVersion == currentSchemaVersion else {
+    guard
+      payload.metadata.schemaVersion >= minimumSupportedSchemaVersion,
+      payload.metadata.schemaVersion <= currentSchemaVersion
+    else {
       throw DataArchiveError.unsupportedSchemaVersion(payload.metadata.schemaVersion)
     }
 
@@ -462,6 +621,49 @@ enum DataArchiveManager {
     )
   }
 
+  private static func fetchHealthKitSleepTombstones(
+    in context: ModelContext
+  ) throws -> [HealthKitSleepTombstone] {
+    try context.fetch(
+      FetchDescriptor<HealthKitSleepTombstone>(
+        sortBy: [SortDescriptor(\.nightKey, order: .forward)]
+      )
+    )
+  }
+
+  private static func archiveRecord(
+    from tombstone: HealthKitSleepTombstone
+  ) -> DataArchiveHealthKitSleepTombstoneRecord {
+    DataArchiveHealthKitSleepTombstoneRecord(
+      nightKey: tombstone.nightKey,
+      deletedAt: tombstone.deletedAt
+    )
+  }
+
+  private static func importHealthKitSleepTombstones(
+    _ records: [DataArchiveHealthKitSleepTombstoneRecord],
+    in context: ModelContext
+  ) throws {
+    guard !records.isEmpty else { return }
+
+    let existing = try fetchHealthKitSleepTombstones(in: context)
+    var existingNightKeys = Set(existing.map(\.nightKey))
+
+    for record in records {
+      if existingNightKeys.contains(record.nightKey) {
+        continue
+      }
+
+      context.insert(
+        HealthKitSleepTombstone(
+          nightKey: record.nightKey,
+          deletedAt: record.deletedAt
+        )
+      )
+      existingNightKeys.insert(record.nightKey)
+    }
+  }
+
   private static func archiveRecord(from session: BlockedProfileSession) -> DataArchiveSessionRecord {
     DataArchiveSessionRecord(
       id: session.id,
@@ -477,7 +679,10 @@ enum DataArchiveManager {
       breakEndTimeZoneIdentifier: session.breakEndTimeZoneIdentifier,
       forceStarted: session.forceStarted,
       needsHealthKitSync: session.needsHealthKitSync,
-      healthKitSyncVersion: session.healthKitSyncVersion
+      healthKitSyncVersion: session.healthKitSyncVersion,
+      isHealthKitImported: session.isHealthKitImported,
+      healthKitExternalNightKey: session.healthKitExternalNightKey,
+      healthKitSourceBundleIdentifier: session.healthKitSourceBundleIdentifier
     )
   }
 
@@ -567,6 +772,9 @@ enum DataArchiveManager {
     session.forceStarted = record.forceStarted
     session.needsHealthKitSync = record.needsHealthKitSync
     session.healthKitSyncVersion = record.healthKitSyncVersion
+    session.isHealthKitImported = record.isHealthKitImported
+    session.healthKitExternalNightKey = record.healthKitExternalNightKey
+    session.healthKitSourceBundleIdentifier = record.healthKitSourceBundleIdentifier
   }
 
   private static func currentSleepSettings() -> DataArchiveSleepSettings {
