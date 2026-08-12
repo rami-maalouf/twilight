@@ -22,15 +22,24 @@ class BlockedProfileSession {
   var forceStarted: Bool = false
   var needsHealthKitSync: Bool = true
   var healthKitSyncVersion: Int = 2
+  var isHealthKitImported: Bool = false
+  var healthKitExternalNightKey: String?
+  var healthKitSourceBundleIdentifier: String?
 
   static let minimumHealthKitSyncVersion = 2
+  static let appleHealthImportTag = "Apple Health"
+  static let healthKitSyncIdentifierPrefix = "twilight.sleep-session."
 
   var isActive: Bool {
     return endTime == nil
   }
 
+  var isTwilightOwnedForHealthKit: Bool {
+    !isHealthKitImported
+  }
+
   var healthKitSyncIdentifier: String {
-    "twilight.sleep-session.\(id)"
+    "\(Self.healthKitSyncIdentifierPrefix)\(id)"
   }
 
   var healthKitMetadataTimeZoneIdentifier: String? {
@@ -172,6 +181,10 @@ class BlockedProfileSession {
   }
 
   func markHealthKitSyncPending(afterEdit: Bool = false) {
+    if afterEdit && isHealthKitImported {
+      adoptFromHealthKitImport()
+    }
+
     if healthKitSyncVersion < BlockedProfileSession.minimumHealthKitSyncVersion {
       healthKitSyncVersion = BlockedProfileSession.minimumHealthKitSyncVersion
     }
@@ -185,6 +198,35 @@ class BlockedProfileSession {
 
   func markHealthKitSynced() {
     needsHealthKitSync = false
+  }
+
+  /// convert a health-owned import into a twilight-owned session that can write outbound.
+  func adoptFromHealthKitImport() {
+    guard isHealthKitImported else { return }
+    isHealthKitImported = false
+  }
+
+  func applyHealthKitImport(
+    startTime: Date,
+    endTime: Date,
+    nightKey: String,
+    sourceBundleIdentifier: String?,
+    timeZoneIdentifier: String?
+  ) {
+    self.startTime = startTime
+    self.endTime = endTime
+    self.tag = Self.appleHealthImportTag
+    self.isHealthKitImported = true
+    self.healthKitExternalNightKey = nightKey
+    self.healthKitSourceBundleIdentifier = sourceBundleIdentifier
+    self.needsHealthKitSync = false
+    self.healthKitSyncVersion = Self.minimumHealthKitSyncVersion
+
+    let resolvedTimeZone =
+      timeZoneIdentifier.flatMap { TimeZone(identifier: $0)?.identifier }
+      ?? TimeZone.current.identifier
+    self.startTimeZoneIdentifier = resolvedTimeZone
+    self.endTimeZoneIdentifier = resolvedTimeZone
   }
 
   @discardableResult
