@@ -189,6 +189,11 @@
 			path = TwilightWidget;
 			sourceTree = "<group>";
 		};
+		80HKTEST01SYNCROOT000001 /* twilightTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = twilightTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -346,6 +351,9 @@
 			);
 			dependencies = (
 				801B20A82CB363A20073E9E2 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				80HKTEST01SYNCROOT000001 /* twilightTests */,
 			);
 			name = twilightTests;
 			packageProductDependencies = (
