@@ -122,16 +122,11 @@ struct SleepLogsView: View {
     }
 
     private func delete(_ session: BlockedProfileSession) {
-        let syncIdentifier = session.healthKitSyncIdentifier
-        let profileID = session.blockedProfile.id
         Task { @MainActor in
-            await healthKitSyncManager.deleteSessionFromHealthKit(
-                syncIdentifier: syncIdentifier,
-                profileID: profileID
-            )
+            await healthKitSyncManager.handleLocalDeletion(of: session, in: context)
+            context.delete(session)
+            try? context.save()
         }
-        context.delete(session)
-        try? context.save()
     }
 
     func formatDuration(_ interval: TimeInterval) -> String {

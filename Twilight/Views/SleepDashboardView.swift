@@ -85,6 +85,7 @@ struct SleepDashboardView: View {
     @ObservedObject var sleepSettings = SleepSettings.shared
     @Environment(\.modelContext) private var context
     @EnvironmentObject var strategyManager: StrategyManager
+    @EnvironmentObject var healthKitSyncManager: HealthKitSleepSyncManager
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.scenePhase) var scenePhase
 
@@ -100,6 +101,7 @@ struct SleepDashboardView: View {
     @State private var dashboardHistoryRange: DashboardHistoryRange = .ninetyDays
     @State private var movingAverageWindow: DashboardMovingAverageWindow = .sevenNight
     @State private var showingMetricsInfo = false
+    @State private var showingAppleHealthPullResult = false
     @State private var chartData: [DailySleepData] = []
     @State private var sevenNightSeries: [SleepMovingAveragePoint] = []
     @State private var thirtyNightSeries: [SleepMovingAveragePoint] = []
@@ -166,6 +168,12 @@ struct SleepDashboardView: View {
         let endTime: Date?
         let startTimeZoneIdentifier: String?
         let endTimeZoneIdentifier: String?
+    }
+
+    private var canPullAppleHealth: Bool {
+        guard sleepSettings.healthSyncEnabled else { return false }
+        guard healthKitSyncManager.authorizationState == .authorized else { return false }
+        return !DemoSleepDataManager.isCurrentProfileDemo(sleepSettings.sleepProfileId)
     }
 
     private var profileSessions: [BlockedProfileSession] {
@@ -336,7 +344,21 @@ struct SleepDashboardView: View {
                                         .optimalSleepTime,
                                     optimalWakeTime: sleepSettings
                                         .optimalWakeTime,
-                                    insightItems: weeklyInsightItems
+                                    insightItems: weeklyInsightItems,
+                                    emptyStateTitle: canPullAppleHealth
+                                        ? "No Apple Health sleep yet"
+                                        : "Your sleep story starts tonight",
+                                    emptyStateSubtitle: canPullAppleHealth
+                                        ? "Pull your existing nights from Apple Health, or log tonight in Twilight."
+                                        : "Log your first night to see your patterns here",
+                                    emptyStateActionTitle: canPullAppleHealth
+                                        ? "Pull from Apple Health"
+                                        : nil,
+                                    isEmptyStateActionLoading:
+                                        healthKitSyncManager.isSyncingHistory,
+                                    emptyStateAction: canPullAppleHealth
+                                        ? { pullAppleHealthSleep() }
+                                        : nil
                                 )
                             case .movingAverage:
                                 HomeMovingAverageCard(
@@ -593,6 +615,17 @@ struct SleepDashboardView: View {
                 updateChartData()
                 updateGreeting()
             }
+            .alert(
+                "Apple Health",
+                isPresented: $showingAppleHealthPullResult
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(
+                    healthKitSyncManager.lastPullResult?.message
+                        ?? "Twilight finished pulling from Apple Health."
+                )
+            }
         }
     }
 
@@ -610,6 +643,19 @@ struct SleepDashboardView: View {
         }
 
         return calendar.startOfDay(for: date) >= startDate
+    }
+
+    private func pullAppleHealthSleep() {
+        guard canPullAppleHealth else { return }
+        guard !healthKitSyncManager.isSyncingHistory else { return }
+
+        track("Dashboard.AppleHealth.Pull.Tapped")
+        Task { @MainActor in
+            await healthKitSyncManager.forceResyncSleepHistory(in: context)
+            updateChartData()
+            updateGreeting()
+            showingAppleHealthPullResult = true
+        }
     }
 
     private func updateChartData() {

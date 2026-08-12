@@ -163,14 +163,8 @@ struct BlockedProfileListView: View {
     Task { @MainActor in
       do {
         for profile in profilesToDelete {
-          let deletions = profile.sessions.map {
-            (syncIdentifier: $0.healthKitSyncIdentifier, profileID: $0.blockedProfile.id)
-          }
-          for deletion in deletions {
-            await healthKitSyncManager.deleteSessionFromHealthKit(
-              syncIdentifier: deletion.syncIdentifier,
-              profileID: deletion.profileID
-            )
+          for session in profile.sessions {
+            await healthKitSyncManager.handleLocalDeletion(of: session, in: context)
           }
 
           try BlockedProfiles.deleteProfile(profile, in: context)

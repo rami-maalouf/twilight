@@ -75,7 +75,7 @@ struct SleepOnboardingView: View {
                 authorizationState: healthKitSyncManager.authorizationState,
                 isSyncEnabled: sleepSettings.healthSyncEnabled,
                 lastErrorMessage: healthKitSyncManager.lastErrorMessage,
-                isConnecting: isConnectingHealthKit,
+                isConnecting: isConnectingHealthKit || healthKitSyncManager.isSyncingHistory,
                 onConnect: connectAppleHealth,
                 theme: theme
             )
@@ -122,6 +122,10 @@ struct SleepOnboardingView: View {
         isConnectingHealthKit = true
 
         Task { @MainActor in
+            // the sleep profile has to exist before enableSync, otherwise inbound
+            // import no-ops and the dashboard lands empty.
+            ensureSleepProfileExists()
+
             let connected = await healthKitSyncManager.enableSync(in: context)
             isConnectingHealthKit = false
 
@@ -161,24 +165,32 @@ struct SleepOnboardingView: View {
     }
 
     func finishOnboarding(nfcTagId: String? = nil) {
-        // Track onboarding completion
-        Analytics.track("Onboarding.Completed", with: [
-            "nfcTagWritten": nfcTagId != nil ? "true" : "false"
-        ])
+        Task { @MainActor in
+            Analytics.track("Onboarding.Completed", with: [
+                "nfcTagWritten": nfcTagId != nil ? "true" : "false"
+            ])
 
-        // Check if a sleep profile already exists - reuse it to preserve sleep data
-        if SleepSettings.shared.sleepProfileId != nil {
-            // Profile already exists, just mark onboarding complete
-            // Optionally update the NFC tag if one was written
-            if nfcTagId != nil {
-                // Update the existing profile's NFC tag (fetch and update)
-                // For now just mark onboarding complete
-            }
+            ensureSleepProfileExists(nfcTagId: nfcTagId)
+
+            // finish importing before flipping onboarded so the dashboard is not empty.
+            await healthKitSyncManager.importIfNeeded(in: context)
+
             SleepSettings.shared.isOnboarded = true
-            return
+        }
+    }
+
+    @discardableResult
+    private func ensureSleepProfileExists(nfcTagId: String? = nil) -> Bool {
+        if let existingId = SleepSettings.shared.sleepProfileId {
+            if let nfcTagId,
+                let profile = try? BlockedProfiles.findProfile(byID: existingId, in: context)
+            {
+                profile.physicalUnblockNFCTagId = nfcTagId
+                try? context.save()
+            }
+            return true
         }
 
-        // Create minimal sleep profile only if one doesn't exist
         do {
             let profile = try BlockedProfiles.createProfile(
                 in: context,
@@ -186,13 +198,11 @@ struct SleepOnboardingView: View {
                 name: "Sleep",
                 physicalUnblockNFCTagId: nfcTagId
             )
-
-            // Save settings
             SleepSettings.shared.sleepProfileId = profile.id
-            SleepSettings.shared.isOnboarded = true
-
+            return true
         } catch {
             print("Error creating sleep profile: \(error)")
+            return false
         }
     }
 

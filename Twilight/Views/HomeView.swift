@@ -189,6 +189,10 @@ struct HomeView: View {
       .onChange(of: sleepSettings.isOnboarded) { _, isOnboarded in
           if isOnboarded {
               selectedTab = .home
+              healthKitSyncManager.refreshAuthorizationStatus()
+              Task {
+                  await healthKitSyncManager.syncPendingSleepSessions(in: context)
+              }
           }
       }
       .onChange(of: scenePhase) { _, newPhase in

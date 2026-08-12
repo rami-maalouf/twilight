@@ -15,6 +15,11 @@ struct SleepChartView: View {
     let optimalSleepTime: Date?
     let optimalWakeTime: Date?
     let insightItems: [SleepChartInsight]
+    let emptyStateTitle: String
+    let emptyStateSubtitle: String
+    let emptyStateActionTitle: String?
+    let isEmptyStateActionLoading: Bool
+    let emptyStateAction: (() -> Void)?
 
     @State private var selectedDay: String?
 
@@ -22,12 +27,22 @@ struct SleepChartView: View {
         chartData: [DailySleepData],
         optimalSleepTime: Date?,
         optimalWakeTime: Date?,
-        insightItems: [SleepChartInsight] = []
+        insightItems: [SleepChartInsight] = [],
+        emptyStateTitle: String = "Your sleep story starts tonight",
+        emptyStateSubtitle: String = "Log your first night to see your patterns here",
+        emptyStateActionTitle: String? = nil,
+        isEmptyStateActionLoading: Bool = false,
+        emptyStateAction: (() -> Void)? = nil
     ) {
         self.chartData = chartData
         self.optimalSleepTime = optimalSleepTime
         self.optimalWakeTime = optimalWakeTime
         self.insightItems = insightItems
+        self.emptyStateTitle = emptyStateTitle
+        self.emptyStateSubtitle = emptyStateSubtitle
+        self.emptyStateActionTitle = emptyStateActionTitle
+        self.isEmptyStateActionLoading = isEmptyStateActionLoading
+        self.emptyStateAction = emptyStateAction
     }
 
     private func normalizedDurationY(hours: Double, minY: Double, maxY: Double) -> Double {
@@ -52,14 +67,39 @@ struct SleepChartView: View {
                     )
 
                 VStack(spacing: 6) {
-                    Text("Your sleep story starts tonight")
+                    Text(emptyStateTitle)
                         .font(.headline)
                         .foregroundColor(.primary)
 
-                    Text("Log your first night to see your patterns here")
+                    Text(emptyStateSubtitle)
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .multilineTextAlignment(.center)
+                }
+
+                if let emptyStateActionTitle, let emptyStateAction {
+                    Button(action: emptyStateAction) {
+                        HStack(spacing: 8) {
+                            if isEmptyStateActionLoading {
+                                ProgressView()
+                                    .tint(.white)
+                            } else {
+                                Image(systemName: "heart.text.square.fill")
+                            }
+                            Text(
+                                isEmptyStateActionLoading
+                                    ? "Pulling Apple Health..."
+                                    : emptyStateActionTitle
+                            )
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(themeManager.themeColor)
+                        .cornerRadius(20)
+                    }
+                    .disabled(isEmptyStateActionLoading)
                 }
             }
             .frame(height: 300)
