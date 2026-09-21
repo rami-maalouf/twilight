@@ -111,7 +111,7 @@ struct SleepDashboardView: View {
     @State private var targetWakeOffset: Double?
     @State private var timingMetric: DashboardTimingMetric = .sleep
     @State private var alignmentSeries: [SleepAlignmentScorePoint] = []
-    @State private var sriResult = SleepRegularityResult(comparisonDays: 0, rawScore: nil)
+    @State private var sriSeries: [SleepRegularityPoint] = []
     @State private var movingAverageTargetHours: Double = 8.0
     @State private var currentStreak: Int = 0
     @State private var durationChangePercent: Double? = nil
@@ -395,7 +395,7 @@ struct SleepDashboardView: View {
                                         Text("All").tag(DashboardHistoryRange.all)
                                     }
                                     .pickerStyle(.segmented)
-                                    SleepRegularityCard(result: sriResult)
+                                    SleepRegularityCard(series: sriSeries)
                                 }
                                 .padding(.horizontal)
                             }
@@ -672,7 +672,7 @@ struct SleepDashboardView: View {
             targetSleepOffset = nil
             targetWakeOffset = nil
             alignmentSeries = []
-            sriResult = SleepRegularityResult(comparisonDays: 0, rawScore: nil)
+            sriSeries = []
             movingAverageTargetHours = 8.0
             currentStreak = 0
             durationChangePercent = nil
@@ -689,7 +689,7 @@ struct SleepDashboardView: View {
             optimalWakeTime: sleepSettings.optimalWakeTime
         )
         movingAverageTargetHours = metricsAnalyzer.targetDurationHours
-        sriResult = metricsAnalyzer.sleepRegularityIndex(
+        sriSeries = metricsAnalyzer.sleepRegularitySeries(
             in: dashboardHistoryRange == .ninetyDays ? .ninetyDays : .all
         )
         let allRecords = metricsAnalyzer.records(in: .all)

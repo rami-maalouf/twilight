@@ -1,11 +1,12 @@
 import Foundation
 
-struct SleepRegularityResult {
+struct SleepRegularityPoint: Identifiable, Equatable {
+    var id: Date { date }
+    let date: Date
+    let dayToDayScore: Double?
+    let rollingScore: Double?
     let comparisonDays: Int
-    let rawScore: Double?
-
-    // six adjacent-day comparisons require at least seven recorded days.
-    var score: Double? { comparisonDays >= 6 ? rawScore : nil }
+    let segment: Int
 }
 
 enum SleepRegularityIndex {
@@ -13,22 +14,18 @@ enum SleepRegularityIndex {
 
     /// session-based estimate of phillips et al. (2017), doi:10.1038/s41598-017-03171-4.
     /// logged intervals are treated as sleep; remaining time on recorded days is assumed awake.
-    static func calculate(
+    static func series(
         intervals: [DateInterval],
         days: Int?,
         referenceDate: Date = Date(),
         calendar: Calendar = .current
-    ) -> SleepRegularityResult {
+    ) -> [SleepRegularityPoint] {
         let valid = intervals.filter {
             $0.duration > 0 && $0.duration <= day && $0.end <= referenceDate
         }
         guard let first = valid.map(\.start).min() else {
-            return SleepRegularityResult(comparisonDays: 0, rawScore: nil)
+            return []
         }
-        let cutoff = days.flatMap {
-            calendar.date(byAdding: .day, value: -($0 - 1), to: calendar.startOfDay(for: referenceDate))
-        } ?? first
-
         func noon(containing date: Date) -> Date {
             let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: date)!
             return date < noon ? calendar.date(byAdding: .day, value: -1, to: noon)! : noon
@@ -41,7 +38,7 @@ enum SleepRegularityIndex {
             while start < interval.end {
                 let end = calendar.date(byAdding: .day, value: 1, to: start)!
                 defer { start = end }
-                guard end <= referenceDate, end >= cutoff,
+                guard end <= referenceDate,
                       end.timeIntervalSince(start) == day else { continue }
                 let clippedStart = max(start, interval.start)
                 let clippedEnd = min(end, interval.end)
@@ -51,8 +48,7 @@ enum SleepRegularityIndex {
         }
         recordedDays = recordedDays.mapValues(merged)
 
-        var disagreements: TimeInterval = 0
-        var comparisons = 0
+        var dailyScores: [Date: Double] = [:]
         for (start, current) in recordedDays {
             // missing days and daylight-saving transition days never become all-awake days.
             guard let next = recordedDays[start.addingTimeInterval(day)] else { continue }
@@ -65,14 +61,40 @@ enum SleepRegularityIndex {
                     overlap += max(0, min(left.end, right.end).timeIntervalSince(max(left.start, right.start)))
                 }
             }
-            disagreements += current.reduce(0) { $0 + $1.duration }
+            let disagreement = current.reduce(0) { $0 + $1.duration }
                 + shifted.reduce(0) { $0 + $1.duration } - 2 * overlap
-            comparisons += 1
+            // symmetric difference measures mismatched states exactly, without epoch rounding.
+            dailyScores[start.addingTimeInterval(2 * day)] = 100 - 200 * disagreement / day
         }
-        let score = comparisons > 0
-            ? 100 - 200 * disagreements / (Double(comparisons) * day)
-            : nil
-        return SleepRegularityResult(comparisonDays: comparisons, rawScore: score)
+
+        let lastCompleteDay = noon(containing: referenceDate)
+        var end = calendar.date(byAdding: .day, value: 1, to: noon(containing: first))!
+        if let days {
+            guard days > 0 else { return [] }
+            let cutoff = calendar.date(byAdding: .day, value: -(days - 1), to: lastCompleteDay)!
+            end = max(end, cutoff)
+        }
+        var result: [SleepRegularityPoint] = []
+        var segment = 0
+        while end <= lastCompleteDay {
+            // seven calendar days contain six 24-hour-lag comparisons. history filtering
+            // happens after comparisons, so the first visible point retains its lookback.
+            let week = (0..<6).compactMap { offset -> Double? in
+                let date = calendar.date(byAdding: .day, value: -offset, to: end)!
+                return dailyScores[date]
+            }
+            let rollingScore = week.count == 6 ? week.reduce(0, +) / 6 : nil
+            if rollingScore == nil { segment += 1 }
+            result.append(SleepRegularityPoint(
+                date: end,
+                dayToDayScore: dailyScores[end],
+                rollingScore: rollingScore,
+                comparisonDays: week.count,
+                segment: segment
+            ))
+            end = calendar.date(byAdding: .day, value: 1, to: end)!
+        }
+        return result
     }
 
     private static func merged(_ intervals: [DateInterval]) -> [DateInterval] {
