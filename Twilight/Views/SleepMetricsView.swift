@@ -19,6 +19,7 @@ struct SleepMetricsView: View {
     @State private var weekdayAverages: [SleepWeekdayAverage]
     @State private var durationBuckets: [SleepDurationBucket]
     @State private var trendPeriods: [SleepTrendPeriod]
+    @State private var sriWindow: SleepRegularityWindow = .sevenDays
     @State private var sriSeries: [SleepRegularityPoint]
 
     @State private var selectedRange: SleepMetricsRange = .ninetyDays
@@ -255,7 +256,7 @@ struct SleepMetricsView: View {
                         }
                         .pickerStyle(.segmented)
 
-                        SleepRegularityCard(series: sriSeries)
+                        SleepRegularityCard(series: sriSeries, window: $sriWindow)
 
                         if rangeRecords.isEmpty {
                             SleepMetricsEmptyState(theme: theme)
@@ -780,6 +781,9 @@ struct SleepMetricsView: View {
                 selectedDebtDate = nil
                 refreshDerivedData()
             }
+            .onChange(of: sriWindow) { _, _ in
+                refreshDerivedData()
+            }
             .onChange(of: selectedRegularityFilter) { _, newFilter in
                 track(
                     "Metrics.RegularityFilter.Changed",
@@ -1084,7 +1088,7 @@ struct SleepMetricsView: View {
         weekdayAverages = updatedAnalyzer.weekdayAverages(updatedRecords)
         durationBuckets = updatedAnalyzer.durationBuckets(updatedRecords)
         trendPeriods = updatedAnalyzer.durationTrendsAnalysis()
-        sriSeries = updatedAnalyzer.sleepRegularitySeries(in: selectedRange)
+        sriSeries = updatedAnalyzer.sleepRegularitySeries(in: selectedRange, window: sriWindow)
     }
 
     private func nearestIndex<T>(

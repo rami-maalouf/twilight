@@ -3,8 +3,9 @@ import SwiftUI
 
 struct SleepRegularityCard: View {
     let series: [SleepRegularityPoint]
+    @Binding var window: SleepRegularityWindow
+    var historyRange: Binding<DashboardHistoryRange>? = nil
     @Environment(\.colorScheme) private var colorScheme
-    @State private var showingExplanation = false
     @State private var selectedDate: Date?
 
     private var theme: AppTheme {
@@ -33,7 +34,7 @@ struct SleepRegularityCard: View {
 
     private var windowLabel: String {
         guard let end = selectedPoint?.date,
-              let firstDay = Calendar.current.date(byAdding: .day, value: -6, to: end) else {
+              let firstDay = Calendar.current.date(byAdding: .day, value: -(window.rawValue - 1), to: end) else {
             return "Waiting for completed sleep days"
         }
         return "\(firstDay.formatted(.dateTime.month(.abbreviated).day())) - \(end.formatted(.dateTime.month(.abbreviated).day()))"
@@ -41,52 +42,43 @@ struct SleepRegularityCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Sleep Regularity Index")
-                        .font(.headline)
-                        .foregroundStyle(theme.textPrimary)
-                    Text("Estimated from your sleep logs")
-                        .font(.caption)
-                        .foregroundStyle(theme.textSecondary)
+            HStack(spacing: 8) {
+                Picker("SRI calculation window", selection: $window) {
+                    ForEach(SleepRegularityWindow.allCases) { option in
+                        Text(option.title).tag(option)
+                    }
                 }
-                Spacer(minLength: 0)
-                Button {
-                    showingExplanation = true
-                } label: {
-                    Image(systemName: "info.circle")
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("About Sleep Regularity Index")
-            }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 188)
+                .accessibilityIdentifier("metrics.sri.calculation-window")
 
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Spacer(minLength: 8)
+
                 Text(selectedPoint?.rollingScore.map { String(Int($0.rounded())) } ?? "-")
-                    .font(.system(.largeTitle, design: .rounded, weight: .semibold))
+                    .font(.headline.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(theme.actionPrimary)
+                    .accessibilityLabel("\(window.rawValue)-day SRI")
+                    .accessibilityValue(selectedPoint?.rollingScore.map { String(Int($0.rounded())) } ?? "Insufficient data")
                     .accessibilityIdentifier("metrics.sri.score")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("7-day rolling SRI")
-                        .font(.subheadline.weight(.semibold))
-                    Text(windowLabel)
-                        .font(.caption)
-                        .foregroundStyle(theme.textSecondary)
-                        .accessibilityIdentifier("metrics.sri.window")
-                }
-                Spacer(minLength: 0)
-                if let change = weekChange {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(String(format: "%+.0f pts", change))
-                            .font(.subheadline.monospacedDigit())
-                        Text("vs last week")
-                            .font(.caption2)
-                    }
-                    .foregroundStyle(theme.textSecondary)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(Int(change.rounded())) points versus one week earlier")
+
+                if let historyRange {
+                    DashboardHistoryRangeChip(range: historyRange, theme: theme)
                 }
             }
+
+            HStack {
+                Text(windowLabel)
+                    .accessibilityIdentifier("metrics.sri.window")
+                Spacer(minLength: 8)
+                if let change = weekChange {
+                    Text(String(format: "%+.0f pts vs last week", change))
+                        .monospacedDigit()
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(theme.textSecondary)
 
             if hasComparisons {
                 Chart {
@@ -102,13 +94,13 @@ struct SleepRegularityCard: View {
                         if let score = point.rollingScore {
                             LineMark(
                                 x: .value("Date", point.date),
-                                y: .value("7-day SRI", score),
+                                y: .value("\(window.rawValue)-day SRI", score),
                                 series: .value("Continuous period", point.segment)
                             )
                             .foregroundStyle(theme.actionPrimary)
                             .lineStyle(StrokeStyle(lineWidth: 3))
                             .interpolationMethod(.linear)
-                            PointMark(x: .value("Date", point.date), y: .value("7-day SRI", score))
+                            PointMark(x: .value("Date", point.date), y: .value("\(window.rawValue)-day SRI", score))
                                 .foregroundStyle(theme.actionPrimary)
                                 .symbolSize(10)
                         }
@@ -140,35 +132,18 @@ struct SleepRegularityCard: View {
                 .frame(height: 210)
                 .accessibilityIdentifier("metrics.sri.chart")
 
-                HStack(spacing: 16) {
-                    Label("7-day SRI", systemImage: "waveform.path")
-                        .foregroundStyle(theme.actionPrimary)
-                    Label("Day-to-day", systemImage: "chart.bar.fill")
-                        .foregroundStyle(theme.textSecondary)
-                }
-                .font(.caption)
+            } else {
+                Text("Log \(window.rawValue) consecutive days of sleep to see your SRI trend.")
+                    .font(.subheadline)
+                    .foregroundStyle(theme.textSecondary)
+                    .padding(.vertical, 24)
             }
 
-            if selectedPoint?.rollingScore != nil {
-                Text("Six day-to-day comparisons across seven days. Tap or drag the chart to explore.")
-                    .font(.caption)
-                    .foregroundStyle(theme.textSecondary)
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(hasComparisons ? "This week is incomplete" : "Building your baseline")
-                        .font(.subheadline.weight(.semibold))
-                    Text("\(selectedPoint?.comparisonDays ?? 0) of 6 comparisons available. A trend point needs seven fully logged days. Days finish at noon; missing days leave gaps.")
-                        .font(.caption)
-                        .foregroundStyle(theme.textSecondary)
-                }
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20))
         .onChange(of: series) { _, _ in selectedDate = nil }
-        .sheet(isPresented: $showingExplanation) {
-            MetricsExplanationView()
-        }
+        .onChange(of: window) { _, _ in selectedDate = nil }
     }
 }

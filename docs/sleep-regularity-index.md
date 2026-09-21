@@ -1,9 +1,9 @@
 # Sleep regularity index
 
-Twilight displays a **7-day rolling SRI**, estimated from completed sleep logs.
-Each point is calculated directly from the seven complete noon-to-noon days
+Twilight displays a **7-, 14-, or 28-day rolling SRI** (7 days by default), estimated from completed sleep logs.
+Each point is calculated directly from the selected number of complete noon-to-noon days
 ending on the displayed date. The history selector changes the visible dates,
-not the seven-day calculation window.
+not the calculation window.
 
 ## Definition and calculation
 
@@ -31,6 +31,9 @@ A one-hour shift in both bedtime and wake time gives two hours of disagreement:
 `100 - 200 × 2 / 24 = 83.3333`. Identical schedules score 100. Opposite 12-hour
 sleep/wake schedules score -100. Negative values are preserved.
 
+The window picker uses 6, 13, or 27 comparisons for 7, 14, or 28 days,
+respectively. The equation and completeness policy are identical for all three.
+
 ## Coverage and limitations
 
 - All valid completed sessions for the sleep profile are included, including naps.
@@ -46,8 +49,8 @@ sleep/wake schedules score -100. Negative values are preserved.
   lasting 23 or 25 hours are excluded, along with comparisons involving them.
   This is a conservative coverage policy; the published equation itself does
   not require discarding DST days.
-- A weekly point requires all six adjacent-day comparisons in that specific
-  seven-day window. This is a display/coverage policy, not a clinical threshold.
+- A rolling point requires all adjacent-day comparisons in that specific
+  selected window. This is a display/coverage policy, not a clinical threshold.
 - Missing weekly points break the line. Older scores are not carried forward.
 - Chart lines use linear interpolation so the drawing cannot overshoot the
   calculated values. A line between daily points is visual interpolation only.

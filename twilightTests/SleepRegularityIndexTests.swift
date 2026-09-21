@@ -171,4 +171,34 @@ final class SleepRegularityIndexTests: XCTestCase {
         let week = result.first { $0.date == base.addingTimeInterval(7 * day) }
         XCTAssertEqual(week?.rollingScore, 100)
     }
+    func testAllWindowLengthsRequireTheirOwnCompleteComparisons() {
+        for window in SleepRegularityWindow.allCases {
+            let days = window.rawValue
+            let intervals = (0..<days).map { sleep($0, offset: $0.isMultiple(of: 2) ? 11 : 12) }
+            let result = SleepRegularityIndex.series(
+                intervals: intervals, days: nil, window: window,
+                referenceDate: base.addingTimeInterval(Double(days) * day), calendar: calendar
+            )
+            XCTAssertTrue(result.dropLast().allSatisfy { $0.rollingScore == nil })
+            XCTAssertEqual(result.last?.comparisonDays, days - 1)
+            XCTAssertEqual(result.last!.rollingScore!, 100 - 200 * 2 / 24, accuracy: 0.000001)
+        }
+    }
+
+    func testLongerWindowsRetainLookbackAndRejectMissingDays() {
+        for window in [SleepRegularityWindow.fourteenDays, .twentyEightDays] {
+            let intervals = (0..<35).map { sleep($0, offset: $0 == 15 ? 12 : 11) }
+            let now = base.addingTimeInterval(35 * day)
+            let full = SleepRegularityIndex.series(intervals: intervals, days: nil,
+                window: window, referenceDate: now, calendar: calendar)
+            let short = SleepRegularityIndex.series(intervals: intervals, days: 3,
+                window: window, referenceDate: now, calendar: calendar)
+            XCTAssertEqual(short.map(\.rollingScore), full.suffix(3).map(\.rollingScore))
+            let missing = SleepRegularityIndex.series(intervals: Array(intervals.dropLast()), days: nil,
+                window: window, referenceDate: now, calendar: calendar)
+            XCTAssertNil(missing.last?.rollingScore)
+            XCTAssertEqual(missing.last?.comparisonDays, window.comparisonCount - 1)
+        }
+    }
+
 }

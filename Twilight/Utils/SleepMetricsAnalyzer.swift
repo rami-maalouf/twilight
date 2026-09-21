@@ -159,8 +159,10 @@ struct SleepMetricsAnalyzer {
         )
     }
 
-    func sleepRegularitySeries(in range: SleepMetricsRange) -> [SleepRegularityPoint] {
-        SleepRegularityIndex.series(intervals: sleepIntervals, days: range.days)
+    func sleepRegularitySeries(
+        in range: SleepMetricsRange, window: SleepRegularityWindow = .sevenDays
+    ) -> [SleepRegularityPoint] {
+        SleepRegularityIndex.series(intervals: sleepIntervals, days: range.days, window: window)
     }
 
     var firstTrackedDate: Date? {

@@ -1,5 +1,15 @@
 import Foundation
 
+enum SleepRegularityWindow: Int, CaseIterable, Identifiable {
+    case sevenDays = 7
+    case fourteenDays = 14
+    case twentyEightDays = 28
+
+    var id: Int { rawValue }
+    var title: String { "\(rawValue)D" }
+    var comparisonCount: Int { rawValue - 1 }
+}
+
 struct SleepRegularityPoint: Identifiable, Equatable {
     var id: Date { date }
     let date: Date
@@ -17,6 +27,7 @@ enum SleepRegularityIndex {
     static func series(
         intervals: [DateInterval],
         days: Int?,
+        window: SleepRegularityWindow = .sevenDays,
         referenceDate: Date = Date(),
         calendar: Calendar = .current
     ) -> [SleepRegularityPoint] {
@@ -77,19 +88,20 @@ enum SleepRegularityIndex {
         var result: [SleepRegularityPoint] = []
         var segment = 0
         while end <= lastCompleteDay {
-            // seven calendar days contain six 24-hour-lag comparisons. history filtering
+            // n calendar days contain n - 1 adjacent-day comparisons. history filtering
             // happens after comparisons, so the first visible point retains its lookback.
-            let week = (0..<6).compactMap { offset -> Double? in
+            let comparisons = (0..<window.comparisonCount).compactMap { offset -> Double? in
                 let date = calendar.date(byAdding: .day, value: -offset, to: end)!
                 return dailyScores[date]
             }
-            let rollingScore = week.count == 6 ? week.reduce(0, +) / 6 : nil
+            let rollingScore = comparisons.count == window.comparisonCount
+                ? comparisons.reduce(0, +) / Double(window.comparisonCount) : nil
             if rollingScore == nil { segment += 1 }
             result.append(SleepRegularityPoint(
                 date: end,
                 dayToDayScore: dailyScores[end],
                 rollingScore: rollingScore,
-                comparisonDays: week.count,
+                comparisonDays: comparisons.count,
                 segment: segment
             ))
             end = calendar.date(byAdding: .day, value: 1, to: end)!

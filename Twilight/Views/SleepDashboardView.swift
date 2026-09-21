@@ -2,7 +2,7 @@ import Charts
 import SwiftData
 import SwiftUI
 
-private enum DashboardHistoryRange: String {
+enum DashboardHistoryRange: String {
     case ninetyDays = "90D"
     case all = "All"
 }
@@ -111,6 +111,7 @@ struct SleepDashboardView: View {
     @State private var targetWakeOffset: Double?
     @State private var timingMetric: DashboardTimingMetric = .sleep
     @State private var alignmentSeries: [SleepAlignmentScorePoint] = []
+    @State private var sriWindow: SleepRegularityWindow = .sevenDays
     @State private var sriSeries: [SleepRegularityPoint] = []
     @State private var movingAverageTargetHours: Double = 8.0
     @State private var currentStreak: Int = 0
@@ -389,14 +390,11 @@ struct SleepDashboardView: View {
                                     theme: theme
                                 )
                             case .sri:
-                                VStack(alignment: .leading, spacing: 12) {
-                                    Picker("History", selection: $dashboardHistoryRange) {
-                                        Text("90D").tag(DashboardHistoryRange.ninetyDays)
-                                        Text("All").tag(DashboardHistoryRange.all)
-                                    }
-                                    .pickerStyle(.segmented)
-                                    SleepRegularityCard(series: sriSeries)
-                                }
+                                SleepRegularityCard(
+                                    series: sriSeries,
+                                    window: $sriWindow,
+                                    historyRange: $dashboardHistoryRange
+                                )
                                 .padding(.horizontal)
                             }
                         }
@@ -594,6 +592,9 @@ struct SleepDashboardView: View {
                     extra: ["range": newValue.rawValue]
                 )
             }
+            .onChange(of: sriWindow) { _, _ in
+                updateChartData()
+            }
             .onChange(of: movingAverageWindow) { _, newValue in
                 track(
                     "Dashboard.MovingAverageWindow.Changed",
@@ -690,7 +691,8 @@ struct SleepDashboardView: View {
         )
         movingAverageTargetHours = metricsAnalyzer.targetDurationHours
         sriSeries = metricsAnalyzer.sleepRegularitySeries(
-            in: dashboardHistoryRange == .ninetyDays ? .ninetyDays : .all
+            in: dashboardHistoryRange == .ninetyDays ? .ninetyDays : .all,
+            window: sriWindow
         )
         let allRecords = metricsAnalyzer.records(in: .all)
         sevenNightSeries = metricsAnalyzer.movingAverageSeries(allRecords, window: 7)
@@ -2356,7 +2358,7 @@ private struct HomeMovingAverageCard: View {
     }
 }
 
-private struct DashboardHistoryRangeChip: View {
+struct DashboardHistoryRangeChip: View {
     @Binding var range: DashboardHistoryRange
     let theme: AppTheme
 
