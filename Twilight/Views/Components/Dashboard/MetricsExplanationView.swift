@@ -27,7 +27,18 @@ struct MetricsExplanationView: View {
                     Divider()
                         .background(Color.white.opacity(0.2))
 
-                    // 1. Average Sleep
+                    MetricExplanationItem(
+                        icon: "moon.zzz.fill",
+                        title: "Sleep Regularity Index (SRI)",
+                        definition: "How often your sleep or wake state matches 24 hours later. 100 means identical timing; 0 means half the compared time matches. Negative scores are possible. This measures timing, not whether you get enough sleep.",
+                        calculation: "SRI = 200 × matching fraction − 100. Twilight estimates sleep from all completed sleep logs, including naps, and assumes the rest of each recorded day is awake. Unlogged sleep and awakenings can affect the estimate. We compare complete noon-to-noon days in your current time zone, skip missing days and daylight-saving transition days, and require 6 adjacent-day comparisons. Sessions over 24 hours are excluded. This is a log-based estimate, not a clinical assessment.",
+                        theme: theme
+                    )
+
+                    Link("Read the original SRI research", destination: URL(string: "https://www.nature.com/articles/s41598-017-03171-4")!)
+                        .font(.subheadline)
+
+                    // 1. average sleep
                     MetricExplanationItem(
                         icon: "clock.fill",
                         title: "Average Sleep",

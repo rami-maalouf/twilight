@@ -101,6 +101,7 @@ struct SleepMetricsAnalyzer {
     private let minimumIncludedComponentScore = 0.01
 
     let records: [SleepNightRecord]
+    private let sleepIntervals: [DateInterval]
     let targetDurationHours: Double
     let targetSleepOffset: Double?
     let targetWakeOffset: Double?
@@ -110,6 +111,11 @@ struct SleepMetricsAnalyzer {
         optimalSleepTime: Date?,
         optimalWakeTime: Date?
     ) {
+        self.sleepIntervals = sessions.compactMap { session in
+            guard session.isValidSession, let end = session.endTime,
+                  end > session.startTime else { return nil }
+            return DateInterval(start: session.startTime, end: end)
+        }
         let canonical = Self.canonicalSessions(from: sessions)
         self.records = canonical.compactMap { session in
             guard
@@ -151,6 +157,10 @@ struct SleepMetricsAnalyzer {
         self.targetWakeOffset = SleepDataUtils.calculateTimeOffset(
             for: optimalWakeTime
         )
+    }
+
+    func sleepRegularityIndex(in range: SleepMetricsRange) -> SleepRegularityResult {
+        SleepRegularityIndex.calculate(intervals: sleepIntervals, days: range.days)
     }
 
     var firstTrackedDate: Date? {

@@ -152,6 +152,11 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		90AABBCCDDEEFF0011223344 /* twilightUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = twilightUITests;
+			sourceTree = "<group>";
+		};
 		8017130C2DE6C78C00B77FE1 /* TwilightDeviceMonitor */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -254,6 +259,7 @@
 			isa = PBXGroup;
 			children = (
 				801B20972CB363A10073E9E2 /* Twilight */,
+				90AABBCCDDEEFF0011223344 /* twilightUITests */,
 				80FF38902D80DB540032BC5E /* TwilightWidget */,
 				8017130C2DE6C78C00B77FE1 /* TwilightDeviceMonitor */,
 				808A3C4F2E4ACD18002A7812 /* TwilightShieldConfig */,
@@ -376,6 +382,9 @@
 				801B20B22CB363A20073E9E2 /* PBXTargetDependency */,
 			);
 			name = twilightUITests;
+			fileSystemSynchronizedGroups = (
+				90AABBCCDDEEFF0011223344 /* twilightUITests */,
+			);
 			packageProductDependencies = (
 			);
 			productName = twilightUITests;

@@ -253,6 +253,8 @@ struct SleepMetricsView: View {
                         }
                         .pickerStyle(.segmented)
 
+                        SleepRegularityCard(result: analyzer.sleepRegularityIndex(in: selectedRange))
+
                         if rangeRecords.isEmpty {
                             SleepMetricsEmptyState(theme: theme)
                         } else {
@@ -892,7 +894,7 @@ struct SleepMetricsView: View {
 
         return [
             .init(
-                title: "Regularity Score",
+                title: "Timing Consistency",
                 valueText: "\(analyzer.regularityScore(rangeRecords))%",
                 systemImageName: "waveform.path.ecg",
                 iconColor: .indigo

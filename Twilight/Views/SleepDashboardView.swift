@@ -111,6 +111,7 @@ struct SleepDashboardView: View {
     @State private var targetWakeOffset: Double?
     @State private var timingMetric: DashboardTimingMetric = .sleep
     @State private var alignmentSeries: [SleepAlignmentScorePoint] = []
+    @State private var sriResult = SleepRegularityResult(comparisonDays: 0, rawScore: nil)
     @State private var movingAverageTargetHours: Double = 8.0
     @State private var currentStreak: Int = 0
     @State private var durationChangePercent: Double? = nil
@@ -120,8 +121,8 @@ struct SleepDashboardView: View {
         case week = "Week"
         case movingAverage = "Trend"
         case timing = "Time"
+        case sri = "SRI"
         case alignment = "Score"
-        case coreAlignment = "Core"
 
         var id: String { self.rawValue }
 
@@ -131,7 +132,7 @@ struct SleepDashboardView: View {
             case .movingAverage: "trend"
             case .timing: "time"
             case .alignment: "score"
-            case .coreAlignment: "core"
+            case .sri: "sri"
             }
         }
     }
@@ -387,14 +388,16 @@ struct SleepDashboardView: View {
                                     historyRange: $dashboardHistoryRange,
                                     theme: theme
                                 )
-                            case .coreAlignment:
-                                HomeSleepAlignmentCard(
-                                    series: visibleAlignmentSeries,
-                                    title: "Core Sleep Score",
-                                    includesTimingAndPhase: false,
-                                    historyRange: $dashboardHistoryRange,
-                                    theme: theme
-                                )
+                            case .sri:
+                                VStack(alignment: .leading, spacing: 12) {
+                                    Picker("History", selection: $dashboardHistoryRange) {
+                                        Text("90D").tag(DashboardHistoryRange.ninetyDays)
+                                        Text("All").tag(DashboardHistoryRange.all)
+                                    }
+                                    .pickerStyle(.segmented)
+                                    SleepRegularityCard(result: sriResult)
+                                }
+                                .padding(.horizontal)
                             }
                         }
 
@@ -585,6 +588,7 @@ struct SleepDashboardView: View {
                 )
             }
             .onChange(of: dashboardHistoryRange) { _, newValue in
+                updateChartData()
                 track(
                     "Dashboard.HistoryRange.Toggled",
                     extra: ["range": newValue.rawValue]
@@ -668,6 +672,7 @@ struct SleepDashboardView: View {
             targetSleepOffset = nil
             targetWakeOffset = nil
             alignmentSeries = []
+            sriResult = SleepRegularityResult(comparisonDays: 0, rawScore: nil)
             movingAverageTargetHours = 8.0
             currentStreak = 0
             durationChangePercent = nil
@@ -684,6 +689,9 @@ struct SleepDashboardView: View {
             optimalWakeTime: sleepSettings.optimalWakeTime
         )
         movingAverageTargetHours = metricsAnalyzer.targetDurationHours
+        sriResult = metricsAnalyzer.sleepRegularityIndex(
+            in: dashboardHistoryRange == .ninetyDays ? .ninetyDays : .all
+        )
         let allRecords = metricsAnalyzer.records(in: .all)
         sevenNightSeries = metricsAnalyzer.movingAverageSeries(allRecords, window: 7)
         thirtyNightSeries = metricsAnalyzer.movingAverageSeries(allRecords, window: 30)
