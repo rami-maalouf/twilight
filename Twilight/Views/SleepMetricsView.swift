@@ -14,6 +14,7 @@ struct SleepMetricsView: View {
     @State private var analyzer: SleepMetricsAnalyzer
     @State private var rangeRecords: [SleepNightRecord]
     @State private var movingAverageSeries: [SleepMovingAveragePoint]
+    @State private var overscroll = OverscrollState()
     @State private var consistencySeries: [SleepConsistencyPoint]
     @State private var debtSeries: [SleepDebtPoint]
     @State private var weekdayAverages: [SleepWeekdayAverage]
@@ -231,6 +232,11 @@ struct SleepMetricsView: View {
         )
     }
 
+    // the top level items of the scroll content, for the overscroll spread
+    private var metricsSpreadCount: Int {
+        rangeRecords.isEmpty ? 3 : 23
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -245,6 +251,7 @@ struct SleepMetricsView: View {
                         )
                         .font(.subheadline)
                         .foregroundColor(theme.textSecondary)
+                        .overscrollSpread(index: 0, count: metricsSpreadCount)
 
                         Picker("Range", selection: $selectedRange) {
                             ForEach(SleepMetricsRange.allCases) { range in
@@ -252,17 +259,24 @@ struct SleepMetricsView: View {
                             }
                         }
                         .pickerStyle(.segmented)
+                        .overscrollSpread(index: 1, count: metricsSpreadCount)
 
                         if rangeRecords.isEmpty {
                             SleepMetricsEmptyState(theme: theme)
+                                .overscrollSpread(index: 2, count: metricsSpreadCount)
                         } else {
                             SectionTitle("Overview")
+                                .overscrollSpread(index: 2, count: metricsSpreadCount)
                             MultiStatCard(stats: overviewStats, columns: 2)
+                                .overscrollSpread(index: 3, count: metricsSpreadCount)
 
                             SectionTitle("Highlights")
+                                .overscrollSpread(index: 4, count: metricsSpreadCount)
                             MultiStatCard(stats: highlightStats, columns: 2)
+                                .overscrollSpread(index: 5, count: metricsSpreadCount)
 
                             SectionTitle("Duration Momentum")
+                                .overscrollSpread(index: 6, count: metricsSpreadCount)
                             ChartCard(
                                 title: "Daily Duration + 7-Night Moving Average",
                                 subtitle: "Bars are each tracked night. Line smooths short-term noise."
@@ -303,6 +317,7 @@ struct SleepMetricsView: View {
                                 }
                                 .chartYScale(domain: 0...12)
                             }
+                                .overscrollSpread(index: 7, count: metricsSpreadCount)
 
                             HStack(spacing: 8) {
                                 MetricChip(
@@ -316,14 +331,18 @@ struct SleepMetricsView: View {
                                     theme: theme
                                 )
                             }
+                                .overscrollSpread(index: 8, count: metricsSpreadCount)
 
                             SleepDurationTrendsCard(
                                 periods: trendPeriods,
                                 lastDate: analyzer.records.last?.date
                             )
+                                .overscrollSpread(index: 9, count: metricsSpreadCount)
 
                             SectionTitle("Regularity")
+                                .overscrollSpread(index: 10, count: metricsSpreadCount)
                             MultiStatCard(stats: regularityStats, columns: 2)
+                                .overscrollSpread(index: 11, count: metricsSpreadCount)
 
                             HStack(spacing: 8) {
                                 MetricChip(
@@ -337,6 +356,7 @@ struct SleepMetricsView: View {
                                     theme: theme
                                 )
                             }
+                                .overscrollSpread(index: 12, count: metricsSpreadCount)
 
                             HStack(spacing: 8) {
                                 MetricChip(
@@ -350,6 +370,7 @@ struct SleepMetricsView: View {
                                     theme: theme
                                 )
                             }
+                                .overscrollSpread(index: 13, count: metricsSpreadCount)
 
                             ChartCard(
                                 title: "Rolling Consistency Score",
@@ -422,6 +443,7 @@ struct SleepMetricsView: View {
                                     }
                                 }
                             }
+                                .overscrollSpread(index: 14, count: metricsSpreadCount)
 
                             ChartCard(
                                 title: "Rolling 14-Night Components",
@@ -597,8 +619,10 @@ struct SleepMetricsView: View {
                                     }
                                 }
                             }
+                                .overscrollSpread(index: 15, count: metricsSpreadCount)
 
                             SectionTitle("Recovery")
+                                .overscrollSpread(index: 16, count: metricsSpreadCount)
                             ChartCard(
                                 title: "Cumulative Sleep Debt / Credit",
                                 subtitle: "Tracks running surplus or deficit against your goal duration."
@@ -658,8 +682,10 @@ struct SleepMetricsView: View {
                                     }
                                 }
                             }
+                                .overscrollSpread(index: 17, count: metricsSpreadCount)
 
                             SectionTitle("Behavior Patterns")
+                                .overscrollSpread(index: 18, count: metricsSpreadCount)
                             ChartCard(
                                 title: "Average Sleep by Day of Week",
                                 subtitle: "Highlights weekday vs weekend rhythm and where drift starts."
@@ -698,6 +724,7 @@ struct SleepMetricsView: View {
                                     }
                                 }
                             }
+                                .overscrollSpread(index: 19, count: metricsSpreadCount)
 
                             HStack(spacing: 8) {
                                 MetricChip(
@@ -711,6 +738,7 @@ struct SleepMetricsView: View {
                                     theme: theme
                                 )
                             }
+                                .overscrollSpread(index: 20, count: metricsSpreadCount)
 
                             ChartCard(
                                 title: "Duration Distribution",
@@ -732,14 +760,20 @@ struct SleepMetricsView: View {
                                 }
                                 .chartYAxis { AxisMarks(position: .leading) }
                             }
+                                .overscrollSpread(index: 21, count: metricsSpreadCount)
 
                             MultiStatCard(stats: nerdStats, columns: 2)
+                                .overscrollSpread(index: 22, count: metricsSpreadCount)
                         }
                     }
                     .padding(.horizontal, 20)
                     .padding(.vertical, 16)
+                    // the lights hang off the content edges, behind the cards
+                    .background(alignment: .top) { OverscrollGlow(edge: .top) }
+                    .background(alignment: .bottom) { OverscrollGlow(edge: .bottom) }
                 }
                 .accessibilityIdentifier("demo.metrics.scroll")
+                .overscrollTracking(overscroll)
             }
             .navigationTitle("Metrics")
             .toolbar {

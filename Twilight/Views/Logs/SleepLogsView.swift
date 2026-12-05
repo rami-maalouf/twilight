@@ -27,6 +27,7 @@ struct SleepLogsView: View {
 
     @State private var sessionToEdit: BlockedProfileSession?
     @State private var showingAddSheet = false
+    @State private var overscroll = OverscrollState()
 
     var body: some View {
         NavigationStack {
@@ -114,7 +115,10 @@ struct SleepLogsView: View {
                 SleepSessionEditorView(session: nil, profile: profile)
             }
             .scrollContentBackground(.hidden)
+            // the lights sit behind the rows, in the gap a pull opens
+            .background { OverscrollContainerGlow().ignoresSafeArea() }
             .background(theme.backgroundGradient)
+            .overscrollTracking(overscroll)
         }
         .onAppear {
             Analytics.track("Logs.Viewed")

@@ -117,6 +117,7 @@ struct SleepDashboardView: View {
     @State private var currentStreak: Int = 0
     @State private var durationChangePercent: Double? = nil
     @State private var currentGreeting: String = ""
+    @State private var overscroll = OverscrollState()
 
     enum ViewMode: String, CaseIterable, Identifiable {
         case week = "Week"
@@ -323,6 +324,7 @@ struct SleepDashboardView: View {
                             Spacer()
                         }
                         .padding(.horizontal)
+                        .overscrollSpread(index: 0, count: 3)
 
                             // Analytics Section
                         VStack(alignment: .leading, spacing: 16) {
@@ -398,6 +400,7 @@ struct SleepDashboardView: View {
                                 .padding(.horizontal)
                             }
                         }
+                        .overscrollSpread(index: 1, count: 3)
 
                         // Status Card (Sleep/Wake Actions)
                         VStack(spacing: 10) {
@@ -425,6 +428,7 @@ struct SleepDashboardView: View {
                                         .background(theme.warning)  // Use warning color for Waking Up
                                         .foregroundColor(Color.white)
                                         .cornerRadius(12)
+                                        .overscrollShine(color: theme.warning, cornerRadius: 12)
                                 }
 
                                 Text("Tap to wake up or scan your NFC tag")
@@ -525,6 +529,7 @@ struct SleepDashboardView: View {
                                         .background(theme.actionPrimary)
                                         .foregroundColor(.white)
                                         .cornerRadius(12)
+                                        .overscrollShine(color: theme.actionPrimary, cornerRadius: 12)
                                 }
                                 .accessibilityIdentifier("demo.dashboard.go-to-sleep")
 
@@ -560,11 +565,16 @@ struct SleepDashboardView: View {
                             y: 5
                         )
                         .padding(.horizontal)
+                        .overscrollSpread(index: 2, count: 3)
 
                         Spacer()
                     }
                     .padding(.top)
+                    // the lights hang off the content edges, behind the cards
+                    .background(alignment: .top) { OverscrollGlow(edge: .top) }
+                    .background(alignment: .bottom) { OverscrollGlow(edge: .bottom) }
                 }
+                .overscrollTracking(overscroll)
             }  // End ZStack
             .sheet(isPresented: $showingMetricsInfo) {
                 MetricsExplanationView()
